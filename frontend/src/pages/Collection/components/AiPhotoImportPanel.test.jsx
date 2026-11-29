@@ -122,7 +122,25 @@ describe("AiPhotoImportPanel", () => {
     ]);
   });
 
-  it("keeps review rows when a second analyze fails", async () => {
+  it("preserves edited review when a second analyze fails", async () => {
+    analyzeMock.mockResolvedValueOnce({
+      extractions: [
+        {
+          name: "Elsecaller",
+          printedId: "LT24-ELS-01-DUN",
+          kind: "card",
+          confidence: 0.9,
+        },
+        {
+          name: "Lopen",
+          printedId: "LT24-LOP-02-FOIL",
+          kind: "card",
+          confidence: 0.85,
+        },
+      ],
+      meta: { estimatedCostUsd: 0.004, imageCount: 1, itemCount: 2 },
+    });
+
     const user = userEvent.setup();
     render(<AiPhotoImportPanel ownerUid="user-1" existingEntries={[]} disabled={false} />);
     const uploadInput = document.querySelector('input[type="file"]');
@@ -130,14 +148,86 @@ describe("AiPhotoImportPanel", () => {
     await user.upload(uploadInput, new File(["pixels"], "card.jpg", { type: "image/jpeg" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: /review matches/i })));
 
-    analyzeMock.mockRejectedValueOnce(new Error("network down"));
-    await user.upload(uploadInput, new File(["pixels"], "retry.jpg", { type: "image/jpeg" }));
+    const elsecallerQty = screen.getByLabelText(/quantity for elsecaller/i);
+    await user.clear(elsecallerQty);
+    await user.type(elsecallerQty, "3");
+    const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
+    await user.click(removeButtons[1]);
+
+    let analyzeReject;
+    analyzeMock.mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          analyzeReject = reject;
+        }),
+    );
+    const uploadPromise = user.upload(
+      uploadInput,
+      new File(["pixels"], "retry.jpg", { type: "image/jpeg" }),
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /confirm import/i })).toBeDisabled();
+      expect(screen.getByLabelText(/quantity for elsecaller/i)).toBeDisabled();
+    });
+
+    analyzeReject(new Error("network down"));
+    await uploadPromise;
 
     await waitFor(() => {
       expect(screen.getByText(/network down/i)).toBeInTheDocument();
     });
+    expect(screen.getByDisplayValue("3")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^remove$/i })).toHaveLength(1);
+    expect(screen.queryByLabelText(/quantity for lopen/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /confirm import/i })).toBeEnabled();
+  });
+
+  it("keeps prior draft when a follow-up analyze finds no items", async () => {
+    const user = userEvent.setup();
+    render(<AiPhotoImportPanel ownerUid="user-1" existingEntries={[]} disabled={false} />);
+    const uploadInput = document.querySelector('input[type="file"]');
+
+    await user.upload(uploadInput, new File(["pixels"], "card.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: /review matches/i })));
+
+    analyzeMock.mockResolvedValueOnce({
+      extractions: [],
+      meta: { estimatedCostUsd: 0.001, imageCount: 1, itemCount: 0 },
+    });
+    await user.upload(uploadInput, new File(["pixels"], "empty.jpg", { type: "image/jpeg" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/current review is unchanged/i)).toBeInTheDocument();
+    });
     expect(screen.getByRole("heading", { name: /review matches/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /confirm import/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/quantity for elsecaller/i)).toBeInTheDocument();
+  });
+
+  it("keeps import issue highlights when a follow-up analyze fails", async () => {
+    applyBulkMock.mockResolvedValueOnce({
+      created: 0,
+      updated: 0,
+      deleted: 0,
+      issues: [{ line: 1, message: "Quantity 1000 exceeds the maximum of 999." }],
+    });
+
+    const user = userEvent.setup();
+    render(<AiPhotoImportPanel ownerUid="user-1" existingEntries={[]} disabled={false} />);
+    const uploadInput = document.querySelector('input[type="file"]');
+    await user.upload(uploadInput, new File(["pixels"], "card.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: /review matches/i })));
+
+    const quantityInput = screen.getByLabelText(/quantity for elsecaller/i);
+    await user.clear(quantityInput);
+    await user.type(quantityInput, "1000");
+    await user.click(screen.getByRole("button", { name: /confirm import/i }));
+    await waitFor(() => expect(screen.getByText(/exceeds the maximum/i)).toBeInTheDocument());
+
+    analyzeMock.mockRejectedValueOnce(new Error("offline"));
+    await user.upload(uploadInput, new File(["pixels"], "retry.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(screen.getByText(/offline/i)).toBeInTheDocument());
+    expect(screen.getByText(/exceeds the maximum/i)).toBeInTheDocument();
   });
 
   it("keeps review rows visible when bulk import returns issues", async () => {
