@@ -3,6 +3,9 @@ import { db } from "../../../lib/firebase";
 
 export const ADMIN_REPORTS_CONFIG_PATH = ["config", "adminReports"];
 
+/** Default row count for ranked site reports (most owned, most ISO, etc.). */
+export const ADMIN_REPORT_TOP_N = 25;
+
 /**
  * @param {unknown} value
  * @returns {string[]}
