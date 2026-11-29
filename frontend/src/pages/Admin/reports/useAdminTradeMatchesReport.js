@@ -1,5 +1,5 @@
 import { httpsCallable } from "firebase/functions";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSkuRecord } from "../../../data/collectibles";
 import { functions } from "../../../lib/firebase";
 import { filterAndSortAdminTradeMatchPairs } from "./filterAdminTradeMatchPairs";
@@ -17,6 +17,7 @@ export function useAdminTradeMatchesReport(enabled, collectors) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [accountUidFilter, setAccountUidFilter] = useState("");
+  const loadGenerationRef = useRef(0);
 
   const collectorsByUid = useMemo(() => {
     const map = new Map();
@@ -46,7 +47,13 @@ export function useAdminTradeMatchesReport(enabled, collectors) {
   }, []);
 
   const loadReport = useCallback(async ({ initial = false, accountUid = "" } = {}) => {
+    const generation = loadGenerationRef.current + 1;
+    loadGenerationRef.current = generation;
+
     if (!functions) {
+      if (generation !== loadGenerationRef.current) {
+        return;
+      }
       setPairs([]);
       setError(new Error("Firebase is not configured."));
       setLoading(false);
@@ -64,6 +71,9 @@ export function useAdminTradeMatchesReport(enabled, collectors) {
       const callable = httpsCallable(functions, "getAdminTradeMatchesReport");
       const payload = accountUid.trim() ? { accountUid: accountUid.trim() } : {};
       const result = await callable(payload);
+      if (generation !== loadGenerationRef.current) {
+        return;
+      }
       const data = result?.data;
       const nextPairs = Array.isArray(data?.pairs) ? data.pairs : [];
       setPairs(nextPairs);
@@ -75,9 +85,12 @@ export function useAdminTradeMatchesReport(enabled, collectors) {
           : nextPairs.length,
       );
     } catch (err) {
-      console.error("Failed to load admin trade matches report", err);
-      setError(err instanceof Error ? err : new Error("Failed to load trade matches report."));
-    } finally {
+      if (generation === loadGenerationRef.current) {
+        console.error("Failed to load admin trade matches report", err);
+        setError(err instanceof Error ? err : new Error("Failed to load trade matches report."));
+      }
+    }
+    if (generation === loadGenerationRef.current) {
       if (initial) {
         setLoading(false);
       } else {

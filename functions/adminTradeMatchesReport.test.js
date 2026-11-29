@@ -49,7 +49,7 @@ test("buildAdminTradeMatchPairs dedupes pairs and respects ISO report exclusions
     [...keepByUserId.entries()].map(([uid, matchKeep]) => [uid, { matchKeep }]),
   );
 
-  const pairs = buildAdminTradeMatchPairs({
+  const { pairs } = buildAdminTradeMatchPairs({
     collectionDocs: docs,
     preferencesByUserId,
     optedOutUserIds: new Set(),
@@ -60,6 +60,35 @@ test("buildAdminTradeMatchPairs dedupes pairs and respects ISO report exclusions
   assert.deepEqual([pairs[0].leftUid, pairs[0].rightUid], ["collector-a", "collector-b"]);
   assert.equal(pairs[0].matchCount, countMatchedSkus(pairs[0].lanes));
   assert.ok(pairs[0].lanes.some((lane) => lane.id === "foil"));
+});
+
+test("buildAdminTradeMatchPairs with accountFilter scans only that caller", () => {
+  const docs = [
+    { ownerUid: "collector-a", skuId: "LT24-ELS-01-FOIL", quantity: 1, tradeFlag: "iso" },
+    { ownerUid: "collector-a", skuId: "LT24-HLD-01-FOIL", quantity: 2 },
+    { ownerUid: "collector-b", skuId: "LT24-ELS-01-FOIL", quantity: 1, tradeFlag: "uft" },
+  ];
+  const keepByUserId = new Map([
+    ["collector-a", { dun: 1, foil: 1, pins: 1 }],
+    ["collector-b", { dun: 1, foil: 1, pins: 1 }],
+  ]);
+  const preferencesByUserId = new Map(
+    [...keepByUserId.entries()].map(([uid, matchKeep]) => [uid, { matchKeep }]),
+  );
+
+  const { pairs } = buildAdminTradeMatchPairs({
+    collectionDocs: docs,
+    preferencesByUserId,
+    optedOutUserIds: new Set(),
+    excludedReportUids: new Set(),
+    accountFilter: "collector-a",
+  });
+
+  assert.equal(pairs.length, 1);
+  assert.ok(pairs[0].leftUid === "collector-a" || pairs[0].rightUid === "collector-a");
+  assert.ok(
+    pairs.every((pair) => pair.leftUid === "collector-a" || pair.rightUid === "collector-a"),
+  );
 });
 
 test("getAdminTradeMatchesReportHandler rejects non-admin callers", async () => {

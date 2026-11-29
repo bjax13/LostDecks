@@ -88,6 +88,8 @@ function buildAdminTradeMatchPairs({
   preferencesByUserId,
   optedOutUserIds,
   excludedReportUids,
+  accountFilter = null,
+  maxPairDiscovery = MAX_ADMIN_TRADE_PAIRS,
 }) {
   const userSkuTotals = buildUserSkuTotals(collectionDocs);
   const userSkuFlags = buildUserSkuFlags(collectionDocs);
@@ -98,7 +100,18 @@ function buildAdminTradeMatchPairs({
   const suppressedUserIds = new Set([...optedOutUserIds, ...excludedReportUids]);
   const pairByKey = new Map();
 
-  for (const callerUid of userSkuTotals.keys()) {
+  const normalizedFilter =
+    typeof accountFilter === "string" && accountFilter.trim() ? accountFilter.trim() : null;
+  const callerUids = normalizedFilter
+    ? userSkuTotals.has(normalizedFilter)
+      ? [normalizedFilter]
+      : []
+    : [...userSkuTotals.keys()];
+
+  let discoveryCapped = false;
+
+  for (let callerIndex = 0; callerIndex < callerUids.length; callerIndex++) {
+    const callerUid = callerUids[callerIndex];
     if (suppressedUserIds.has(callerUid)) {
       continue;
     }
@@ -135,6 +148,16 @@ function buildAdminTradeMatchPairs({
         matchCount: countMatchedSkus(lanes),
       });
     }
+
+    if (
+      !normalizedFilter &&
+      maxPairDiscovery > 0 &&
+      pairByKey.size >= maxPairDiscovery &&
+      callerIndex < callerUids.length - 1
+    ) {
+      discoveryCapped = true;
+      break;
+    }
   }
 
   const pairs = [...pairByKey.values()];
@@ -149,7 +172,7 @@ function buildAdminTradeMatchPairs({
     return a.rightUid.localeCompare(b.rightUid);
   });
 
-  return pairs;
+  return { pairs, discoveryCapped };
 }
 
 function normalizeAccountFilter(value) {
@@ -201,24 +224,22 @@ async function getAdminTradeMatchesReportHandler(request) {
     ),
   );
 
-  let pairs = buildAdminTradeMatchPairs({
+  const { pairs: discoveredPairs, discoveryCapped } = buildAdminTradeMatchPairs({
     collectionDocs,
     preferencesByUserId,
     optedOutUserIds,
     excludedReportUids,
+    accountFilter,
+    maxPairDiscovery: MAX_ADMIN_TRADE_PAIRS,
   });
 
-  if (accountFilter) {
-    pairs = pairs.filter(
-      (pair) => pair.leftUid === accountFilter || pair.rightUid === accountFilter,
-    );
-  }
-
+  let pairs = discoveredPairs;
   const totalPairCount = pairs.length;
-  const truncated = totalPairCount > MAX_ADMIN_TRADE_PAIRS;
-  if (truncated) {
+  const responseTruncated = totalPairCount > MAX_ADMIN_TRADE_PAIRS;
+  if (responseTruncated) {
     pairs = pairs.slice(0, MAX_ADMIN_TRADE_PAIRS);
   }
+  const truncated = discoveryCapped || responseTruncated;
 
   return {
     pairs,
