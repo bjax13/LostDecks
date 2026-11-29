@@ -29,6 +29,12 @@ export const ADMIN_REPORTS = Object.freeze([
       "Catalog mismatches in saved collection rows (unknown SKUs, invalid finish). Import failures are not persisted yet.",
     path: "/admin/reports/data-quality",
   },
+  {
+    id: "imports",
+    title: "Imports (CSV & AI photo)",
+    description: "Bulk CSV import tracking status and AI photo import usage vs configured caps.",
+    path: "/admin/reports/imports",
+  },
 ]);
 
 export function getAdminReportById(id) {
