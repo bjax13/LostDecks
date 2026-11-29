@@ -230,6 +230,30 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    function validIsoReportExcludedUids(data) {
+      return !("isoReportExcludedUids" in data)
+        || (data.isoReportExcludedUids is list
+          && data.isoReportExcludedUids.size() <= 500);
+    }
+
+    function validAdminReportsConfig(data) {
+      return data.keys().hasOnly(["isoReportExcludedUids", "updatedAt"])
+        && validIsoReportExcludedUids(data);
+    }
+
+    function validAdminReportsConfigUpdate(before, after) {
+      return validAdminReportsConfig(after)
+        && after.diff(before).affectedKeys().hasOnly(["isoReportExcludedUids", "updatedAt"]);
+    }
+
+    // Site admin ISO report settings (account exclusions). No other clients.
+    match /config/adminReports {
+      allow read: if isSiteAdmin();
+      allow create: if isSiteAdmin() && validAdminReportsConfig(request.resource.data);
+      allow update: if isSiteAdmin() && validAdminReportsConfigUpdate(resource.data, request.resource.data);
+      allow delete: if false;
+    }
+
     // Opt-in public ISO/UFT snapshots for /t/:shareId (ownerUid is world-readable).
     match /shares/{shareId} {
       allow get: if !("revokedAt" in resource.data)
