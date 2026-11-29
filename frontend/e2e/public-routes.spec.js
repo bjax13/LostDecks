@@ -6,6 +6,22 @@ test.describe("public routes (e2e)", () => {
     await expect(page.getByRole("heading", { name: "Collectibles" })).toBeVisible();
   });
 
+  test("collectible detail page sets distinct title and canonical", async ({ page }) => {
+    await page.goto("/collectibles/LT24-ELS-01/LT24-ELS-01-DUN");
+    await expect(page.getByRole("heading", { name: "Elsecaller #01" })).toBeVisible();
+    await expect(page).toHaveTitle(
+      "Elsecaller #01 · Dun · Stormlight Lost Tales — Story Deck · ShardStash",
+    );
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      "content",
+      /Elsecaller #01/,
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      "https://shardstash.web.app/collectibles/LT24-ELS-01/LT24-ELS-01-DUN",
+    );
+  });
+
   test("login page renders sign-in heading", async ({ page }) => {
     await page.goto("/auth/login");
     await expect(page.getByRole("heading", { name: /Sign in to ShardStash/i })).toBeVisible();
@@ -64,6 +80,7 @@ test.describe("public routes (e2e)", () => {
     const robotsBody = await robots.text();
     expect(robotsBody).toContain("User-agent");
     expect(robotsBody).toContain("Disallow: /account");
+    expect(robotsBody).toContain("Sitemap: https://shardstash.web.app/sitemap.xml");
 
     const favicon = await request.get("/favicon.svg");
     expect(favicon.ok()).toBeTruthy();

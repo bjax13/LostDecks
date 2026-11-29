@@ -4,3 +4,7 @@ Disallow: /account
 Disallow: /collections
 Disallow: /matches
 Disallow: /auth/
+Disallow: /admin
+Disallow: /t/
+
+Sitemap: https://shardstash.web.app/sitemap.xml
