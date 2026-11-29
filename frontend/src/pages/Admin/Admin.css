@@ -37,3 +37,101 @@
 .admin-page__back {
   color: inherit;
 }
+
+.admin-nav {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.admin-nav__link {
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(138, 43, 226, 0.35);
+  text-decoration: none;
+  color: inherit;
+  font-weight: 600;
+}
+
+.admin-nav__link--active {
+  background: rgba(138, 43, 226, 0.35);
+  border-color: rgba(186, 104, 255, 0.8);
+}
+
+.admin-iso-report__collector-notice {
+  margin: 0 0 1rem;
+  color: rgba(255, 200, 120, 0.95);
+}
+
+.admin-iso-report__filter--actions button {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(138, 43, 226, 0.35);
+  background: rgba(138, 43, 226, 0.2);
+  color: inherit;
+  cursor: pointer;
+}
+
+.admin-iso-report__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.admin-iso-report__filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 10rem;
+}
+
+.admin-iso-report__filter input,
+.admin-iso-report__filter select {
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid rgba(138, 43, 226, 0.35);
+  background: rgba(24, 18, 45, 0.9);
+  color: inherit;
+}
+
+.admin-iso-report__table-wrap {
+  overflow-x: auto;
+  margin-bottom: 2rem;
+}
+
+.admin-iso-report__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-iso-report__table th,
+.admin-iso-report__table td {
+  text-align: left;
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid rgba(138, 43, 226, 0.2);
+  vertical-align: top;
+}
+
+.admin-iso-report__accounts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.admin-iso-report__exclude-btn {
+  margin-left: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.admin-iso-report__excluded-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

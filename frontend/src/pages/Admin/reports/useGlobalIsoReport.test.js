@@ -1,0 +1,72 @@
+import { renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useGlobalIsoReport } from "./useGlobalIsoReport";
+
+const fetchAllIsoCollectionEntries = vi.hoisted(() => vi.fn());
+const excludeUidFromIsoReport = vi.hoisted(() => vi.fn());
+const unexcludeUidFromIsoReport = vi.hoisted(() => vi.fn());
+const onSnapshot = vi.hoisted(() => vi.fn());
+const dbState = vi.hoisted(() => ({ db: {} }));
+
+vi.mock("./fetchIsoCollectionEntries", () => ({
+  fetchAllIsoCollectionEntries: (...args) => fetchAllIsoCollectionEntries(...args),
+}));
+
+vi.mock("./adminReportsConfig", () => ({
+  ADMIN_REPORTS_CONFIG_PATH: ["config", "adminReports"],
+  excludeUidFromIsoReport: (...args) => excludeUidFromIsoReport(...args),
+  unexcludeUidFromIsoReport: (...args) => unexcludeUidFromIsoReport(...args),
+  parseIsoReportExcludedUids: (value) =>
+    Array.isArray(value)
+      ? value.filter((uid) => typeof uid === "string" && uid.trim().length > 0)
+      : [],
+}));
+
+vi.mock("firebase/firestore", () => ({
+  doc: vi.fn(() => "config-ref"),
+  onSnapshot: (...args) => onSnapshot(...args),
+}));
+
+vi.mock("../../../lib/firebase", () => dbState);
+
+describe("useGlobalIsoReport", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dbState.db = {};
+    fetchAllIsoCollectionEntries.mockResolvedValue([{ ownerUid: "a", skuId: "LT24-ELS-01-DUN" }]);
+    onSnapshot.mockImplementation((ref, onNext) => {
+      onNext({ data: () => ({ isoReportExcludedUids: ["a"] }) });
+      return vi.fn();
+    });
+    excludeUidFromIsoReport.mockResolvedValue(undefined);
+    unexcludeUidFromIsoReport.mockResolvedValue(undefined);
+  });
+
+  it("loads ISO entries once and applies exclusions from the config listener", async () => {
+    const { result } = renderHook(() =>
+      useGlobalIsoReport(true, [{ uid: "a", displayName: "Ada" }]),
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(fetchAllIsoCollectionEntries).toHaveBeenCalledTimes(1);
+    expect(result.current.excludedUids).toEqual(["a"]);
+    expect(result.current.rows).toHaveLength(0);
+  });
+
+  it("refreshes ISO entries on demand without attaching a collection listener", async () => {
+    const { result } = renderHook(() => useGlobalIsoReport(true, []));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    fetchAllIsoCollectionEntries.mockResolvedValueOnce([
+      { ownerUid: "b", skuId: "LT24-ELS-02-DUN" },
+    ]);
+
+    await result.current.refresh();
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+    await waitFor(() =>
+      expect(result.current.rows.some((row) => row.skuId === "LT24-ELS-02-DUN")).toBe(true),
+    );
+
+    expect(fetchAllIsoCollectionEntries).toHaveBeenCalledTimes(2);
+  });
+});

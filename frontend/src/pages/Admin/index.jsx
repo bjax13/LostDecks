@@ -1,13 +1,16 @@
 import { httpsCallable } from "firebase/functions";
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import * as firebaseClient from "../../lib/firebase";
 import { CollectionSummary, CollectionTable } from "../Collection/collectionPresentation.jsx";
 import { buildCollectionSummary, decorateCollectionEntries } from "../Collection/collectionSummary";
 import { useUserCollection } from "../Collection/hooks/useUserCollection";
 import "../Collection/Collection.css";
+import { AdminNav } from "./AdminNav";
 import "./Admin.css";
+import { AdminReportsIndex } from "./reports/AdminReportsIndex";
+import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 
 function useAdminCollectors(enabled) {
   const [users, setUsers] = useState([]);
@@ -101,6 +104,7 @@ function AdminDirectory() {
   return (
     <section className="collection-page">
       <header className="collection-page__header">
+        <AdminNav />
         <h1>Admin</h1>
         <p>Every collector’s saved collection. Opening a person is read-only.</p>
       </header>
@@ -151,6 +155,7 @@ function AdminUserCollection({ uid }) {
   return (
     <section className="collection-page">
       <header className="collection-page__header">
+        <AdminNav />
         <Link className="admin-page__back" to="/admin">
           All collectors
         </Link>
@@ -186,7 +191,34 @@ function AdminUserCollection({ uid }) {
   );
 }
 
-export default function AdminPage() {
+function AdminUserCollectionRoute() {
   const { uid } = useParams();
-  return <AdminGate>{uid ? <AdminUserCollection uid={uid} /> : <AdminDirectory />}</AdminGate>;
+  if (!uid || uid === "reports") {
+    return <Navigate to="/admin" replace />;
+  }
+  return <AdminUserCollection uid={uid} />;
+}
+
+function GlobalIsoReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return <GlobalIsoReport collectors={users} collectorsLoading={loading} collectorsError={error} />;
+}
+
+function AdminRoutes() {
+  return (
+    <Routes>
+      <Route index element={<AdminDirectory />} />
+      <Route path="reports" element={<AdminReportsIndex />} />
+      <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
+      <Route path=":uid" element={<AdminUserCollectionRoute />} />
+    </Routes>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <AdminGate>
+      <AdminRoutes />
+    </AdminGate>
+  );
 }

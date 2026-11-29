@@ -127,8 +127,7 @@ function App() {
             <Route path="/t/:shareId" element={<PublicTradeListPage />} />
             <Route path="/matches" element={<MatchesPage />} />
             <Route path="/account" element={<AccountPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="/admin/:uid" element={<AdminPage />} />
+            <Route path="/admin/*" element={<AdminPage />} />
             <Route path="/auth/login" element={<Login />} />
             <Route path="/auth/register" element={<Register />} />
             <Route path="/auth/forgot" element={<ForgotPassword />} />

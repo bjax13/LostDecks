@@ -1,6 +1,23 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
+
+vi.mock("./reports/useGlobalIsoReport", () => ({
+  useGlobalIsoReport: () => ({
+    rows: [],
+    excludedUids: [],
+    loading: false,
+    error: null,
+    configBusy: false,
+    displayNameForSku: (skuId) => skuId,
+    filterAndSortRows: () => [],
+    refreshing: false,
+    refresh: vi.fn(),
+    excludeAccount: vi.fn(),
+    unexcludeAccount: vi.fn(),
+  }),
+}));
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TestMemoryRouter } from "../../test/router.jsx";
 import AdminPage from "./index.jsx";
@@ -49,8 +66,7 @@ function renderAdmin(path = "/admin") {
   return render(
     <TestMemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/admin/:uid" element={<AdminPage />} />
+        <Route path="/admin/*" element={<AdminPage />} />
         <Route path="/auth/login" element={<h1>Sign in</h1>} />
         <Route path="/collectibles/:cardId/:skuId" element={<h1>Card editor</h1>} />
       </Routes>
@@ -189,6 +205,17 @@ describe("AdminPage", () => {
     renderAdmin("/admin/user-a");
     expect(await screen.findByText(/Failed to load this collection\. missing/)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Ada" })).toBeInTheDocument();
+  });
+
+  it("lists site reports from the admin nav", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    await user.click(screen.getByRole("link", { name: "Reports" }));
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Global In Search Of/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/iso",
+    );
   });
 
   it("explains when Firebase is not configured", async () => {

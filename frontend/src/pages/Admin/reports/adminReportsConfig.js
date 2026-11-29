@@ -1,0 +1,41 @@
+import { deleteField, doc, setDoc, updateDoc } from "firebase/firestore";
+import { db } from "../../../lib/firebase";
+
+export const ADMIN_REPORTS_CONFIG_PATH = ["config", "adminReports"];
+
+/**
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export function parseIsoReportExcludedUids(value) {
+  if (Array.isArray(value)) {
+    return value.filter((uid) => typeof uid === "string" && uid.trim().length > 0);
+  }
+  if (value && typeof value === "object") {
+    return Object.keys(value).filter((uid) => typeof uid === "string" && uid.trim().length > 0);
+  }
+  return [];
+}
+
+/**
+ * @param {string} uid
+ */
+export async function excludeUidFromIsoReport(uid) {
+  if (!db || typeof uid !== "string" || !uid.trim()) {
+    throw new Error("A valid collector uid is required.");
+  }
+  const trimmed = uid.trim();
+  const ref = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
+  await setDoc(ref, { isoReportExcludedUids: { [trimmed]: true } }, { merge: true });
+}
+
+/**
+ * @param {string} uid
+ */
+export async function unexcludeUidFromIsoReport(uid) {
+  if (!db || typeof uid !== "string" || !uid.trim()) {
+    throw new Error("A valid collector uid is required.");
+  }
+  const ref = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
+  await updateDoc(ref, { [`isoReportExcludedUids.${uid.trim()}`]: deleteField() });
+}
