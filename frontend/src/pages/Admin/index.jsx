@@ -1,5 +1,5 @@
 import { httpsCallable } from "firebase/functions";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import * as firebaseClient from "../../lib/firebase";
@@ -11,18 +11,24 @@ import { AdminNav } from "./AdminNav";
 import "./Admin.css";
 import { ActivationReport } from "./reports/ActivationReport";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
+import { CollectionDepthReport } from "./reports/CollectionDepthReport";
 import { DataQualityReport } from "./reports/DataQualityReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 import { GrowthReport } from "./reports/GrowthReport";
 import { ImportsReport } from "./reports/ImportsReport";
+import { OwnedVsWantedReport } from "./reports/OwnedVsWantedReport";
 import { RetentionCohortsReport } from "./reports/RetentionCohortsReport";
 
-function useAdminCollectors(enabled) {
+function useAdminCollectors(enabled, options = {}) {
+  const directoryOnly = options.directoryOnly === true;
+  const [reloadToken, setReloadToken] = useState(0);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(Boolean(enabled));
   const [error, setError] = useState(null);
+  const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
   useEffect(() => {
+    void reloadToken;
     if (!enabled) {
       setUsers([]);
       setLoading(false);
@@ -41,7 +47,8 @@ function useAdminCollectors(enabled) {
     setLoading(true);
     setError(null);
     const callable = httpsCallable(firebaseClient.functions, "listAdminCollectors");
-    callable()
+    const payload = directoryOnly ? { directoryOnly: true } : {};
+    callable(payload)
       .then((result) => {
         if (cancelled) {
           return;
@@ -62,9 +69,9 @@ function useAdminCollectors(enabled) {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, directoryOnly, reloadToken]);
 
-  return { users, loading, error };
+  return { users, loading, error, reload };
 }
 
 function formatCollectorStats(user) {
@@ -209,6 +216,18 @@ function GlobalIsoReportRoute() {
   return <GlobalIsoReport collectors={users} collectorsLoading={loading} collectorsError={error} />;
 }
 
+function CollectionDepthReportRoute() {
+  const { users, loading, error, reload } = useAdminCollectors(true, { directoryOnly: true });
+  return (
+    <CollectionDepthReport
+      collectors={users}
+      collectorsLoading={loading}
+      collectorsError={error}
+      reloadCollectors={reload}
+    />
+  );
+}
+
 function DataQualityReportRoute() {
   const { users, loading, error } = useAdminCollectors(true);
   return (
@@ -223,6 +242,8 @@ function AdminRoutes() {
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
       <Route path="reports/retention-cohorts" element={<RetentionCohortsReport />} />
+      <Route path="reports/collection-depth" element={<CollectionDepthReportRoute />} />
+      <Route path="reports/owned-vs-wanted" element={<OwnedVsWantedReport />} />
       <Route path="reports/growth" element={<GrowthReport />} />
       <Route path="reports/activation" element={<ActivationReport />} />
       <Route path="reports/data-quality" element={<DataQualityReportRoute />} />
