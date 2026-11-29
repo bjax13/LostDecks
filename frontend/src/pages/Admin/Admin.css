@@ -179,6 +179,41 @@
   border: 0;
 }
 
+.admin-dq-report__metrics {
+  margin-bottom: 1.5rem;
+}
+
+.admin-dq-report__metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.75rem 0 0;
+}
+
+.admin-dq-report__metric-grid dt {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.admin-dq-report__metric-grid dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.admin-dq-report__not-tracked {
+  font-size: 1rem;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.admin-dq-report__not-tracked-note {
+  font-size: 0.9rem;
+  opacity: 0.85;
+  margin: 0.5rem 0 0;
+  max-width: 42rem;
+}
+
 .admin-growth-report__toolbar {
   display: flex;
   flex-wrap: wrap;
