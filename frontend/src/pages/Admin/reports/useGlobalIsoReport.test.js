@@ -34,7 +34,7 @@ describe("useGlobalIsoReport", () => {
     vi.clearAllMocks();
     dbState.db = {};
     fetchAllIsoCollectionEntries.mockResolvedValue([{ ownerUid: "a", skuId: "LT24-ELS-01-DUN" }]);
-    onSnapshot.mockImplementation((ref, onNext, onError) => {
+    onSnapshot.mockImplementation((_ref, onNext) => {
       onNext({ data: () => ({ isoReportExcludedUids: ["a"] }) });
       return vi.fn();
     });

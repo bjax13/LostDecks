@@ -83,11 +83,13 @@ export function useGlobalIsoReport(enabled, collectors) {
     return undefined;
   }, [enabled, loadIsoEntries]);
 
+  // configListenerKey is intentionally included so Refresh reconnects the config listener.
   useEffect(() => {
     if (!enabled || !db) {
       return undefined;
     }
 
+    void configListenerKey;
     const configRef = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
     const unsubscribe = onSnapshot(
       configRef,
