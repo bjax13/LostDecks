@@ -22,16 +22,36 @@ function UnavailableState() {
   );
 }
 
+function LoadErrorState({ onRetry }) {
+  return (
+    <main className="public-trade-list">
+      <h1>Couldn&apos;t load this trade list</h1>
+      <p className="public-trade-list__empty">
+        Something went wrong while loading this page. Check your connection and try again.
+      </p>
+      <p className="public-trade-list__cta">
+        <button type="button" className="public-trade-list__retry" onClick={onRetry}>
+          Try again
+        </button>
+      </p>
+    </main>
+  );
+}
+
+/** @typedef {'loading' | 'ready' | 'missing' | 'error'} PublicTradeListLoadStatus */
+
 export default function PublicTradeListPage() {
   const { shareId } = useParams();
-  const [status, setStatus] = useState("loading");
+  const [status, setStatus] = useState(/** @type {PublicTradeListLoadStatus} */ ("loading"));
   const [share, setShare] = useState(null);
+  const [reloadToken, setReloadToken] = useState(0);
 
   const dateFormatter = useMemo(
     () => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }),
     [],
   );
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadToken re-triggers fetch after "Try again"
   useEffect(() => {
     let cancelled = false;
 
@@ -58,7 +78,7 @@ export default function PublicTradeListPage() {
         console.error("Failed to load shared trade list", err);
         if (!cancelled) {
           setShare(null);
-          setStatus("missing");
+          setStatus("error");
         }
       }
     }
@@ -67,7 +87,7 @@ export default function PublicTradeListPage() {
     return () => {
       cancelled = true;
     };
-  }, [shareId]);
+  }, [shareId, reloadToken]);
 
   if (status === "loading") {
     return (
@@ -75,6 +95,10 @@ export default function PublicTradeListPage() {
         <h1>Loading trade list…</h1>
       </main>
     );
+  }
+
+  if (status === "error") {
+    return <LoadErrorState onRetry={() => setReloadToken((value) => value + 1)} />;
   }
 
   if (status === "missing" || !share) {

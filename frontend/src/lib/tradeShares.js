@@ -61,6 +61,10 @@ export function buildShareDocument({
   return docData;
 }
 
+function isFirestorePermissionDenied(err) {
+  return err?.code === "permission-denied";
+}
+
 export function buildShareRevokeTombstone(ownerUid) {
   return {
     ownerUid,
@@ -75,7 +79,16 @@ export async function fetchShareSnapshot(shareId) {
     return null;
   }
 
-  const snapshot = await getDoc(doc(db, "shares", shareId));
+  let snapshot;
+  try {
+    snapshot = await getDoc(doc(db, "shares", shareId));
+  } catch (err) {
+    if (isFirestorePermissionDenied(err)) {
+      return null;
+    }
+    throw err;
+  }
+
   if (!snapshot.exists()) {
     return null;
   }
