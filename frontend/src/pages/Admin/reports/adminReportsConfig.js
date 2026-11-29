@@ -28,12 +28,7 @@ export async function excludeUidFromIsoReport(uid) {
     throw new Error("A valid collector uid is required.");
   }
   const ref = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
-  const snapshot = await getDoc(ref);
-  if (!snapshot.exists()) {
-    await setDoc(ref, { isoReportExcludedUids: [uid.trim()] });
-    return;
-  }
-  await updateDoc(ref, { isoReportExcludedUids: arrayUnion(uid.trim()) });
+  await setDoc(ref, { isoReportExcludedUids: arrayUnion(uid.trim()) }, { merge: true });
 }
 
 /**
