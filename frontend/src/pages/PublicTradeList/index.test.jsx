@@ -49,4 +49,33 @@ describe("PublicTradeListPage load status", () => {
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
     expect(screen.queryByText(/isn't shared anymore/i)).not.toBeInTheDocument();
   });
+
+  it("shows unavailable when Firestore denies read (permission-denied)", async () => {
+    vi.mocked(fetchShareSnapshot).mockResolvedValueOnce(null);
+
+    renderAt("revoked-share");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /isn't shared anymore/i })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
+  });
+
+  it("renders ISO and UFT lists for a public snapshot", async () => {
+    vi.mocked(fetchShareSnapshot).mockResolvedValueOnce({
+      id: "abc",
+      displayName: "Pat",
+      iso: "LT24-ELS-01-DUN",
+      uft: "",
+      updatedAt: { toDate: () => new Date("2025-01-01T12:00:00Z") },
+    });
+
+    renderAt("abc");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /Pat's trade list/i })).toBeInTheDocument();
+    });
+    expect(screen.getByRole("heading", { name: "ISO (looking for)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "UFT (up for trade)" })).toBeInTheDocument();
+  });
 });

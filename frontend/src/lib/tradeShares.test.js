@@ -1,4 +1,21 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const getDocMock = vi.fn();
+const docMock = vi.fn((...args) => ({ path: args.join("/") }));
+
+vi.mock("./firebase.js", () => ({
+  db: {},
+}));
+
+vi.mock("firebase/firestore", () => ({
+  doc: (...args) => docMock(...args),
+  getDoc: (...args) => getDocMock(...args),
+  deleteField: vi.fn(),
+  serverTimestamp: vi.fn(),
+  setDoc: vi.fn(),
+  updateDoc: vi.fn(),
+}));
+
 import * as isoUftPost from "../pages/Collection/utils/isoUftPost.js";
 import {
   encodeIsoSkuList,
@@ -8,6 +25,7 @@ import {
 } from "./shareListEncoding.js";
 import {
   buildShareDocument,
+  fetchShareSnapshot,
   generateShareId,
   isShareStale,
   SHARE_DOC_VERSION,
@@ -16,6 +34,25 @@ import {
 import { DEFAULT_MATCH_KEEP_BY_LANE } from "./userPreferences.js";
 
 describe("tradeShares", () => {
+  beforeEach(() => {
+    getDocMock.mockReset();
+    docMock.mockClear();
+  });
+
+  it("fetchShareSnapshot returns null when Firestore denies read", async () => {
+    const denied = new Error("Missing or insufficient permissions.");
+    denied.code = "permission-denied";
+    getDocMock.mockRejectedValueOnce(denied);
+
+    await expect(fetchShareSnapshot("revoked-id")).resolves.toBeNull();
+  });
+
+  it("fetchShareSnapshot rethrows non-permission errors", async () => {
+    getDocMock.mockRejectedValueOnce(new Error("network down"));
+
+    await expect(fetchShareSnapshot("share-id")).rejects.toThrow("network down");
+  });
+
   it("generateShareId returns URL-safe ids of the requested length", () => {
     const id = generateShareId(12);
     expect(id.length).toBe(12);
