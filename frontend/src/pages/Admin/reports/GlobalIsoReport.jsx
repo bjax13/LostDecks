@@ -7,14 +7,17 @@ import { useGlobalIsoReport } from "./useGlobalIsoReport";
  * @param {object} props
  * @param {Array<{ uid: string; displayName?: string; email?: string }>} props.collectors
  * @param {boolean} props.collectorsLoading
+ * @param {Error | null} [props.collectorsError]
  */
-export function GlobalIsoReport({ collectors, collectorsLoading }) {
+export function GlobalIsoReport({ collectors, collectorsLoading, collectorsError = null }) {
   const {
     rows,
     excludedUids,
     loading,
+    refreshing,
     error,
     configBusy,
+    refresh,
     displayNameForSku,
     filterAndSortRows,
     excludeAccount,
@@ -41,11 +44,9 @@ export function GlobalIsoReport({ collectors, collectorsLoading }) {
     const byUid = new Map(collectors.map((collector) => [collector.uid, collector]));
     return excludedUids.map((uid) => {
       const collector = byUid.get(uid);
-      return {
-        uid,
-        displayName: collector?.displayName || collector?.email || uid,
-        email: collector?.email ?? "",
-      };
+      const displayName =
+        (typeof collector?.displayName === "string" && collector.displayName.trim()) || uid;
+      return { uid, displayName };
     });
   }, [collectors, excludedUids]);
 
@@ -69,6 +70,12 @@ export function GlobalIsoReport({ collectors, collectorsLoading }) {
         <div className="collection-page__error">
           Failed to load ISO report. {error.message ?? "Please try again in a moment."}
         </div>
+      ) : null}
+      {collectorsError ? (
+        <p className="admin-iso-report__collector-notice" role="status">
+          Collector names may be incomplete — could not load the directory (
+          {collectorsError.message ?? "please try again"}).
+        </p>
       ) : null}
 
       <div className="admin-iso-report__filters">
@@ -106,6 +113,12 @@ export function GlobalIsoReport({ collectors, collectorsLoading }) {
             <option value="asc">Ascending</option>
           </select>
         </label>
+        <div className="admin-iso-report__filter admin-iso-report__filter--actions">
+          <span>Data</span>
+          <button type="button" disabled={loading || refreshing} onClick={() => refresh()}>
+            {refreshing ? "Refreshing…" : "Refresh data"}
+          </button>
+        </div>
       </div>
 
       {reportLoading ? <p>Loading ISO data…</p> : null}
@@ -145,9 +158,6 @@ export function GlobalIsoReport({ collectors, collectorsLoading }) {
                       {row.accounts.map((account) => (
                         <li key={account.uid}>
                           <span>{account.displayName}</span>
-                          {account.email ? (
-                            <span className="admin-directory__email"> ({account.email})</span>
-                          ) : null}
                           <button
                             type="button"
                             className="admin-iso-report__exclude-btn"
@@ -175,10 +185,7 @@ export function GlobalIsoReport({ collectors, collectorsLoading }) {
           <ul className="admin-iso-report__excluded-list">
             {excludedCollectors.map((collector) => (
               <li key={collector.uid}>
-                <span>
-                  {collector.displayName}
-                  {collector.email ? ` — ${collector.email}` : ""}
-                </span>
+                <span>{collector.displayName}</span>
                 <button
                   type="button"
                   disabled={configBusy}

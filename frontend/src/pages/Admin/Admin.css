@@ -58,6 +58,20 @@
   border-color: rgba(186, 104, 255, 0.8);
 }
 
+.admin-iso-report__collector-notice {
+  margin: 0 0 1rem;
+  color: rgba(255, 200, 120, 0.95);
+}
+
+.admin-iso-report__filter--actions button {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(138, 43, 226, 0.35);
+  background: rgba(138, 43, 226, 0.2);
+  color: inherit;
+  cursor: pointer;
+}
+
 .admin-iso-report__filters {
   display: flex;
   flex-wrap: wrap;

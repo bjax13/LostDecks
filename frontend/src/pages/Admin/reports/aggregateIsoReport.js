@@ -25,13 +25,10 @@ export function aggregateGlobalIsoReport(isoEntries, collectorsByUid, excludedUi
 
     const collector = collectorsByUid.get(ownerUid);
     const displayName =
-      (typeof collector?.displayName === "string" && collector.displayName.trim()) ||
-      (typeof collector?.email === "string" && collector.email.trim()) ||
-      ownerUid;
-    const email = typeof collector?.email === "string" ? collector.email : "";
+      (typeof collector?.displayName === "string" && collector.displayName.trim()) || ownerUid;
 
     if (!bucket.accounts.some((account) => account.uid === ownerUid)) {
-      bucket.accounts.push({ uid: ownerUid, displayName, email });
+      bucket.accounts.push({ uid: ownerUid, displayName });
     }
   }
 

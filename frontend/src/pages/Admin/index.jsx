@@ -200,8 +200,8 @@ function AdminUserCollectionRoute() {
 }
 
 function GlobalIsoReportRoute() {
-  const { users, loading } = useAdminCollectors(true);
-  return <GlobalIsoReport collectors={users} collectorsLoading={loading} />;
+  const { users, loading, error } = useAdminCollectors(true);
+  return <GlobalIsoReport collectors={users} collectorsLoading={loading} collectorsError={error} />;
 }
 
 function AdminRoutes() {

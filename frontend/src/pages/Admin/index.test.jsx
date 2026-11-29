@@ -11,6 +11,8 @@ vi.mock("./reports/useGlobalIsoReport", () => ({
     configBusy: false,
     displayNameForSku: (skuId) => skuId,
     filterAndSortRows: () => [],
+    refreshing: false,
+    refresh: vi.fn(),
     excludeAccount: vi.fn(),
     unexcludeAccount: vi.fn(),
   }),

@@ -230,10 +230,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    function validIsoReportExcludedUid(uid) {
+      return uid is string && uid.size() > 0 && uid.size() <= 128;
+    }
+
+    // Map of uid string -> true (list.all is unavailable in rules).
     function validIsoReportExcludedUids(data) {
       return !("isoReportExcludedUids" in data)
-        || (data.isoReportExcludedUids is list
-          && data.isoReportExcludedUids.size() <= 500);
+        || (data.isoReportExcludedUids is map
+          && data.isoReportExcludedUids.size() <= 500
+          && data.isoReportExcludedUids.values().hasOnly([true]));
     }
 
     function validAdminReportsConfig(data) {

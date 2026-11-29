@@ -8,7 +8,6 @@ const {
   initializeTestEnvironment,
 } = require("@firebase/rules-unit-testing");
 const {
-  arrayUnion,
   collection,
   doc,
   getDoc,
@@ -59,17 +58,31 @@ test.beforeEach(async () => {
   await testEnv.clearFirestore();
 });
 
+test("admin cannot store invalid ISO report exclusions", async () => {
+  const adminDb = testEnv.authenticatedContext(ADMIN, { admin: true }).firestore();
+  await assertFails(
+    setDoc(doc(adminDb, "config/adminReports"), {
+      isoReportExcludedUids: [1, "valid-uid"],
+    }),
+  );
+  await assertFails(
+    setDoc(doc(adminDb, "config/adminReports"), {
+      isoReportExcludedUids: { "valid-uid": "yes" },
+    }),
+  );
+});
+
 test("site admin can read and update ISO report exclusions", async () => {
   const adminDb = testEnv.authenticatedContext(ADMIN, { admin: true }).firestore();
   await assertSucceeds(
     setDoc(doc(adminDb, "config/adminReports"), {
-      isoReportExcludedUids: ["spam-uid"],
+      isoReportExcludedUids: { "spam-uid": true },
     }),
   );
   await assertSucceeds(getDoc(doc(adminDb, "config/adminReports")));
   await assertSucceeds(
     updateDoc(doc(adminDb, "config/adminReports"), {
-      isoReportExcludedUids: arrayUnion("another-uid"),
+      isoReportExcludedUids: { "another-uid": true },
     }),
   );
 });
@@ -77,7 +90,7 @@ test("site admin can read and update ISO report exclusions", async () => {
 test("non-admin cannot read or write ISO report exclusions", async () => {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     await setDoc(doc(context.firestore(), "config/adminReports"), {
-      isoReportExcludedUids: ["spam-uid"],
+      isoReportExcludedUids: { "spam-uid": true },
     });
   });
 
@@ -86,7 +99,7 @@ test("non-admin cannot read or write ISO report exclusions", async () => {
   await assertFails(getDoc(doc(ownerDb, "config/adminReports")));
   await assertFails(getDoc(doc(otherDb, "config/adminReports")));
   await assertFails(
-    setDoc(doc(ownerDb, "config/adminReports"), { isoReportExcludedUids: ["nope"] }),
+    setDoc(doc(ownerDb, "config/adminReports"), { isoReportExcludedUids: { nope: true } }),
   );
 });
 

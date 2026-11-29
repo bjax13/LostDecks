@@ -1,23 +1,20 @@
-import { arrayRemove, arrayUnion, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { deleteField, doc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../../../lib/firebase";
 
 export const ADMIN_REPORTS_CONFIG_PATH = ["config", "adminReports"];
 
 /**
- * @returns {Promise<string[]>}
+ * @param {unknown} value
+ * @returns {string[]}
  */
-export async function loadIsoReportExcludedUids() {
-  if (!db) {
-    return [];
+export function parseIsoReportExcludedUids(value) {
+  if (Array.isArray(value)) {
+    return value.filter((uid) => typeof uid === "string" && uid.trim().length > 0);
   }
-  const snapshot = await getDoc(doc(db, ...ADMIN_REPORTS_CONFIG_PATH));
-  if (!snapshot.exists()) {
-    return [];
+  if (value && typeof value === "object") {
+    return Object.keys(value).filter((uid) => typeof uid === "string" && uid.trim().length > 0);
   }
-  const value = snapshot.data()?.isoReportExcludedUids;
-  return Array.isArray(value)
-    ? value.filter((uid) => typeof uid === "string" && uid.trim().length > 0)
-    : [];
+  return [];
 }
 
 /**
@@ -27,8 +24,9 @@ export async function excludeUidFromIsoReport(uid) {
   if (!db || typeof uid !== "string" || !uid.trim()) {
     throw new Error("A valid collector uid is required.");
   }
+  const trimmed = uid.trim();
   const ref = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
-  await setDoc(ref, { isoReportExcludedUids: arrayUnion(uid.trim()) }, { merge: true });
+  await setDoc(ref, { isoReportExcludedUids: { [trimmed]: true } }, { merge: true });
 }
 
 /**
@@ -39,5 +37,5 @@ export async function unexcludeUidFromIsoReport(uid) {
     throw new Error("A valid collector uid is required.");
   }
   const ref = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
-  await updateDoc(ref, { isoReportExcludedUids: arrayRemove(uid.trim()) });
+  await updateDoc(ref, { [`isoReportExcludedUids.${uid.trim()}`]: deleteField() });
 }

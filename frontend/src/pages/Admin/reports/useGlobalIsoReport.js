@@ -1,13 +1,15 @@
-import { collection, getDocs, onSnapshot, query, where } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getSkuRecord } from "../../../data/collectibles";
 import { db } from "../../../lib/firebase";
 import {
+  ADMIN_REPORTS_CONFIG_PATH,
   excludeUidFromIsoReport,
-  loadIsoReportExcludedUids,
+  parseIsoReportExcludedUids,
   unexcludeUidFromIsoReport,
 } from "./adminReportsConfig";
 import { aggregateGlobalIsoReport, filterAndSortIsoReportRows } from "./aggregateIsoReport";
+import { fetchAllIsoCollectionEntries } from "./fetchIsoCollectionEntries";
 
 /**
  * @param {boolean} enabled
@@ -17,14 +19,48 @@ export function useGlobalIsoReport(enabled, collectors) {
   const [isoEntries, setIsoEntries] = useState([]);
   const [excludedUids, setExcludedUids] = useState([]);
   const [loading, setLoading] = useState(Boolean(enabled));
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [configBusy, setConfigBusy] = useState(false);
+
+  const loadIsoEntries = useCallback(async ({ initial = false } = {}) => {
+    if (!db) {
+      setIsoEntries([]);
+      setError(new Error("Firebase is not configured."));
+      setLoading(false);
+      return;
+    }
+
+    if (initial) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
+    setError(null);
+
+    try {
+      const nextEntries = await fetchAllIsoCollectionEntries();
+      setIsoEntries(nextEntries);
+    } catch (err) {
+      console.error("Failed to load ISO collection entries", err);
+      setError(err instanceof Error ? err : new Error("Failed to load ISO entries."));
+    } finally {
+      if (initial) {
+        setLoading(false);
+      } else {
+        setRefreshing(false);
+      }
+    }
+  }, []);
+
+  const refresh = useCallback(() => loadIsoEntries({ initial: false }), [loadIsoEntries]);
 
   useEffect(() => {
     if (!enabled) {
       setIsoEntries([]);
       setExcludedUids([]);
       setLoading(false);
+      setRefreshing(false);
       setError(null);
       return undefined;
     }
@@ -37,46 +73,30 @@ export function useGlobalIsoReport(enabled, collectors) {
       return undefined;
     }
 
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
+    loadIsoEntries({ initial: true });
+    return undefined;
+  }, [enabled, loadIsoEntries]);
 
-    const isoQuery = query(collection(db, "collections"), where("tradeFlag", "==", "iso"));
+  useEffect(() => {
+    if (!enabled || !db) {
+      return undefined;
+    }
 
+    const configRef = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
     const unsubscribe = onSnapshot(
-      isoQuery,
-      async (snapshot) => {
-        if (cancelled) {
-          return;
-        }
-        const nextEntries = snapshot.docs.map((snapshotDoc) => snapshotDoc.data());
-        setIsoEntries(nextEntries);
-        try {
-          const excluded = await loadIsoReportExcludedUids();
-          if (!cancelled) {
-            setExcludedUids(excluded);
-            setLoading(false);
-          }
-        } catch (err) {
-          if (!cancelled) {
-            setError(err instanceof Error ? err : new Error("Failed to load report settings."));
-            setLoading(false);
-          }
-        }
+      configRef,
+      (snapshot) => {
+        setExcludedUids(parseIsoReportExcludedUids(snapshot.data()?.isoReportExcludedUids));
       },
       (err) => {
-        if (!cancelled) {
-          console.error("Failed to load ISO collection entries", err);
-          setError(err instanceof Error ? err : new Error("Failed to load ISO entries."));
-          setLoading(false);
-        }
+        console.error("Failed to load ISO report exclusion settings", err);
+        setError(
+          err instanceof Error ? err : new Error("Failed to load report exclusion settings."),
+        );
       },
     );
 
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
+    return () => unsubscribe();
   }, [enabled]);
 
   const collectorsByUid = useMemo(() => {
@@ -103,8 +123,6 @@ export function useGlobalIsoReport(enabled, collectors) {
     setConfigBusy(true);
     try {
       await excludeUidFromIsoReport(uid);
-      const excluded = await loadIsoReportExcludedUids();
-      setExcludedUids(excluded);
     } finally {
       setConfigBusy(false);
     }
@@ -114,8 +132,6 @@ export function useGlobalIsoReport(enabled, collectors) {
     setConfigBusy(true);
     try {
       await unexcludeUidFromIsoReport(uid);
-      const excluded = await loadIsoReportExcludedUids();
-      setExcludedUids(excluded);
     } finally {
       setConfigBusy(false);
     }
@@ -125,25 +141,14 @@ export function useGlobalIsoReport(enabled, collectors) {
     rows: aggregatedRows,
     excludedUids,
     loading,
+    refreshing,
     error,
     configBusy,
+    refresh,
     displayNameForSku,
     filterAndSortRows: (filters, sort) =>
       filterAndSortIsoReportRows(aggregatedRows, displayNameForSku, filters, sort),
     excludeAccount,
     unexcludeAccount,
   };
-}
-
-/** @returns {Promise<boolean>} true when ISO query would fail for this client */
-export async function probeIsoReportAccess() {
-  if (!db) {
-    return false;
-  }
-  try {
-    await getDocs(query(collection(db, "collections"), where("tradeFlag", "==", "iso")));
-    return true;
-  } catch {
-    return false;
-  }
 }

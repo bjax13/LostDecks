@@ -24,8 +24,8 @@ function setupHook(overrides = {}) {
         skuId: "LT24-ELS-01-DUN",
         count: 2,
         accounts: [
-          { uid: "a", displayName: "Ada", email: "ada@example.com" },
-          { uid: "b", displayName: "Bee", email: "bee@example.com" },
+          { uid: "a", displayName: "Ada" },
+          { uid: "b", displayName: "Bee" },
         ],
       },
     ],
@@ -50,6 +50,8 @@ function setupHook(overrides = {}) {
       }
       return rows;
     },
+    refreshing: false,
+    refresh: vi.fn(),
     excludeAccount,
     unexcludeAccount,
     ...overrides,
@@ -79,6 +81,21 @@ describe("GlobalIsoReport", () => {
     const excludeButtons = within(table).getAllByRole("button", { name: "Exclude account" });
     await user.click(excludeButtons[0]);
     expect(excludeAccount).toHaveBeenCalledWith("a");
+  });
+
+  it("shows a notice when collector directory loading fails", () => {
+    setupHook();
+    render(
+      <TestMemoryRouter>
+        <GlobalIsoReport
+          collectors={[]}
+          collectorsLoading={false}
+          collectorsError={new Error("permission-denied")}
+        />
+      </TestMemoryRouter>,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(/Collector names may be incomplete/);
+    expect(screen.getByText(/permission-denied/)).toBeInTheDocument();
   });
 
   it("shows excluded accounts with include again", async () => {
