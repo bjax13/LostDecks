@@ -214,6 +214,8 @@ describe("useCollectibleCollectionEntry", () => {
         expect(mockGetSkuIdsForCollectible).toHaveBeenCalledWith("LT24-UNKNOWN");
         expect(mockOnSnapshot).not.toHaveBeenCalled();
         expect(result.current.entry).toBe(null);
+        expect(result.current.status).toBe("idle");
+        expect(result.current.error).toBe(null);
         expect(result.current.loading).toBe(false);
       });
     });
@@ -302,6 +304,28 @@ describe("useCollectibleCollectionEntry", () => {
   });
 
   describe("snapshot error callback", () => {
+    it("clears a prior error when switching to a collectible with zero SKUs", () => {
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockGetSkuIdsForCollectible.mockReturnValueOnce(["LT24-ELS-01-DUN"]).mockReturnValueOnce([]);
+
+      const { result, rerender } = renderHook(
+        ({ collectibleId }) => useCollectibleCollectionEntry("user-123", collectibleId, null),
+        { initialProps: { collectibleId: "LT24-ELS-01" } },
+      );
+
+      const onError = mockOnSnapshot.mock.calls[0][2];
+      act(() => onError(new Error("permission-denied")));
+      expect(result.current.status).toBe("error");
+
+      rerender({ collectibleId: "LT24-UNKNOWN" });
+
+      expect(result.current.status).toBe("idle");
+      expect(result.current.error).toBe(null);
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(1);
+
+      consoleSpy.mockRestore();
+    });
+
     it("sets error and stops loading", () => {
       const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       const { result } = renderHook(() =>
@@ -314,6 +338,7 @@ describe("useCollectibleCollectionEntry", () => {
       act(() => onError(fakeError));
 
       expect(result.current.error).toBe(fakeError);
+      expect(result.current.status).toBe("error");
       expect(result.current.loading).toBe(false);
       expect(result.current.entry).toBe(null);
       expect(consoleSpy).toHaveBeenCalledWith("Failed to load collection entry", fakeError);

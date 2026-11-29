@@ -97,7 +97,13 @@ function setDefaults({
   getCollectibleRecord.mockReturnValue(card);
   getSkuRecord.mockReturnValue(skuRecord);
   useAuth.mockReturnValue({ user });
-  useCollectibleCollectionEntry.mockReturnValue({ entry, loading, error: null });
+  useCollectibleCollectionEntry.mockReturnValue({
+    entry,
+    entries: entry ? [entry] : [],
+    loading,
+    status: loading ? "loading" : "ready",
+    error: null,
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -289,6 +295,20 @@ describe("CollectibleDetailPage – collection section", () => {
 
     expect(screen.getByText(/your collection/i)).toBeInTheDocument();
     expect(screen.getByText(/loading collection data/i)).toBeInTheDocument();
+  });
+
+  it("shows an error instead of empty owned quantities when collection load fails", () => {
+    setDefaults({ card: CARD, user: USER });
+    useCollectibleCollectionEntry.mockReturnValue({
+      entry: null,
+      entries: [],
+      loading: false,
+      status: "error",
+      error: new Error("permission-denied"),
+    });
+    renderWithRoute("/collectibles/LT24-ELS-01");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not load your collection/i);
   });
 
   it("shows a trade status switch for each finish when nothing is owned", () => {

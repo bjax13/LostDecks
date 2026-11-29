@@ -3,12 +3,21 @@ import { useEffect, useState } from "react";
 import { getSkuIdsForCollectible } from "../../../data/collectibles";
 import { db } from "../../../lib/firebase";
 
-const initialState = {
+/** @typedef {'idle' | 'loading' | 'ready' | 'error'} CollectibleCollectionStatus */
+
+const idleState = {
   entry: null,
   entries: [],
-  loading: true,
+  status: /** @type {CollectibleCollectionStatus} */ ("idle"),
   error: null,
 };
+
+/**
+ * @param {CollectibleCollectionStatus} status
+ */
+function createState({ entry = null, entries = [], status = "idle", error = null } = {}) {
+  return { entry, entries, status, error };
+}
 
 function queryForSkuIds(collectionRef, ownerUid, skuIds) {
   if (skuIds.length === 1) {
@@ -18,22 +27,15 @@ function queryForSkuIds(collectionRef, ownerUid, skuIds) {
 }
 
 export function useCollectibleCollectionEntry(ownerUid, collectibleId, skuId) {
-  const [entry, setEntry] = useState(initialState.entry);
-  const [entries, setEntries] = useState(initialState.entries);
-  const [loading, setLoading] = useState(initialState.loading);
-  const [error, setError] = useState(initialState.error);
+  const [state, setState] = useState(createState(idleState));
 
   useEffect(() => {
     if (!ownerUid || (!collectibleId && !skuId)) {
-      setEntry(null);
-      setEntries([]);
-      setLoading(false);
-      setError(null);
+      setState(createState(idleState));
       return undefined;
     }
 
-    setLoading(true);
-    setError(null);
+    setState(createState({ status: "loading" }));
 
     const collectionRef = collection(db, "collections");
 
@@ -49,14 +51,10 @@ export function useCollectibleCollectionEntry(ownerUid, collectibleId, skuId) {
         where("skuId", "==", skuId),
       );
     } else if (collectibleId) {
-      setEntry(null);
-      setEntries([]);
-      setLoading(false);
+      setState(createState(idleState));
       return undefined;
     } else {
-      setEntry(null);
-      setEntries([]);
-      setLoading(false);
+      setState(createState(idleState));
       return undefined;
     }
 
@@ -68,20 +66,32 @@ export function useCollectibleCollectionEntry(ownerUid, collectibleId, skuId) {
           ? (docs.find((e) => e.skuId === skuId) ?? docs[0] ?? null)
           : (docs[0] ?? null);
 
-        setEntries(docs);
-        setEntry(matchedEntry);
-        setLoading(false);
+        setState({
+          entries: docs,
+          entry: matchedEntry,
+          status: "ready",
+          error: null,
+        });
       },
       (err) => {
         console.error("Failed to load collection entry", err);
-        setError(err);
-        setEntries([]);
-        setLoading(false);
+        setState({
+          entry: null,
+          entries: [],
+          status: "error",
+          error: err,
+        });
       },
     );
 
     return () => unsubscribe();
   }, [ownerUid, collectibleId, skuId]);
 
-  return { entry, entries, loading, error };
+  return {
+    entry: state.entry,
+    entries: state.entries,
+    status: state.status,
+    loading: state.status === "loading",
+    error: state.error,
+  };
 }

@@ -156,6 +156,11 @@
   padding: 1rem 0;
 }
 
+.card-detail__collection-error {
+  color: #ffb4b4;
+  margin: 0 0 1rem;
+}
+
 .card-detail__not-in-collection {
   color: rgba(206, 193, 255, 0.7);
   padding: 1rem 0;
