@@ -37,7 +37,7 @@ function captureAuthCompletionEvent(user, eventName, properties) {
   syncPostHogUser(user);
   captureEvent(eventName, properties);
   if (eventName === SIGNUP_COMPLETED) {
-    markRecentSignup();
+    markRecentSignup(user.uid);
   }
 }
 

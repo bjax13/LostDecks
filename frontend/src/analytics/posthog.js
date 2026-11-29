@@ -181,23 +181,38 @@ export function captureEvent(name, properties = {}) {
   posthog.capture(name, properties);
 }
 
-/** Mark that the current session just completed registration (for QR funnel props). */
-export function markRecentSignup() {
+/** @param {string} uid Firebase user id for the account that just registered */
+export function markRecentSignup(uid) {
+  if (!uid || typeof window === "undefined" || !window.sessionStorage) {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem(
+      RECENT_SIGNUP_KEY,
+      JSON.stringify({ uid, savedAt: Date.now() }),
+    );
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+export function clearRecentSignup() {
   if (typeof window === "undefined" || !window.sessionStorage) {
     return;
   }
   try {
-    window.sessionStorage.setItem(RECENT_SIGNUP_KEY, String(Date.now()));
+    window.sessionStorage.removeItem(RECENT_SIGNUP_KEY);
   } catch {
     // Ignore storage failures.
   }
 }
 
 /**
- * True once within RECENT_SIGNUP_MAX_MS after signup_completed; clears the marker when read.
+ * True once within RECENT_SIGNUP_MAX_MS after signup_completed for the same uid; clears when read.
+ * @param {{ uid?: string, now?: number }} [options]
  */
-export function consumeRecentSignup({ now = Date.now() } = {}) {
-  if (typeof window === "undefined" || !window.sessionStorage) {
+export function consumeRecentSignup({ uid, now = Date.now() } = {}) {
+  if (!uid || typeof window === "undefined" || !window.sessionStorage) {
     return false;
   }
   try {
@@ -205,8 +220,18 @@ export function consumeRecentSignup({ now = Date.now() } = {}) {
     if (!raw) {
       return false;
     }
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      clearRecentSignup();
+      return false;
+    }
     window.sessionStorage.removeItem(RECENT_SIGNUP_KEY);
-    const savedAt = Number(raw);
+    if (parsed?.uid !== uid) {
+      return false;
+    }
+    const savedAt = typeof parsed.savedAt === "number" ? parsed.savedAt : Number.NaN;
     if (!Number.isFinite(savedAt) || now - savedAt > RECENT_SIGNUP_MAX_MS) {
       return false;
     }
@@ -217,6 +242,7 @@ export function consumeRecentSignup({ now = Date.now() } = {}) {
 }
 
 export function resetPostHogUser() {
+  clearRecentSignup();
   if (!initialized) {
     clearStoredPostHogUid();
     return;

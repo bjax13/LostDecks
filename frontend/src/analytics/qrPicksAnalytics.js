@@ -30,7 +30,8 @@ export function captureQrPicksSaved({ user, quantities, rowsWritten, source = {}
   if (user?.uid) {
     syncPostHogUser(user);
   }
-  const resolvedIsNewUser = typeof isNewUser === "boolean" ? isNewUser : consumeRecentSignup();
+  const resolvedIsNewUser =
+    typeof isNewUser === "boolean" ? isNewUser : consumeRecentSignup({ uid: user?.uid });
   captureEvent(QR_PICKS_SAVED, {
     pick_count: countActivePicks(quantities),
     rows_written: rowsWritten,

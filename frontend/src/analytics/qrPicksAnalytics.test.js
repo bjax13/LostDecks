@@ -48,7 +48,7 @@ describe("qrPicksAnalytics", () => {
       rowsWritten: 1,
       source: {},
     });
-    expect(posthogMocks.consumeRecentSignup).toHaveBeenCalled();
+    expect(posthogMocks.consumeRecentSignup).toHaveBeenCalledWith({ uid: undefined });
     expect(posthogMocks.captureEvent).toHaveBeenCalledWith(
       QR_PICKS_SAVED,
       expect.objectContaining({ is_new_user: true }),

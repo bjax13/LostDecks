@@ -70,7 +70,7 @@ describe("captureAuthCompletion helpers", () => {
     expect(posthogMocks.captureEvent).toHaveBeenCalledWith(SIGNUP_COMPLETED, {
       method: "password",
     });
-    expect(posthogMocks.markRecentSignup).toHaveBeenCalled();
+    expect(posthogMocks.markRecentSignup).toHaveBeenCalledWith("u1");
   });
 
   it("identifies before login_completed without recent signup marker", () => {
