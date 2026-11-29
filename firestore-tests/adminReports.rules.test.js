@@ -143,3 +143,24 @@ test("admin can query ISO collection entries across owners; non-admin only sees 
   assert.equal(ownerSnapshot.size, 1);
   assert.equal(ownerSnapshot.docs[0].data().ownerUid, OWNER);
 });
+
+test("admin can query owned collection entries (quantity > 0); non-admin cannot", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, "collections/owner-owned"), validEntry({ quantity: 2, tradeFlag: null }));
+    await setDoc(
+      doc(db, "collections/other-owned"),
+      validEntry({ ownerUid: OTHER, skuId: "LT24-ELS-02-DUN", quantity: 1, tradeFlag: null }),
+    );
+    await setDoc(doc(db, "collections/owner-zero"), validEntry({ quantity: 0, tradeFlag: null }));
+  });
+
+  const adminDb = testEnv.authenticatedContext(ADMIN, { admin: true }).firestore();
+  const adminSnapshot = await assertSucceeds(
+    getDocs(query(collection(adminDb, "collections"), where("quantity", ">", 0))),
+  );
+  assert.equal(adminSnapshot.size, 2);
+
+  const ownerDb = testEnv.authenticatedContext(OWNER).firestore();
+  await assertFails(getDocs(query(collection(ownerDb, "collections"), where("quantity", ">", 0))));
+});
