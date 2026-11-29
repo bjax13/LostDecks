@@ -5,6 +5,7 @@ const { listAdminCollectorsHandler } = require("./adminCollections");
 const { getAdminActivationReportHandler } = require("./adminActivationReport");
 const { getAdminGrowthReportHandler } = require("./adminGrowthReport");
 const { getAdminRetentionCohortsHandler } = require("./retentionCohorts");
+const { getAdminTradeMatchesReportHandler } = require("./adminTradeMatchesReport");
 const { deleteMyAccount, __test: deleteAccountTest } = require("./deleteAccount");
 const {
   buildKeepByUserId,
@@ -219,6 +220,31 @@ exports.getAdminRetentionCohorts = onCall(
     timeoutSeconds: 120,
   },
   (request) => getAdminRetentionCohortsHandler(request),
+);
+
+exports.getAdminTradeMatchesReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  async (request) => {
+    try {
+      return await getAdminTradeMatchesReportHandler(request);
+    } catch (err) {
+      if (err instanceof HttpsError) {
+        throw err;
+      }
+      logger.error("getAdminTradeMatchesReport failed", {
+        uid: uidOrEmpty(request.auth?.uid),
+        err,
+      });
+      throw new HttpsError(
+        "internal",
+        "Could not load the trade matches report. Please try again.",
+      );
+    }
+  },
 );
 
 exports.getAdminImportsReport = onCall(
