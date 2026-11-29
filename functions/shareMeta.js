@@ -212,10 +212,14 @@ function injectShareMeta(html, meta) {
     /<meta name="twitter:image" content="[^"]*"\s*\/?>/,
     () => `<meta name="twitter:image" content="${image}">`,
   );
-  next = next.replace(
-    /<link rel="canonical" href="[^"]*"\s*\/?>/,
-    () => `<link rel="canonical" href="${url}">`,
-  );
+  if (/<link rel="canonical" href="[^"]*"\s*\/?>/.test(next)) {
+    next = next.replace(
+      /<link rel="canonical" href="[^"]*"\s*\/?>/,
+      () => `<link rel="canonical" href="${url}">`,
+    );
+  } else {
+    next = next.replace("</head>", `  <link rel="canonical" href="${url}">\n</head>`);
+  }
   return next;
 }
 

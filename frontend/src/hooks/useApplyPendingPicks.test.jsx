@@ -7,6 +7,7 @@ const mockNavigate = vi.hoisted(() => vi.fn());
 const mockApplyBulk = vi.hoisted(() => vi.fn());
 const mockUseAuth = vi.hoisted(() => vi.fn());
 const mockUseUserCollection = vi.hoisted(() => vi.fn());
+const mockCaptureQrPicksSaved = vi.hoisted(() => vi.fn());
 
 vi.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
@@ -22,6 +23,10 @@ vi.mock("../pages/Collection/hooks/useUserCollection", () => ({
 
 vi.mock("../pages/Collection/utils/bulkImport", () => ({
   applyBulkCollectionUpdate: (...args) => mockApplyBulk(...args),
+}));
+
+vi.mock("../analytics/qrPicksAnalytics.js", () => ({
+  captureQrPicksSaved: (...args) => mockCaptureQrPicksSaved(...args),
 }));
 
 describe("PendingPicksApplier", () => {
@@ -59,6 +64,13 @@ describe("PendingPicksApplier", () => {
     });
     expect(mockNavigate).toHaveBeenCalledWith("/matches?welcome=1", { replace: true });
     expect(window.localStorage.getItem("pendingPinPicks")).toBeNull();
+    expect(mockCaptureQrPicksSaved).toHaveBeenCalledWith(
+      expect.objectContaining({
+        user: { uid: "u1" },
+        rowsWritten: 2,
+        source: expect.any(Object),
+      }),
+    );
   });
 
   it("does nothing when there are no pending picks", async () => {
@@ -239,6 +251,7 @@ describe("PendingPicksApplier", () => {
 
     expect(mockApplyBulk).toHaveBeenCalledTimes(PENDING_PICKS_APPLY_MAX_ATTEMPTS);
     expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockCaptureQrPicksSaved).not.toHaveBeenCalled();
     expect(window.localStorage.getItem("pendingPinPicks")).not.toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent(/couldn't save your QR pin picks/i);
   });
