@@ -1,21 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const getDocMock = vi.fn();
-const docMock = vi.fn((...args) => ({ path: args.join("/") }));
-
-vi.mock("./firebase.js", () => ({
-  db: {},
-}));
-
-vi.mock("firebase/firestore", () => ({
-  doc: (...args) => docMock(...args),
-  getDoc: (...args) => getDocMock(...args),
-  deleteField: vi.fn(),
-  serverTimestamp: vi.fn(),
-  setDoc: vi.fn(),
-  updateDoc: vi.fn(),
-}));
-
 import * as isoUftPost from "../pages/Collection/utils/isoUftPost.js";
 import {
   encodeIsoSkuList,
@@ -23,20 +6,50 @@ import {
   parseIsoSkuField,
   parseUftSkuField,
 } from "./shareListEncoding.js";
-import {
+import { DEFAULT_MATCH_KEEP_BY_LANE } from "./userPreferences.js";
+
+const getDocMock = vi.fn();
+const setDocMock = vi.fn().mockResolvedValue(undefined);
+const updateUserPreferencesMock = vi.fn().mockResolvedValue(undefined);
+
+vi.mock("firebase/firestore", () => ({
+  deleteField: vi.fn(() => ({ __deleteField: true })),
+  doc: vi.fn((_, id) => ({ id })),
+  getDoc: (...args) => getDocMock(...args),
+  serverTimestamp: vi.fn(() => ({ __serverTimestamp: true })),
+  setDoc: (...args) => setDocMock(...args),
+  updateDoc: vi.fn(),
+}));
+
+vi.mock("./firebase", () => ({
+  db: {},
+}));
+
+vi.mock("./userPreferences.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    updateUserPreferences: (...args) => updateUserPreferencesMock(...args),
+  };
+});
+
+const {
   buildShareDocument,
+  buildShareRevokeTombstone,
+  enablePublicShare,
   fetchShareSnapshot,
   generateShareId,
   isShareStale,
   SHARE_DOC_VERSION,
   SHARE_STALE_MS,
-} from "./tradeShares.js";
-import { DEFAULT_MATCH_KEEP_BY_LANE } from "./userPreferences.js";
+} = await import("./tradeShares.js");
 
 describe("tradeShares", () => {
   beforeEach(() => {
     getDocMock.mockReset();
-    docMock.mockClear();
+    setDocMock.mockClear();
+    updateUserPreferencesMock.mockReset();
+    updateUserPreferencesMock.mockResolvedValue(undefined);
   });
 
   it("fetchShareSnapshot returns null when Firestore denies read", async () => {
@@ -51,6 +64,51 @@ describe("tradeShares", () => {
     getDocMock.mockRejectedValueOnce(new Error("network down"));
 
     await expect(fetchShareSnapshot("share-id")).rejects.toThrow("network down");
+  });
+
+  it("enablePublicShare writes the share doc before saving publicShareId", async () => {
+    const callOrder = [];
+    setDocMock.mockImplementation(() => {
+      callOrder.push("setDoc");
+      return Promise.resolve();
+    });
+    updateUserPreferencesMock.mockImplementation(() => {
+      callOrder.push("updateUserPreferences");
+      return Promise.resolve();
+    });
+
+    await enablePublicShare({
+      userId: "user-1",
+      shareId: "abc123",
+      payload: { ownerUid: "user-1", iso: "", uft: "" },
+    });
+
+    expect(callOrder).toEqual(["setDoc", "updateUserPreferences"]);
+  });
+
+  it("rolls back the share doc when prefs update fails", async () => {
+    updateUserPreferencesMock.mockRejectedValueOnce(new Error("prefs write failed"));
+
+    await expect(
+      enablePublicShare({
+        userId: "user-1",
+        shareId: "abc123",
+        payload: { ownerUid: "user-1", iso: "", uft: "" },
+      }),
+    ).rejects.toThrow("prefs write failed");
+
+    expect(setDocMock).toHaveBeenCalledTimes(2);
+    expect(setDocMock.mock.calls[1][1]).toEqual(buildShareRevokeTombstone("user-1"));
+    expect(updateUserPreferencesMock).toHaveBeenCalledWith("user-1", { publicShareId: "abc123" });
+  });
+
+  it("buildShareRevokeTombstone matches the fields rules allow on /shares", () => {
+    const tombstone = buildShareRevokeTombstone("user-1");
+    expect(Object.keys(tombstone).sort()).toEqual(
+      ["ownerUid", "revokedAt", "updatedAt", "version"].sort(),
+    );
+    expect(tombstone.ownerUid).toBe("user-1");
+    expect(tombstone.version).toBe(SHARE_DOC_VERSION);
   });
 
   it("generateShareId returns URL-safe ids of the requested length", () => {

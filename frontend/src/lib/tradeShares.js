@@ -65,6 +65,15 @@ function isFirestorePermissionDenied(err) {
   return err?.code === "permission-denied";
 }
 
+export function buildShareRevokeTombstone(ownerUid) {
+  return {
+    ownerUid,
+    revokedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    version: SHARE_DOC_VERSION,
+  };
+}
+
 export async function fetchShareSnapshot(shareId) {
   if (!db || !shareId) {
     return null;
@@ -97,8 +106,18 @@ export async function enablePublicShare({ userId, shareId, payload }) {
     throw new Error("Firestore or user is not configured.");
   }
 
-  await updateUserPreferences(userId, { publicShareId: shareId });
-  await setDoc(doc(db, "shares", shareId), payload);
+  const shareRef = doc(db, "shares", shareId);
+  await setDoc(shareRef, payload);
+  try {
+    await updateUserPreferences(userId, { publicShareId: shareId });
+  } catch (err) {
+    try {
+      await setDoc(shareRef, buildShareRevokeTombstone(userId));
+    } catch (rollbackError) {
+      console.error("Failed to tombstone share after prefs update failed", rollbackError);
+    }
+    throw err;
+  }
   return shareId;
 }
 
@@ -119,12 +138,7 @@ export async function revokePublicShare({ userId, shareId }) {
     throw new Error("Firestore or user is not configured.");
   }
 
-  await setDoc(doc(db, "shares", shareId), {
-    ownerUid: userId,
-    revokedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    version: SHARE_DOC_VERSION,
-  });
+  await setDoc(doc(db, "shares", shareId), buildShareRevokeTombstone(userId));
   await updateUserPreferences(userId, { publicShareId: deleteField() });
 }
 

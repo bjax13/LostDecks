@@ -264,6 +264,14 @@ test("owners cannot delete share documents", async () => {
   await assertFails(deleteDoc(doc(ownerDb, `shares/${SHARE_ID}`)));
 });
 
+test("owner can tombstone an active share when delete is forbidden (enable rollback)", async () => {
+  const rollbackId = `${SHARE_ID}-rollback`;
+  const ownerDb = testEnv.authenticatedContext(OWNER).firestore();
+  await setDoc(doc(ownerDb, `shares/${rollbackId}`), validShare());
+  await assertFails(deleteDoc(doc(ownerDb, `shares/${rollbackId}`)));
+  await assertSucceeds(setDoc(doc(ownerDb, `shares/${rollbackId}`), ownerTombstone()));
+});
+
 test("another user cannot claim a revoked share id", async () => {
   const ownerDb = testEnv.authenticatedContext(OWNER).firestore();
   const otherDb = testEnv.authenticatedContext(OTHER).firestore();
