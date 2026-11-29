@@ -1,5 +1,6 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { captureQrPicksSaved } from "../analytics/qrPicksAnalytics.js";
 import { useAuth } from "../contexts/AuthContext";
 import { clearPendingPicks, loadPendingPicks, mergePickRows } from "../lib/pendingPicks.js";
 import { useUserCollection } from "../pages/Collection/hooks/useUserCollection";
@@ -56,6 +57,12 @@ export function useApplyPendingPicks() {
               allowPins: true,
             });
           }
+          captureQrPicksSaved({
+            user,
+            quantities: pending.quantities,
+            rowsWritten: rows.length,
+            source: pending.source,
+          });
           clearPendingPicks();
           navigate("/matches?welcome=1", { replace: true });
           return;

@@ -5,6 +5,8 @@ const host = import.meta.env.VITE_POSTHOG_HOST?.trim() || "https://us.i.posthog.
 const feedbackSurveyId = import.meta.env.VITE_POSTHOG_SURVEY_ID?.trim() ?? "";
 
 const POSTHOG_UID_KEY = "shardstash.posthogUid";
+const RECENT_SIGNUP_KEY = "shardstash.recentSignup";
+const RECENT_SIGNUP_MAX_MS = 30 * 60 * 1000;
 export const AI_PHOTO_IMPORT_FLAG = "ai-photo-import";
 
 let initialized = false;
@@ -179,7 +181,65 @@ export function captureEvent(name, properties = {}) {
   posthog.capture(name, properties);
 }
 
+/** @param {string} uid Firebase user id for the account that just registered */
+export function markRecentSignup(uid) {
+  if (!uid || typeof window === "undefined" || !window.sessionStorage) {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem(RECENT_SIGNUP_KEY, JSON.stringify({ uid, savedAt: Date.now() }));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+export function clearRecentSignup() {
+  if (typeof window === "undefined" || !window.sessionStorage) {
+    return;
+  }
+  try {
+    window.sessionStorage.removeItem(RECENT_SIGNUP_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/**
+ * True once within RECENT_SIGNUP_MAX_MS after signup_completed for the same uid; clears when read.
+ * @param {{ uid?: string, now?: number }} [options]
+ */
+export function consumeRecentSignup({ uid, now = Date.now() } = {}) {
+  if (!uid || typeof window === "undefined" || !window.sessionStorage) {
+    return false;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(RECENT_SIGNUP_KEY);
+    if (!raw) {
+      return false;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      clearRecentSignup();
+      return false;
+    }
+    window.sessionStorage.removeItem(RECENT_SIGNUP_KEY);
+    if (parsed?.uid !== uid) {
+      return false;
+    }
+    const savedAt = typeof parsed.savedAt === "number" ? parsed.savedAt : Number.NaN;
+    if (!Number.isFinite(savedAt) || now - savedAt > RECENT_SIGNUP_MAX_MS) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function resetPostHogUser() {
+  clearRecentSignup();
   if (!initialized) {
     clearStoredPostHogUid();
     return;
