@@ -9,6 +9,20 @@ export const ADMIN_REPORTS = Object.freeze([
     path: "/admin/reports/iso",
   },
   {
+    id: "growth",
+    title: "Growth",
+    description:
+      "Weekly new signups and 7-day / 30-day active accounts from Auth and collection activity.",
+    path: "/admin/reports/growth",
+  },
+  {
+    id: "data-quality",
+    title: "Errors & data quality",
+    description:
+      "Catalog mismatches in saved collection rows (unknown SKUs, invalid finish). Import failures are not persisted yet.",
+    path: "/admin/reports/data-quality",
+  },
+  {
     id: "imports",
     title: "Imports (CSV & AI photo)",
     description: "Bulk CSV import tracking status and AI photo import usage vs configured caps.",

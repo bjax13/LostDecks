@@ -2,6 +2,7 @@ const admin = require("firebase-admin");
 const { logger } = require("firebase-functions");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 const { listAdminCollectorsHandler } = require("./adminCollections");
+const { getAdminGrowthReportHandler } = require("./adminGrowthReport");
 const { deleteMyAccount, __test: deleteAccountTest } = require("./deleteAccount");
 const {
   buildKeepByUserId,
@@ -189,6 +190,15 @@ exports.listAdminCollectors = onCall(
     timeoutSeconds: 60,
   },
   (request) => listAdminCollectorsHandler(request),
+);
+
+exports.getAdminGrowthReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  (request) => getAdminGrowthReportHandler(request),
 );
 
 exports.getAdminImportsReport = onCall(
