@@ -19,6 +19,27 @@ function createState({ entry = null, entries = [], status = "idle", error = null
   return { entry, entries, status, error };
 }
 
+/** @internal Visible to tests */
+export function willSubscribeToCollection(ownerUid, collectibleId, skuId) {
+  if (!ownerUid || (!collectibleId && !skuId)) {
+    return false;
+  }
+  if (skuId) {
+    return true;
+  }
+  if (collectibleId) {
+    return getSkuIdsForCollectible(collectibleId).length > 0;
+  }
+  return false;
+}
+
+function createInitialCollectionEntryState(ownerUid, collectibleId, skuId) {
+  if (willSubscribeToCollection(ownerUid, collectibleId, skuId)) {
+    return createState({ status: "loading" });
+  }
+  return createState(idleState);
+}
+
 function queryForSkuIds(collectionRef, ownerUid, skuIds) {
   if (skuIds.length === 1) {
     return query(collectionRef, where("ownerUid", "==", ownerUid), where("skuId", "==", skuIds[0]));
@@ -27,7 +48,9 @@ function queryForSkuIds(collectionRef, ownerUid, skuIds) {
 }
 
 export function useCollectibleCollectionEntry(ownerUid, collectibleId, skuId) {
-  const [state, setState] = useState(createState(idleState));
+  const [state, setState] = useState(() =>
+    createInitialCollectionEntryState(ownerUid, collectibleId, skuId),
+  );
 
   useEffect(() => {
     if (!ownerUid || (!collectibleId && !skuId)) {
