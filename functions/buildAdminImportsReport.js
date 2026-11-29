@@ -128,8 +128,7 @@ function buildAdminImportsReport(input) {
   const globalUtilization =
     globalCap > 0 ? Math.min(100, (global.dailyCount / globalCap) * 100) : null;
 
-  const usageFetchTruncated =
-    usageDocs.length >= usageFetchLimit && usageDocCount > usageDocs.length;
+  const usageFetchTruncated = usageDocCount > usageDocs.length;
 
   return {
     generatedAtMs: nowMs,
