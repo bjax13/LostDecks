@@ -171,3 +171,53 @@
   margin: 0.5rem 0 0;
   max-width: 42rem;
 }
+
+.admin-growth-report__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.admin-growth-report__refresh {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(138, 43, 226, 0.35);
+  background: rgba(138, 43, 226, 0.2);
+  color: inherit;
+  cursor: pointer;
+}
+
+.admin-growth-report__summary-heading {
+  font-size: 1.15rem;
+  margin: 0 0 0.75rem;
+}
+
+.admin-growth-report__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.admin-growth-report__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(138, 43, 226, 0.25);
+  background: rgba(24, 18, 45, 0.85);
+}
+
+.admin-growth-report__stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.admin-growth-report__stat-label {
+  font-size: 0.9rem;
+  color: rgba(224, 224, 224, 0.8);
+}
