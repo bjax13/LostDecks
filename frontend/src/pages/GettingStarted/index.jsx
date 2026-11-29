@@ -6,6 +6,7 @@ import {
   SIGN_IN_PROMPTED,
 } from "../../analytics/events.js";
 import { captureEvent } from "../../analytics/posthog.js";
+import { captureQrPicksSaved } from "../../analytics/qrPicksAnalytics.js";
 import { SITE_NAME } from "../../brand.js";
 import CollectionReviewEditor from "../../components/CollectionReviewEditor/CollectionReviewEditor.jsx";
 import { useCollectionReviewEditor } from "../../components/CollectionReviewEditor/useCollectionReviewEditor.js";
@@ -650,6 +651,13 @@ export default function GettingStartedPage() {
           allowPins: true,
         });
       }
+      captureQrPicksSaved({
+        user,
+        quantities: pickQuantities,
+        rowsWritten: rows.length,
+        source,
+        isNewUser: false,
+      });
       navigate("/matches?welcome=1");
     } catch (saveError) {
       console.error("Quick pin picker save failed", saveError);

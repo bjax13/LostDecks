@@ -214,6 +214,15 @@ describe("posthog analytics", () => {
     expect(isAiPhotoImportEnabled()).toBe(true);
   });
 
+  it("marks and consumes a recent signup within the window", async () => {
+    vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
+    const { markRecentSignup, consumeRecentSignup } = await import("./posthog.js");
+    const now = 1_700_000_000_000;
+    markRecentSignup();
+    expect(consumeRecentSignup({ now })).toBe(true);
+    expect(consumeRecentSignup({ now })).toBe(false);
+  });
+
   it("resetPostHogUser calls reset after init and no-ops before", async () => {
     vi.stubEnv("VITE_POSTHOG_KEY", "");
     const { initPostHog, resetPostHogUser } = await import("./posthog.js");

@@ -5,6 +5,8 @@ const host = import.meta.env.VITE_POSTHOG_HOST?.trim() || "https://us.i.posthog.
 const feedbackSurveyId = import.meta.env.VITE_POSTHOG_SURVEY_ID?.trim() ?? "";
 
 const POSTHOG_UID_KEY = "shardstash.posthogUid";
+const RECENT_SIGNUP_KEY = "shardstash.recentSignup";
+const RECENT_SIGNUP_MAX_MS = 30 * 60 * 1000;
 export const AI_PHOTO_IMPORT_FLAG = "ai-photo-import";
 
 let initialized = false;
@@ -177,6 +179,41 @@ export function captureEvent(name, properties = {}) {
     return;
   }
   posthog.capture(name, properties);
+}
+
+/** Mark that the current session just completed registration (for QR funnel props). */
+export function markRecentSignup() {
+  if (typeof window === "undefined" || !window.sessionStorage) {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem(RECENT_SIGNUP_KEY, String(Date.now()));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+/**
+ * True once within RECENT_SIGNUP_MAX_MS after signup_completed; clears the marker when read.
+ */
+export function consumeRecentSignup({ now = Date.now() } = {}) {
+  if (typeof window === "undefined" || !window.sessionStorage) {
+    return false;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(RECENT_SIGNUP_KEY);
+    if (!raw) {
+      return false;
+    }
+    window.sessionStorage.removeItem(RECENT_SIGNUP_KEY);
+    const savedAt = Number(raw);
+    if (!Number.isFinite(savedAt) || now - savedAt > RECENT_SIGNUP_MAX_MS) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function resetPostHogUser() {

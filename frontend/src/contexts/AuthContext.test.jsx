@@ -24,6 +24,7 @@ const posthogMocks = vi.hoisted(() => ({
   syncPostHogUser: vi.fn(),
   resetPostHogUser: vi.fn(),
   captureEvent: vi.fn(),
+  markRecentSignup: vi.fn(),
 }));
 
 vi.mock("../analytics/posthog.js", () => posthogMocks);
@@ -55,6 +56,7 @@ afterEach(() => {
   posthogMocks.syncPostHogUser.mockReset();
   posthogMocks.resetPostHogUser.mockReset();
   posthogMocks.captureEvent.mockReset();
+  posthogMocks.markRecentSignup.mockReset();
   mockUnsubscribe.mockClear();
   fb.auth = { __tag: "auth" };
   fb.googleProvider = { providerId: "google.com", __tag: "google" };
@@ -193,7 +195,7 @@ describe("AuthProvider", () => {
   });
 
   it("login clears prior error then succeeds", async () => {
-    authFns.signInWithEmailAndPassword.mockResolvedValue(undefined);
+    authFns.signInWithEmailAndPassword.mockResolvedValue({ user: { uid: "pw-user" } });
     const user = userEvent.setup();
     renderAuth();
     await user.click(screen.getByRole("button", { name: "login-email" }));
@@ -264,7 +266,7 @@ describe("AuthProvider", () => {
   });
 
   it("login captures login_completed after password sign-in", async () => {
-    authFns.signInWithEmailAndPassword.mockResolvedValue(undefined);
+    authFns.signInWithEmailAndPassword.mockResolvedValue({ user: { uid: "pw-user" } });
     const user = userEvent.setup();
     renderAuth();
     await user.click(screen.getByRole("button", { name: "login-email" }));
@@ -379,7 +381,8 @@ describe("AuthProvider", () => {
   });
 
   it("register surfaces error when updateProfile fails after account creation", async () => {
-    authFns.createUserWithEmailAndPassword.mockResolvedValue({ user: { uid: "1" } });
+    const createdUser = { uid: "1" };
+    authFns.createUserWithEmailAndPassword.mockResolvedValue({ user: createdUser });
     const err = new Error("profile update failed");
     authFns.updateProfile.mockRejectedValue(err);
     const user = userEvent.setup();
@@ -387,6 +390,28 @@ describe("AuthProvider", () => {
     await user.click(screen.getByRole("button", { name: "register-with-name" }));
     await waitFor(() => {
       expect(screen.getByTestId("error-msg")).toHaveTextContent("profile update failed");
+    });
+    expect(posthogMocks.captureEvent).toHaveBeenCalledWith("signup_completed", {
+      method: "password",
+    });
+    expect(posthogMocks.syncPostHogUser).toHaveBeenCalledWith(createdUser);
+  });
+
+  it("loginWithGoogle captures signup_completed when isNewUser is missing but metadata is fresh", async () => {
+    authFns.signInWithPopup.mockResolvedValue({
+      user: {
+        uid: "g-fallback",
+        metadata: { creationTime: "same", lastSignInTime: "same" },
+      },
+    });
+    authFns.getAdditionalUserInfo.mockReturnValue({});
+    const user = userEvent.setup();
+    renderAuth();
+    await user.click(screen.getByRole("button", { name: "login-google" }));
+    await waitFor(() => {
+      expect(posthogMocks.captureEvent).toHaveBeenCalledWith("signup_completed", {
+        method: "google.com",
+      });
     });
   });
 
