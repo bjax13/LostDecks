@@ -72,15 +72,16 @@ describe("useGlobalIsoReport", () => {
   });
 
   it("keeps config sync errors through ISO refresh until the listener recovers", async () => {
-    onSnapshot
-      .mockImplementationOnce((ref, onNext, onError) => {
+    let snapshotCallCount = 0;
+    onSnapshot.mockImplementation((_ref, onNext, onError) => {
+      snapshotCallCount += 1;
+      if (snapshotCallCount === 1) {
         onError(new Error("sync-down"));
-        return vi.fn();
-      })
-      .mockImplementationOnce((ref, onNext) => {
+      } else {
         onNext({ data: () => ({ isoReportExcludedUids: [] }) });
-        return vi.fn();
-      });
+      }
+      return vi.fn();
+    });
 
     const { result } = renderHook(() => useGlobalIsoReport(true, []));
 

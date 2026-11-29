@@ -245,6 +245,9 @@ service cloud.firestore {
 
     // Clients add or remove one uid per write; bound newly added key length via joined key lengths.
     function validIsoReportExcludedUidsMapDelta(before, after) {
+      if (!("isoReportExcludedUids" in after)) {
+        return true;
+      }
       let beforeMap = !("isoReportExcludedUids" in before) ? {} : before.isoReportExcludedUids;
       let afterMap = after.isoReportExcludedUids;
       let addedCount = afterMap.diff(beforeMap).addedKeys().size();
