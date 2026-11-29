@@ -1,4 +1,4 @@
-import { deleteField, doc, setDoc, updateDoc } from "firebase/firestore";
+import { deleteField, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../../../lib/firebase";
 
 export const ADMIN_REPORTS_CONFIG_PATH = ["config", "adminReports"];
@@ -32,6 +32,19 @@ export async function excludeUidFromIsoReport(uid) {
 /**
  * @param {string} uid
  */
+/**
+ * One-shot read of ISO report account exclusions (shared by other admin reports).
+ * @returns {Promise<string[]>}
+ */
+export async function fetchIsoReportExcludedUids() {
+  if (!db) {
+    return [];
+  }
+  const ref = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
+  const snapshot = await getDoc(ref);
+  return parseIsoReportExcludedUids(snapshot.data()?.isoReportExcludedUids);
+}
+
 export async function unexcludeUidFromIsoReport(uid) {
   if (!db || typeof uid !== "string" || !uid.trim()) {
     throw new Error("A valid collector uid is required.");

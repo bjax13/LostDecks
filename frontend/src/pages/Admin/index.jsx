@@ -10,6 +10,7 @@ import "../Collection/Collection.css";
 import { AdminNav } from "./AdminNav";
 import "./Admin.css";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
+import { CollectionDepthReport } from "./reports/CollectionDepthReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 
 function useAdminCollectors(enabled) {
@@ -204,12 +205,20 @@ function GlobalIsoReportRoute() {
   return <GlobalIsoReport collectors={users} collectorsLoading={loading} collectorsError={error} />;
 }
 
+function CollectionDepthReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return (
+    <CollectionDepthReport collectors={users} collectorsLoading={loading} collectorsError={error} />
+  );
+}
+
 function AdminRoutes() {
   return (
     <Routes>
       <Route index element={<AdminDirectory />} />
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
+      <Route path="reports/collection-depth" element={<CollectionDepthReportRoute />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );

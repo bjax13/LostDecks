@@ -217,6 +217,10 @@ describe("AdminPage", () => {
       "href",
       "/admin/reports/iso",
     );
+    expect(screen.getByRole("link", { name: /Collection depth/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/collection-depth",
+    );
   });
 
   it("explains when Firebase is not configured", async () => {
