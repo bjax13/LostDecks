@@ -30,6 +30,13 @@ export const ADMIN_REPORTS = Object.freeze([
     path: "/admin/reports/growth",
   },
   {
+    id: "trade-matches",
+    title: "Trade matches",
+    description:
+      "Mutual trade pairs where spare or up-for-trade items align with another collector's ISO or below-keep needs.",
+    path: "/admin/reports/trade-matches",
+  },
+  {
     id: "activation",
     title: "Activation (current collection)",
     description:
