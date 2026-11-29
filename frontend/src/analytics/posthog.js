@@ -187,10 +187,7 @@ export function markRecentSignup(uid) {
     return;
   }
   try {
-    window.sessionStorage.setItem(
-      RECENT_SIGNUP_KEY,
-      JSON.stringify({ uid, savedAt: Date.now() }),
-    );
+    window.sessionStorage.setItem(RECENT_SIGNUP_KEY, JSON.stringify({ uid, savedAt: Date.now() }));
   } catch {
     // Ignore storage failures.
   }

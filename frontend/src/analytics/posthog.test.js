@@ -216,7 +216,9 @@ describe("posthog analytics", () => {
 
   it("marks and consumes a recent signup within the window for the same uid", async () => {
     vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
-    const { markRecentSignup, consumeRecentSignup, resetPostHogUser } = await import("./posthog.js");
+    const { markRecentSignup, consumeRecentSignup, resetPostHogUser } = await import(
+      "./posthog.js"
+    );
     const now = 1_700_000_000_000;
     markRecentSignup("user-a");
     expect(consumeRecentSignup({ uid: "user-a", now })).toBe(true);
