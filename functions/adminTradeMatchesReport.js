@@ -23,7 +23,9 @@ function parseIsoReportExcludedUids(value) {
     return value.filter((uid) => typeof uid === "string" && uid.trim().length > 0);
   }
   if (value && typeof value === "object") {
-    return Object.keys(value).filter((uid) => typeof uid === "string" && uid.trim().length > 0);
+    return Object.entries(value)
+      .filter(([uid, flag]) => typeof uid === "string" && uid.trim().length > 0 && flag === true)
+      .map(([uid]) => uid.trim());
   }
   return [];
 }
@@ -89,7 +91,6 @@ function buildAdminTradeMatchPairs({
   optedOutUserIds,
   excludedReportUids,
   accountFilter = null,
-  maxPairDiscovery = MAX_ADMIN_TRADE_PAIRS,
 }) {
   const userSkuTotals = buildUserSkuTotals(collectionDocs);
   const userSkuFlags = buildUserSkuFlags(collectionDocs);
@@ -108,10 +109,7 @@ function buildAdminTradeMatchPairs({
       : []
     : [...userSkuTotals.keys()];
 
-  let discoveryCapped = false;
-
-  for (let callerIndex = 0; callerIndex < callerUids.length; callerIndex++) {
-    const callerUid = callerUids[callerIndex];
+  for (const callerUid of callerUids) {
     if (suppressedUserIds.has(callerUid)) {
       continue;
     }
@@ -148,16 +146,6 @@ function buildAdminTradeMatchPairs({
         matchCount: countMatchedSkus(lanes),
       });
     }
-
-    if (
-      !normalizedFilter &&
-      maxPairDiscovery > 0 &&
-      pairByKey.size >= maxPairDiscovery &&
-      callerIndex < callerUids.length - 1
-    ) {
-      discoveryCapped = true;
-      break;
-    }
   }
 
   const pairs = [...pairByKey.values()];
@@ -172,7 +160,26 @@ function buildAdminTradeMatchPairs({
     return a.rightUid.localeCompare(b.rightUid);
   });
 
-  return { pairs, discoveryCapped };
+  return pairs;
+}
+
+/**
+ * @param {object[]} sortedPairs Full list sorted by match breadth.
+ * @param {number} [maxPairs]
+ */
+function finalizeAdminTradeMatchesResponse(sortedPairs, maxPairs = MAX_ADMIN_TRADE_PAIRS) {
+  const safeMax =
+    typeof maxPairs === "number" && Number.isFinite(maxPairs) && maxPairs > 0
+      ? Math.floor(maxPairs)
+      : MAX_ADMIN_TRADE_PAIRS;
+  const totalPairCount = sortedPairs.length;
+  const truncated = totalPairCount > safeMax;
+  return {
+    pairs: truncated ? sortedPairs.slice(0, safeMax) : sortedPairs,
+    totalPairCount,
+    truncated,
+    maxPairs: safeMax,
+  };
 }
 
 function normalizeAccountFilter(value) {
@@ -224,30 +231,23 @@ async function getAdminTradeMatchesReportHandler(request) {
     ),
   );
 
-  const { pairs: discoveredPairs, discoveryCapped } = buildAdminTradeMatchPairs({
+  const discoveredPairs = buildAdminTradeMatchPairs({
     collectionDocs,
     preferencesByUserId,
     optedOutUserIds,
     excludedReportUids,
     accountFilter,
-    maxPairDiscovery: MAX_ADMIN_TRADE_PAIRS,
   });
 
-  let pairs = discoveredPairs;
-  const totalPairCount = pairs.length;
-  const responseTruncated = totalPairCount > MAX_ADMIN_TRADE_PAIRS;
-  if (responseTruncated) {
-    pairs = pairs.slice(0, MAX_ADMIN_TRADE_PAIRS);
-  }
-  const truncated = discoveryCapped || responseTruncated;
+  const finalized = finalizeAdminTradeMatchesResponse(discoveredPairs);
 
   return {
-    pairs,
+    pairs: finalized.pairs,
     excludedUids: [...excludedReportUids].sort(),
     optedOutCount: optedOutUserIds.size,
-    totalPairCount,
-    truncated,
-    maxPairs: MAX_ADMIN_TRADE_PAIRS,
+    totalPairCount: finalized.totalPairCount,
+    truncated: finalized.truncated,
+    maxPairs: finalized.maxPairs,
     accountFilter,
   };
 }
@@ -257,6 +257,7 @@ module.exports = {
   buildAdminTradeMatchPairs,
   canonicalPairLanes,
   countMatchedSkus,
+  finalizeAdminTradeMatchesResponse,
   getAdminTradeMatchesReportHandler,
   parseIsoReportExcludedUids,
 };

@@ -68,9 +68,12 @@ export function TradeMatchesReport({ collectors, collectorsLoading, collectorsEr
     setPagination({ filterKey, page: resolved });
   };
 
+  const excludedUidSet = useMemo(() => new Set(excludedUids), [excludedUids]);
+
   const collectorOptions = useMemo(
     () =>
       [...collectors]
+        .filter((collector) => !excludedUidSet.has(collector.uid))
         .map((collector) => ({
           uid: collector.uid,
           label:
@@ -79,7 +82,13 @@ export function TradeMatchesReport({ collectors, collectorsLoading, collectorsEr
               : collector.uid,
         }))
         .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" })),
-    [collectors],
+    [collectors, excludedUidSet],
+  );
+
+  const hasClientFilters = Boolean(
+    accountUidFilter ||
+      search.trim() ||
+      (Number.isFinite(parsedMinMatchCount) && parsedMinMatchCount > 0),
   );
 
   const visibleRows = useMemo(
@@ -134,8 +143,8 @@ export function TradeMatchesReport({ collectors, collectorsLoading, collectorsEr
       ) : null}
       {truncated ? (
         <p className="admin-iso-report__sync-notice" role="status">
-          Showing the first {pairs.length} of {totalPairCount} mutual pairs (sorted by match
-          breadth). Narrow the account filter and refresh to focus results.
+          Showing the top {pairs.length} of {totalPairCount} mutual pairs (sorted by matched SKU
+          count). Narrow the account filter and refresh to focus results.
         </p>
       ) : null}
 
@@ -208,7 +217,11 @@ export function TradeMatchesReport({ collectors, collectorsLoading, collectorsEr
       ) : null}
 
       {!reportLoading && !error && pageState.totalRows === 0 ? (
-        <p>No trade matches match the current filters.</p>
+        <p>
+          {hasClientFilters
+            ? "No trade matches match the current filters."
+            : "No mutual trade matches were found."}
+        </p>
       ) : null}
 
       {!reportLoading && !error && pageState.totalRows > 0 ? (
@@ -268,6 +281,11 @@ export function TradeMatchesReport({ collectors, collectorsLoading, collectorsEr
           </div>
         </>
       ) : null}
+
+      <p className="admin-page__note">
+        Item lists per direction mirror the Matches page engine and are capped at 100 SKUs per lane
+        (same limit as collector-facing matches).
+      </p>
 
       <section className="admin-iso-report__excluded" aria-labelledby="trade-excluded-heading">
         <h2 id="trade-excluded-heading">Excluded via ISO report settings</h2>
