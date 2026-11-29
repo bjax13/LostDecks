@@ -27,7 +27,10 @@ function collectibleDetailPath(collectibleId, skuId) {
   return `/collectibles/${id}/${sku}`;
 }
 
-function loadCatalogSkuPaths() {
+/** @type {string[] | null} */
+let catalogSkuPathsCache = null;
+
+function readCatalogSkuPathsUncached() {
   const dataset = JSON.parse(fs.readFileSync(STORY_DECK_PATH, "utf8"));
   const pins = JSON.parse(fs.readFileSync(PINS_PATH, "utf8"));
   const skus = [...dataset.skus, ...pins.skus];
@@ -42,6 +45,17 @@ function loadCatalogSkuPaths() {
   return Array.from(paths).sort();
 }
 
+function loadCatalogSkuPaths() {
+  if (!catalogSkuPathsCache) {
+    catalogSkuPathsCache = readCatalogSkuPathsUncached();
+  }
+  return catalogSkuPathsCache;
+}
+
+function resetCatalogSkuPathsCacheForTests() {
+  catalogSkuPathsCache = null;
+}
+
 function buildSitemapPaths() {
   return [...STATIC_SITEMAP_PATHS, ...loadCatalogSkuPaths()];
 }
@@ -51,4 +65,5 @@ module.exports = {
   buildSitemapPaths,
   collectibleDetailPath,
   loadCatalogSkuPaths,
+  resetCatalogSkuPathsCacheForTests,
 };

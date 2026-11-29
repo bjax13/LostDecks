@@ -3,16 +3,21 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { test, describe } = require("node:test");
+const { before, describe, test } = require("node:test");
 const {
   STATIC_SITEMAP_PATHS,
   buildSitemapPaths,
   loadCatalogSkuPaths,
+  resetCatalogSkuPathsCacheForTests,
 } = require("./sitemapPaths.js");
 
 const ROOT = path.resolve(__dirname, "..");
 
 describe("sitemapPaths", () => {
+  before(() => {
+    resetCatalogSkuPathsCacheForTests();
+  });
+
   test("static routes exclude private and per-user paths", () => {
     assert.deepEqual(STATIC_SITEMAP_PATHS, [
       "/",
