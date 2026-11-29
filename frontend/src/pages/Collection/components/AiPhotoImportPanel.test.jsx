@@ -183,6 +183,85 @@ describe("AiPhotoImportPanel", () => {
     expect(screen.getByRole("button", { name: /confirm import/i })).toBeEnabled();
   });
 
+  it("clears the unchanged-review alert when the last row is removed", async () => {
+    const user = userEvent.setup();
+    render(<AiPhotoImportPanel ownerUid="user-1" existingEntries={[]} disabled={false} />);
+    const uploadInput = document.querySelector('input[type="file"]');
+
+    await user.upload(uploadInput, new File(["pixels"], "card.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: /review matches/i })));
+
+    analyzeMock.mockResolvedValueOnce({
+      extractions: [],
+      meta: { estimatedCostUsd: 0.001, imageCount: 1, itemCount: 0 },
+    });
+    await user.upload(uploadInput, new File(["pixels"], "empty.jpg", { type: "image/jpeg" }));
+    await waitFor(() =>
+      expect(screen.getByText(/current review is unchanged/i)).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: /^remove$/i }));
+    await waitFor(() => {
+      expect(screen.queryByText(/current review is unchanged/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /review matches/i })).not.toBeInTheDocument();
+    });
+  });
+
+  it("replaces the draft when a follow-up analyze finds new items", async () => {
+    const user = userEvent.setup();
+    render(<AiPhotoImportPanel ownerUid="user-1" existingEntries={[]} disabled={false} />);
+    const uploadInput = document.querySelector('input[type="file"]');
+
+    await user.upload(uploadInput, new File(["pixels"], "card.jpg", { type: "image/jpeg" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/quantity for elsecaller/i)).toBeInTheDocument(),
+    );
+
+    analyzeMock.mockResolvedValueOnce({
+      extractions: [
+        { name: "Lopen", printedId: "LT24-LOP-02-FOIL", kind: "card", confidence: 0.85 },
+        { name: "Lopen pin", printedId: "LT24-LOP-02-FOIL", kind: "card", confidence: 0.8 },
+      ],
+      meta: { estimatedCostUsd: 0.004, imageCount: 1, itemCount: 2 },
+    });
+    await user.upload(uploadInput, new File(["pixels"], "new.jpg", { type: "image/jpeg" }));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText(/quantity for elsecaller/i)).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /^remove$/i })).toHaveLength(2);
+    });
+    expect(screen.getByLabelText(/^quantity for lopen$/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/quantity for lopen pin/i)).toBeInTheDocument();
+  });
+
+  it("locks upload and row controls while confirm is in flight", async () => {
+    let resolveBulk;
+    applyBulkMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveBulk = resolve;
+        }),
+    );
+
+    const user = userEvent.setup();
+    render(<AiPhotoImportPanel ownerUid="user-1" existingEntries={[]} disabled={false} />);
+    const uploadInput = document.querySelector('input[type="file"]');
+    await user.upload(uploadInput, new File(["pixels"], "card.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: /review matches/i })));
+
+    const confirmPromise = user.click(screen.getByRole("button", { name: /confirm import/i }));
+    await waitFor(() => {
+      expect(uploadInput).toBeDisabled();
+      expect(screen.getByLabelText(/quantity for elsecaller/i)).toBeDisabled();
+      expect(screen.getByRole("button", { name: /^remove$/i })).toBeDisabled();
+      expect(screen.getByRole("button", { name: /importing/i })).toBeDisabled();
+    });
+
+    resolveBulk({ created: 1, updated: 0, deleted: 0, issues: [] });
+    await confirmPromise;
+    await waitFor(() => expect(screen.getByText(/ai import complete/i)).toBeInTheDocument());
+  });
+
   it("keeps prior draft when a follow-up analyze finds no items", async () => {
     const user = userEvent.setup();
     render(<AiPhotoImportPanel ownerUid="user-1" existingEntries={[]} disabled={false} />);
