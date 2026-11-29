@@ -38,6 +38,15 @@
   margin-top: 2rem;
 }
 
+.public-trade-list__retry {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.45rem 0.9rem;
+  border-radius: 0.35rem;
+  border: 1px solid var(--color-border, #ccc);
+  background: var(--color-surface, #fff);
+}
+
 .public-trade-list__empty {
   margin-top: 1.5rem;
 }

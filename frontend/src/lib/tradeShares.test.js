@@ -8,13 +8,14 @@ import {
 } from "./shareListEncoding.js";
 import { DEFAULT_MATCH_KEEP_BY_LANE } from "./userPreferences.js";
 
+const getDocMock = vi.fn();
 const setDocMock = vi.fn().mockResolvedValue(undefined);
 const updateUserPreferencesMock = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("firebase/firestore", () => ({
   deleteField: vi.fn(() => ({ __deleteField: true })),
   doc: vi.fn((_, id) => ({ id })),
-  getDoc: vi.fn(),
+  getDoc: (...args) => getDocMock(...args),
   serverTimestamp: vi.fn(() => ({ __serverTimestamp: true })),
   setDoc: (...args) => setDocMock(...args),
   updateDoc: vi.fn(),
@@ -36,6 +37,7 @@ const {
   buildShareDocument,
   buildShareRevokeTombstone,
   enablePublicShare,
+  fetchShareSnapshot,
   generateShareId,
   isShareStale,
   SHARE_DOC_VERSION,
@@ -44,9 +46,24 @@ const {
 
 describe("tradeShares", () => {
   beforeEach(() => {
+    getDocMock.mockReset();
     setDocMock.mockClear();
     updateUserPreferencesMock.mockReset();
     updateUserPreferencesMock.mockResolvedValue(undefined);
+  });
+
+  it("fetchShareSnapshot returns null when Firestore denies read", async () => {
+    const denied = new Error("Missing or insufficient permissions.");
+    denied.code = "permission-denied";
+    getDocMock.mockRejectedValueOnce(denied);
+
+    await expect(fetchShareSnapshot("revoked-id")).resolves.toBeNull();
+  });
+
+  it("fetchShareSnapshot rethrows non-permission errors", async () => {
+    getDocMock.mockRejectedValueOnce(new Error("network down"));
+
+    await expect(fetchShareSnapshot("share-id")).rejects.toThrow("network down");
   });
 
   it("enablePublicShare writes the share doc before saving publicShareId", async () => {
