@@ -9,6 +9,19 @@ export const ADMIN_REPORTS = Object.freeze([
     path: "/admin/reports/iso",
   },
   {
+    id: "retention-cohorts",
+    title: "Retention cohorts",
+    description: "Signup-week cohorts and collection-activity return at weeks 1, 4, and 12.",
+    path: "/admin/reports/retention-cohorts",
+  },
+  {
+    id: "collection-depth",
+    title: "Collection depth",
+    description:
+      "Histogram of catalog SKUs per account, plus per-collector card and pin coverage versus the bundled catalog.",
+    path: "/admin/reports/collection-depth",
+  },
+  {
     id: "owned-vs-wanted",
     title: "Most owned vs most wanted",
     description:
@@ -21,6 +34,13 @@ export const ADMIN_REPORTS = Object.freeze([
     description:
       "Weekly new signups and 7-day / 30-day active accounts from Auth and collection activity.",
     path: "/admin/reports/growth",
+  },
+  {
+    id: "trade-matches",
+    title: "Trade matches",
+    description:
+      "Mutual trade pairs where spare or up-for-trade items align with another collector's ISO or below-keep needs.",
+    path: "/admin/reports/trade-matches",
   },
   {
     id: "activation",

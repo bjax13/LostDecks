@@ -155,6 +155,50 @@
   gap: 0.5rem;
 }
 
+.admin-depth-report__histogram {
+  margin: 1.25rem 0 1.75rem;
+}
+
+.admin-depth-report__histogram-bars {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.admin-depth-report__histogram-bars li {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr 2.5rem;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.admin-depth-report__bucket-label {
+  font-size: 0.9rem;
+  color: rgba(224, 224, 224, 0.85);
+}
+
+.admin-depth-report__bar-track {
+  height: 0.85rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(138, 43, 226, 0.85), rgba(186, 104, 255, 0.7));
+  min-width: 0;
+}
+
+.admin-depth-report__bucket-count {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.admin-depth-report__email {
+  display: block;
+  font-size: 0.85rem;
+  color: rgba(224, 224, 224, 0.75);
+  margin-top: 0.15rem;
+}
+
 .admin-owned-wanted__columns {
   display: grid;
   gap: 1.5rem;
@@ -305,6 +349,71 @@
   opacity: 0.85;
   margin: 0.5rem 0 0;
   max-width: 42rem;
+}
+
+.admin-retention-report__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.admin-retention-report__refresh {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(138, 43, 226, 0.35);
+  background: rgba(138, 43, 226, 0.2);
+  color: inherit;
+  cursor: pointer;
+}
+
+.admin-retention-report__meta {
+  color: rgba(224, 224, 224, 0.85);
+}
+
+.admin-retention-report__limitations,
+.admin-retention-report__not-tracked {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 200, 120, 0.45);
+  background: rgba(60, 40, 20, 0.35);
+}
+
+.admin-retention-report__limitations h2,
+.admin-retention-report__not-tracked h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.admin-retention-report__limitations ul,
+.admin-retention-report__not-tracked ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.admin-retention-report__table-wrap {
+  overflow-x: auto;
+}
+
+.admin-retention-report__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-retention-report__caption {
+  caption-side: top;
+  text-align: left;
+  margin-bottom: 0.75rem;
+  color: rgba(224, 224, 224, 0.8);
+}
+
+.admin-retention-report__table th,
+.admin-retention-report__table td {
+  text-align: left;
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid rgba(138, 43, 226, 0.2);
 }
 
 .admin-growth-report__toolbar {
