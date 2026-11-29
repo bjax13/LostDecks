@@ -9,8 +9,10 @@ import { useUserCollection } from "../Collection/hooks/useUserCollection";
 import "../Collection/Collection.css";
 import { AdminNav } from "./AdminNav";
 import "./Admin.css";
+import { ActivationReport } from "./reports/ActivationReport";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
 import { CollectionDepthReport } from "./reports/CollectionDepthReport";
+import { DataQualityReport } from "./reports/DataQualityReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 import { GrowthReport } from "./reports/GrowthReport";
 
@@ -223,6 +225,13 @@ function CollectionDepthReportRoute() {
   );
 }
 
+function DataQualityReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return (
+    <DataQualityReport collectors={users} collectorsLoading={loading} collectorsError={error} />
+  );
+}
+
 function AdminRoutes() {
   return (
     <Routes>
@@ -231,6 +240,8 @@ function AdminRoutes() {
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
       <Route path="reports/collection-depth" element={<CollectionDepthReportRoute />} />
       <Route path="reports/growth" element={<GrowthReport />} />
+      <Route path="reports/activation" element={<ActivationReport />} />
+      <Route path="reports/data-quality" element={<DataQualityReportRoute />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );

@@ -5,7 +5,6 @@ export const COLLECTION_ENTRIES_PAGE_SIZE = 500;
 
 /** @deprecated Use COLLECTION_ENTRIES_PAGE_SIZE */
 export const COLLECTION_DEPTH_PAGE_SIZE = COLLECTION_ENTRIES_PAGE_SIZE;
-
 /**
  * One-shot, paginated read of every collection entry (site admins only via rules).
  * @returns {Promise<Array<Record<string, unknown>>>}

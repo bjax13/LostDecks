@@ -42,11 +42,11 @@ describe("fetchAllCollectionEntries", () => {
   });
 
   it("paginates until a page returns fewer than pageSize documents", async () => {
-    const pageOne = Array.from({ length: 500 }, (_, index) => ({
-      ownerUid: `u-${index}`,
+    const pageOne = Array.from({ length: 500 }, () => ({
+      ownerUid: "u-1",
       skuId: "LT24-ELS-01-DUN",
     }));
-    const pageTwo = [{ ownerUid: "u-last", skuId: "LT24-ELS-02-DUN" }];
+    const pageTwo = [{ ownerUid: "u-2", skuId: "LT24-ELS-02-DUN" }];
 
     getDocs
       .mockResolvedValueOnce(makeSnapshot(pageOne))
