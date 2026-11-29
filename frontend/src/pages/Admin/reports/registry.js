@@ -23,6 +23,13 @@ export const ADMIN_REPORTS = Object.freeze([
     path: "/admin/reports/growth",
   },
   {
+    id: "activation",
+    title: "Activation (current collection)",
+    description:
+      "Weekly share of new accounts that currently hold a collection item, and signup-to-earliest-current-item timing (Firestore snapshot).",
+    path: "/admin/reports/activation",
+  },
+  {
     id: "data-quality",
     title: "Errors & data quality",
     description:
