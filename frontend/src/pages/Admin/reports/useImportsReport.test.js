@@ -9,8 +9,8 @@ vi.mock("firebase/functions", () => ({
   httpsCallable: (...args) => mockHttpsCallable(...args),
 }));
 
-vi.mock("../../../lib/firebase.js", () => ({
-  getFirebaseClient: () => ({ functions: {} }),
+vi.mock("../../../lib/firebase", () => ({
+  functions: {},
 }));
 
 describe("useImportsReport", () => {

@@ -1,6 +1,6 @@
 import { httpsCallable } from "firebase/functions";
 import { useCallback, useEffect, useState } from "react";
-import { getFirebaseClient } from "../../../lib/firebase.js";
+import * as firebaseClient from "../../../lib/firebase";
 
 /**
  * @typedef {import("./importsReportTypes.js").AdminImportsReportPayload} AdminImportsReportPayload
@@ -17,8 +17,7 @@ export function useImportsReport(enabled) {
       if (!enabled) {
         return;
       }
-      const client = getFirebaseClient();
-      if (!client?.functions) {
+      if (!firebaseClient.functions) {
         setError(new Error("Functions are not configured."));
         return;
       }
@@ -31,7 +30,7 @@ export function useImportsReport(enabled) {
       setError(null);
 
       try {
-        const callable = httpsCallable(client.functions, "getAdminImportsReport");
+        const callable = httpsCallable(firebaseClient.functions, "getAdminImportsReport");
         const result = await callable();
         setReport(result.data ?? null);
       } catch (err) {
