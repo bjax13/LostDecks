@@ -4,12 +4,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   buildActivationAccountRows,
-  buildFirstItemAtMsByOwner,
+  buildEarliestCurrentItemAtMsByOwner,
   getAdminActivationReportHandler,
 } = require("./adminActivationReport");
 
-test("buildFirstItemAtMsByOwner ignores zero-quantity rows without a trade flag", () => {
-  const map = buildFirstItemAtMsByOwner([
+test("buildEarliestCurrentItemAtMsByOwner ignores zero-quantity rows without a trade flag", () => {
+  const map = buildEarliestCurrentItemAtMsByOwner([
     { ownerUid: "a", quantity: 0, updatedAt: new Date("2026-01-02T00:00:00.000Z") },
     { ownerUid: "a", quantity: 1, updatedAt: new Date("2026-01-01T00:00:00.000Z") },
     {
@@ -40,12 +40,12 @@ test("buildActivationAccountRows pairs Auth signup with earliest collection time
     {
       uid: "a",
       signedUpAtMs: Date.parse("Wed, 01 Jan 2025 12:00:00 GMT"),
-      firstItemAtMs: Date.parse("2026-01-04T00:00:00.000Z"),
+      earliestCurrentItemAtMs: Date.parse("2026-01-04T00:00:00.000Z"),
     },
     {
       uid: "b",
       signedUpAtMs: Date.parse("Thu, 02 Jan 2025 12:00:00 GMT"),
-      firstItemAtMs: null,
+      earliestCurrentItemAtMs: null,
     },
   ]);
 });
@@ -91,7 +91,7 @@ test("getAdminActivationReportHandler returns account rows for an admin", async 
     {
       uid: "a",
       signedUpAtMs: Date.parse("Wed, 01 Jan 2025 12:00:00 GMT"),
-      firstItemAtMs: Date.parse("2026-01-06T00:00:00.000Z"),
+      earliestCurrentItemAtMs: Date.parse("2026-01-06T00:00:00.000Z"),
     },
   ]);
 });

@@ -24,7 +24,7 @@ describe("useActivationReport", () => {
           {
             uid: "a",
             signedUpAtMs: Date.UTC(2025, 0, 6),
-            firstItemAtMs: Date.UTC(2025, 0, 7),
+            earliestCurrentItemAtMs: Date.UTC(2025, 0, 7),
           },
         ],
       },
@@ -37,7 +37,7 @@ describe("useActivationReport", () => {
 
     expect(httpsCallableMock).toHaveBeenCalledWith({}, "getAdminActivationReport");
     expect(result.current.weeklyRows).toHaveLength(1);
-    expect(result.current.timeToFirstItem.sampleSize).toBe(1);
+    expect(result.current.timeToEarliestCurrentItem.sampleSize).toBe(1);
     expect(result.current.error).toBeNull();
   });
 

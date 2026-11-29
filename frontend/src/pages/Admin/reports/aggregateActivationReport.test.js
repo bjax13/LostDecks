@@ -14,20 +14,20 @@ describe("aggregateActivationBySignupWeek", () => {
       {
         uid: "1",
         signedUpAtMs: weekA + 1 * 24 * 60 * 60 * 1000,
-        firstItemAtMs: weekA + 2 * 24 * 60 * 60 * 1000,
+        earliestCurrentItemAtMs: weekA + 2 * 24 * 60 * 60 * 1000,
       },
       {
         uid: "2",
         signedUpAtMs: weekA + 2 * 24 * 60 * 60 * 1000,
-        firstItemAtMs: null,
+        earliestCurrentItemAtMs: null,
       },
     ]);
 
     expect(rows).toHaveLength(1);
     expect(rows[0].signups).toBe(2);
-    expect(rows[0].activated).toBe(1);
-    expect(rows[0].activationRate).toBe(0.5);
-    expect(formatActivationRate(rows[0].activationRate)).toBe("50%");
+    expect(rows[0].withCurrentItem).toBe(1);
+    expect(rows[0].currentItemShare).toBe(0.5);
+    expect(formatActivationRate(rows[0].currentItemShare)).toBe("50%");
   });
 });
 
@@ -35,9 +35,13 @@ describe("buildTimeToFirstItemStats", () => {
   it("computes median and buckets for activated accounts", () => {
     const signedUp = Date.parse("2025-01-01T00:00:00.000Z");
     const stats = buildTimeToFirstItemStats([
-      { uid: "a", signedUpAtMs: signedUp, firstItemAtMs: signedUp + 30 * 60 * 1000 },
-      { uid: "b", signedUpAtMs: signedUp, firstItemAtMs: signedUp + 2 * 24 * 60 * 60 * 1000 },
-      { uid: "c", signedUpAtMs: signedUp, firstItemAtMs: null },
+      { uid: "a", signedUpAtMs: signedUp, earliestCurrentItemAtMs: signedUp + 30 * 60 * 1000 },
+      {
+        uid: "b",
+        signedUpAtMs: signedUp,
+        earliestCurrentItemAtMs: signedUp + 2 * 24 * 60 * 60 * 1000,
+      },
+      { uid: "c", signedUpAtMs: signedUp, earliestCurrentItemAtMs: null },
     ]);
 
     expect(stats.sampleSize).toBe(2);

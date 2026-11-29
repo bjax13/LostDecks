@@ -10,9 +10,9 @@ export const ADMIN_REPORTS = Object.freeze([
   },
   {
     id: "activation",
-    title: "Activation",
+    title: "Activation (current collection)",
     description:
-      "Weekly share of new accounts that add a collection item, and signup-to-first-item timing.",
+      "Weekly share of new accounts that currently hold a collection item, and signup-to-earliest-current-item timing (Firestore snapshot).",
     path: "/admin/reports/activation",
   },
 ]);

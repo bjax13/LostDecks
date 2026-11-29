@@ -61,7 +61,8 @@ function authUserCreatedAtMs(user) {
  * @param {Iterable<Record<string, unknown>>} collectionDocs
  * @returns {Map<string, number>}
  */
-function buildFirstItemAtMsByOwner(collectionDocs) {
+/** Earliest qualifying row per owner from the current Firestore snapshot (rows are hard-deleted on remove). */
+function buildEarliestCurrentItemAtMsByOwner(collectionDocs) {
   const firstByOwner = new Map();
 
   for (const entry of collectionDocs) {
@@ -88,10 +89,10 @@ function buildFirstItemAtMsByOwner(collectionDocs) {
 /**
  * @param {Array<{ uid?: string; metadata?: { creationTime?: string } }>} authUsers
  * @param {Array<Record<string, unknown>>} collectionDocs
- * @returns {Array<{ uid: string; signedUpAtMs: number | null; firstItemAtMs: number | null }>}
+ * @returns {Array<{ uid: string; signedUpAtMs: number | null; earliestCurrentItemAtMs: number | null }>}
  */
 function buildActivationAccountRows(authUsers, collectionDocs) {
-  const firstItemAtMsByOwner = buildFirstItemAtMsByOwner(collectionDocs);
+  const earliestCurrentItemAtMsByOwner = buildEarliestCurrentItemAtMsByOwner(collectionDocs);
   const rows = [];
 
   for (const user of authUsers) {
@@ -100,8 +101,9 @@ function buildActivationAccountRows(authUsers, collectionDocs) {
       continue;
     }
     const signedUpAtMs = authUserCreatedAtMs(user);
-    const firstItemAtMs = firstItemAtMsByOwner.get(uid) ?? null;
-    rows.push({ uid, signedUpAtMs, firstItemAtMs });
+    // null when the user has no qualifying rows in the current snapshot (including after hard-deletes).
+    const earliestCurrentItemAtMs = earliestCurrentItemAtMsByOwner.get(uid) ?? null;
+    rows.push({ uid, signedUpAtMs, earliestCurrentItemAtMs });
   }
 
   return rows;
@@ -146,7 +148,7 @@ async function getAdminActivationReportHandler(request, deps = {}) {
 module.exports = {
   authUserCreatedAtMs,
   buildActivationAccountRows,
-  buildFirstItemAtMsByOwner,
+  buildEarliestCurrentItemAtMsByOwner,
   entryCountsAsCollectionItem,
   getAdminActivationReportHandler,
   timestampToMillis,

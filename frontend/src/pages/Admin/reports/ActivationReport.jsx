@@ -6,7 +6,7 @@ import { useActivationReport } from "./useActivationReport";
 export function ActivationReport() {
   const {
     weeklyRows,
-    timeToFirstItem,
+    timeToEarliestCurrentItem,
     accountsMissingSignup,
     loading,
     refreshing,
@@ -23,10 +23,11 @@ export function ActivationReport() {
         <Link className="admin-page__back" to="/admin/reports">
           ← All reports
         </Link>
-        <h1>Activation</h1>
+        <h1>Activation (current collection)</h1>
         <p>
-          Share of new accounts (by signup week, UTC) that added at least one collection item, and
-          how long signup-to-first-item took among those who activated.
+          Share of new accounts (by signup week, UTC) that <strong>currently</strong> have at least
+          one collection item, and how long signup took until their earliest{" "}
+          <strong>current</strong> item among accounts with items now.
         </p>
       </header>
 
@@ -47,9 +48,11 @@ export function ActivationReport() {
       {!loading && !error ? (
         <>
           <p className="admin-activation-report__footnote" role="note">
-            First-item time uses the earliest collection <code>updatedAt</code> among owned rows
-            (quantity &gt; 0 or ISO/UFT). Edits after the first add can move that timestamp.
-            Firestore never stored a dedicated <code>createdAt</code> on collection entries.
+            Counts use a one-time Firestore snapshot. Collection rows are hard-deleted when removed
+            or decremented to zero, so someone who added items and later cleared their collection
+            appears as never having an item. Timing uses the earliest qualifying{" "}
+            <code>updatedAt</code> among rows they still own (quantity &gt; 0 or ISO/UFT); later
+            edits can change that timestamp. There is no durable first-add event in Firestore.
           </p>
 
           {accountsMissingSignup > 0 ? (
@@ -61,20 +64,20 @@ export function ActivationReport() {
           ) : null}
 
           <section aria-labelledby="activation-timing-heading">
-            <h2 id="activation-timing-heading">Signup to first item (activated accounts)</h2>
+            <h2 id="activation-timing-heading">Signup to earliest current item</h2>
             <p>
-              Median: <strong>{formatDurationMs(timeToFirstItem.medianMs)}</strong>
-              {timeToFirstItem.sampleSize > 0
-                ? ` (${timeToFirstItem.sampleSize} account${timeToFirstItem.sampleSize === 1 ? "" : "s"})`
+              Median: <strong>{formatDurationMs(timeToEarliestCurrentItem.medianMs)}</strong>
+              {timeToEarliestCurrentItem.sampleSize > 0
+                ? ` (${timeToEarliestCurrentItem.sampleSize} account${timeToEarliestCurrentItem.sampleSize === 1 ? "" : "s"} with items now)`
                 : null}
             </p>
-            {timeToFirstItem.sampleSize === 0 ? (
-              <p>No activated accounts yet.</p>
+            {timeToEarliestCurrentItem.sampleSize === 0 ? (
+              <p>No accounts with a current collection item yet.</p>
             ) : (
               <div className="admin-iso-report__table-wrap">
                 <table className="admin-iso-report__table">
                   <caption className="admin-activation-report__sr-caption">
-                    Time from signup to first collection item
+                    Time from signup to earliest current collection item
                   </caption>
                   <thead>
                     <tr>
@@ -83,7 +86,7 @@ export function ActivationReport() {
                     </tr>
                   </thead>
                   <tbody>
-                    {timeToFirstItem.buckets.map((bucket) => (
+                    {timeToEarliestCurrentItem.buckets.map((bucket) => (
                       <tr key={bucket.id}>
                         <td>{bucket.label}</td>
                         <td>{bucket.count}</td>
@@ -96,21 +99,21 @@ export function ActivationReport() {
           </section>
 
           <section aria-labelledby="activation-weekly-heading">
-            <h2 id="activation-weekly-heading">Activation by signup week</h2>
+            <h2 id="activation-weekly-heading">Current items by signup week</h2>
             {weeklyRows.length === 0 ? (
               <p>No accounts with signup timestamps yet.</p>
             ) : (
               <div className="admin-iso-report__table-wrap">
                 <table className="admin-iso-report__table">
                   <caption className="admin-activation-report__sr-caption">
-                    Weekly activation rate
+                    Weekly share with at least one current collection item
                   </caption>
                   <thead>
                     <tr>
                       <th scope="col">Week starting (UTC)</th>
                       <th scope="col">New accounts</th>
-                      <th scope="col">Activated</th>
-                      <th scope="col">Activation rate</th>
+                      <th scope="col">With ≥1 item now</th>
+                      <th scope="col">Share</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -118,8 +121,8 @@ export function ActivationReport() {
                       <tr key={row.weekStartMs}>
                         <td>{row.label}</td>
                         <td>{row.signups}</td>
-                        <td>{row.activated}</td>
-                        <td>{formatActivationRate(row.activationRate)}</td>
+                        <td>{row.withCurrentItem}</td>
+                        <td>{formatActivationRate(row.currentItemShare)}</td>
                       </tr>
                     ))}
                   </tbody>

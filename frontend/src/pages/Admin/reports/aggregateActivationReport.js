@@ -1,6 +1,6 @@
-/** @typedef {{ uid: string; signedUpAtMs: number | null; firstItemAtMs: number | null }} ActivationAccountRow */
+/** @typedef {{ uid: string; signedUpAtMs: number | null; earliestCurrentItemAtMs: number | null }} ActivationAccountRow */
 
-/** @typedef {{ weekStartMs: number; label: string; signups: number; activated: number; activationRate: number | null }} ActivationWeekRow */
+/** @typedef {{ weekStartMs: number; label: string; signups: number; withCurrentItem: number; currentItemShare: number | null }} ActivationWeekRow */
 
 /** @typedef {{ id: string; label: string; count: number }} TimeToFirstItemBucket */
 
@@ -40,8 +40,9 @@ export function formatSignupWeekLabel(weekStartMs) {
  * @param {ActivationAccountRow} row
  * @returns {boolean}
  */
-export function isActivatedAccount(row) {
-  return row.firstItemAtMs != null;
+/** True when the account has at least one qualifying row in the current Firestore snapshot. */
+export function accountHasCurrentCollectionItem(row) {
+  return row.earliestCurrentItemAtMs != null;
 }
 
 /**
@@ -73,10 +74,10 @@ export function aggregateActivationBySignupWeek(accounts) {
       continue;
     }
     const weekStartMs = startOfUtcWeekMs(account.signedUpAtMs);
-    const bucket = buckets.get(weekStartMs) ?? { weekStartMs, signups: 0, activated: 0 };
+    const bucket = buckets.get(weekStartMs) ?? { weekStartMs, signups: 0, withCurrentItem: 0 };
     bucket.signups += 1;
-    if (isActivatedAccount(account)) {
-      bucket.activated += 1;
+    if (accountHasCurrentCollectionItem(account)) {
+      bucket.withCurrentItem += 1;
     }
     buckets.set(weekStartMs, bucket);
   }
@@ -87,8 +88,8 @@ export function aggregateActivationBySignupWeek(accounts) {
       weekStartMs: bucket.weekStartMs,
       label: formatSignupWeekLabel(bucket.weekStartMs),
       signups: bucket.signups,
-      activated: bucket.activated,
-      activationRate: bucket.signups > 0 ? bucket.activated / bucket.signups : null,
+      withCurrentItem: bucket.withCurrentItem,
+      currentItemShare: bucket.signups > 0 ? bucket.withCurrentItem / bucket.signups : null,
     }));
 }
 
@@ -127,10 +128,10 @@ const TIME_TO_FIRST_ITEM_BUCKETS = Object.freeze([
 export function buildTimeToFirstItemStats(accounts) {
   const deltas = [];
   for (const account of accounts) {
-    if (account.signedUpAtMs == null || account.firstItemAtMs == null) {
+    if (account.signedUpAtMs == null || account.earliestCurrentItemAtMs == null) {
       continue;
     }
-    const delta = account.firstItemAtMs - account.signedUpAtMs;
+    const delta = account.earliestCurrentItemAtMs - account.signedUpAtMs;
     if (delta < 0) {
       continue;
     }

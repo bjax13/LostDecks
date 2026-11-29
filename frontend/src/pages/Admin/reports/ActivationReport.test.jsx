@@ -18,11 +18,11 @@ function setupHook(overrides = {}) {
         weekStartMs: Date.UTC(2025, 0, 6),
         label: "Jan 6, 2025",
         signups: 2,
-        activated: 1,
-        activationRate: 0.5,
+        withCurrentItem: 1,
+        currentItemShare: 0.5,
       },
     ],
-    timeToFirstItem: {
+    timeToEarliestCurrentItem: {
       medianMs: 3_600_000,
       sampleSize: 1,
       buckets: [
@@ -56,9 +56,13 @@ describe("ActivationReport", () => {
       </TestMemoryRouter>,
     );
 
-    expect(screen.getByRole("heading", { name: "Activation" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Activation (current collection)" }),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Median:/)).toBeInTheDocument();
-    const weeklyTable = screen.getByRole("table", { name: /Weekly activation rate/i });
+    const weeklyTable = screen.getByRole("table", {
+      name: /Weekly share with at least one current collection item/i,
+    });
     expect(within(weeklyTable).getByText("50%")).toBeInTheDocument();
   });
 
@@ -79,7 +83,7 @@ describe("ActivationReport", () => {
     setupHook({
       error: new Error("nope"),
       weeklyRows: [],
-      timeToFirstItem: { medianMs: null, sampleSize: 0, buckets: [] },
+      timeToEarliestCurrentItem: { medianMs: null, sampleSize: 0, buckets: [] },
     });
     render(
       <TestMemoryRouter>

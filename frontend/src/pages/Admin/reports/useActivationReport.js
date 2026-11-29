@@ -70,7 +70,7 @@ export function useActivationReport(enabled) {
   }, [enabled, loadReport]);
 
   const weeklyRows = useMemo(() => aggregateActivationBySignupWeek(accounts), [accounts]);
-  const timeToFirstItem = useMemo(() => buildTimeToFirstItemStats(accounts), [accounts]);
+  const timeToEarliestCurrentItem = useMemo(() => buildTimeToFirstItemStats(accounts), [accounts]);
   const accountsMissingSignup = useMemo(
     () => accounts.filter((row) => row.signedUpAtMs == null).length,
     [accounts],
@@ -79,7 +79,7 @@ export function useActivationReport(enabled) {
   return {
     accounts,
     weeklyRows,
-    timeToFirstItem,
+    timeToEarliestCurrentItem,
     accountsMissingSignup,
     loading,
     refreshing,
