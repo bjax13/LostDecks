@@ -105,8 +105,8 @@ export function RetentionCohortsReport() {
         <div className="admin-retention-report__table-wrap">
           <table className="admin-retention-report__table">
             <caption className="admin-retention-report__caption">
-              Up to the latest {cohorts.length} signup weeks. Pending cells mean that return window
-              has not finished yet.
+              Up to the latest {cohorts.length} signup {cohorts.length === 1 ? "week" : "weeks"}.
+              Pending cells mean that return window has not finished yet.
             </caption>
             <thead>
               <tr>
