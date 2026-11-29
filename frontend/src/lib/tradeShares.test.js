@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as isoUftPost from "../pages/Collection/utils/isoUftPost.js";
 import {
   encodeIsoSkuList,
@@ -6,16 +6,87 @@ import {
   parseIsoSkuField,
   parseUftSkuField,
 } from "./shareListEncoding.js";
-import {
+import { DEFAULT_MATCH_KEEP_BY_LANE } from "./userPreferences.js";
+
+const setDocMock = vi.fn().mockResolvedValue(undefined);
+const deleteDocMock = vi.fn().mockResolvedValue(undefined);
+const updateUserPreferencesMock = vi.fn().mockResolvedValue(undefined);
+
+vi.mock("firebase/firestore", () => ({
+  deleteDoc: (...args) => deleteDocMock(...args),
+  deleteField: vi.fn(() => ({ __deleteField: true })),
+  doc: vi.fn((_, id) => ({ id })),
+  getDoc: vi.fn(),
+  serverTimestamp: vi.fn(() => ({ __serverTimestamp: true })),
+  setDoc: (...args) => setDocMock(...args),
+  updateDoc: vi.fn(),
+}));
+
+vi.mock("./firebase", () => ({
+  db: {},
+}));
+
+vi.mock("./userPreferences.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    updateUserPreferences: (...args) => updateUserPreferencesMock(...args),
+  };
+});
+
+const {
   buildShareDocument,
+  enablePublicShare,
   generateShareId,
   isShareStale,
   SHARE_DOC_VERSION,
   SHARE_STALE_MS,
-} from "./tradeShares.js";
-import { DEFAULT_MATCH_KEEP_BY_LANE } from "./userPreferences.js";
+} = await import("./tradeShares.js");
 
 describe("tradeShares", () => {
+  beforeEach(() => {
+    setDocMock.mockClear();
+    deleteDocMock.mockClear();
+    updateUserPreferencesMock.mockReset();
+    updateUserPreferencesMock.mockResolvedValue(undefined);
+  });
+
+  it("enablePublicShare writes the share doc before saving publicShareId", async () => {
+    const callOrder = [];
+    setDocMock.mockImplementation(() => {
+      callOrder.push("setDoc");
+      return Promise.resolve();
+    });
+    updateUserPreferencesMock.mockImplementation(() => {
+      callOrder.push("updateUserPreferences");
+      return Promise.resolve();
+    });
+
+    await enablePublicShare({
+      userId: "user-1",
+      shareId: "abc123",
+      payload: { ownerUid: "user-1", iso: "", uft: "" },
+    });
+
+    expect(callOrder).toEqual(["setDoc", "updateUserPreferences"]);
+  });
+
+  it("rolls back the share doc when prefs update fails", async () => {
+    updateUserPreferencesMock.mockRejectedValueOnce(new Error("prefs write failed"));
+
+    await expect(
+      enablePublicShare({
+        userId: "user-1",
+        shareId: "abc123",
+        payload: { ownerUid: "user-1", iso: "", uft: "" },
+      }),
+    ).rejects.toThrow("prefs write failed");
+
+    expect(setDocMock).toHaveBeenCalledTimes(1);
+    expect(deleteDocMock).toHaveBeenCalledTimes(1);
+    expect(updateUserPreferencesMock).toHaveBeenCalledWith("user-1", { publicShareId: "abc123" });
+  });
+
   it("generateShareId returns URL-safe ids of the requested length", () => {
     const id = generateShareId(12);
     expect(id.length).toBe(12);

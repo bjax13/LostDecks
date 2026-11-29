@@ -1,4 +1,12 @@
-import { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import {
+  deleteDoc,
+  deleteField,
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from "firebase/firestore";
 import { buildIsoUftSkuLists } from "../pages/Collection/utils/isoUftPost.js";
 import { db } from "./firebase";
 import { encodeIsoSkuList, encodeUftSkuList } from "./shareListEncoding.js";
@@ -84,8 +92,18 @@ export async function enablePublicShare({ userId, shareId, payload }) {
     throw new Error("Firestore or user is not configured.");
   }
 
-  await updateUserPreferences(userId, { publicShareId: shareId });
-  await setDoc(doc(db, "shares", shareId), payload);
+  const shareRef = doc(db, "shares", shareId);
+  await setDoc(shareRef, payload);
+  try {
+    await updateUserPreferences(userId, { publicShareId: shareId });
+  } catch (err) {
+    try {
+      await deleteDoc(shareRef);
+    } catch (rollbackError) {
+      console.error("Failed to roll back share doc after prefs update failed", rollbackError);
+    }
+    throw err;
+  }
   return shareId;
 }
 
