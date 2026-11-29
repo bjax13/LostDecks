@@ -13,13 +13,19 @@ function isZeroQuantityEntry(entry) {
 /**
  * Hard-delete soft-zero (quantity 0) collection docs once when a page mounts/reloads.
  * In-session decrements to 0 keep the docs so the UI can linger until navigation/refresh.
+ *
+ * @param {boolean | "idle" | "loading" | "ready" | "error"} loadGate Pass `true` or `"loading"` while
+ *   collection data is not reliable; pass `false` on list pages when `!loading`, or `"ready"` on detail.
  */
-export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loading) {
+export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loadGate) {
   const { purgeZeroQuantityEntries } = useCollectionQuantityMutations();
   const hasPurgedZerosRef = useRef(false);
+  const collectionReady = loadGate === "ready" || loadGate === false;
+  const collectionBlocked =
+    loadGate === true || loadGate === "loading" || loadGate === "error" || loadGate === "idle";
 
   useEffect(() => {
-    if (!ownerUid || loading || hasPurgedZerosRef.current) {
+    if (!ownerUid || collectionBlocked || !collectionReady || hasPurgedZerosRef.current) {
       return undefined;
     }
     hasPurgedZerosRef.current = true;
@@ -43,5 +49,5 @@ export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loading) {
     return () => {
       cancelled = true;
     };
-  }, [entries, loading, ownerUid, purgeZeroQuantityEntries]);
+  }, [collectionBlocked, collectionReady, entries, ownerUid, purgeZeroQuantityEntries]);
 }
