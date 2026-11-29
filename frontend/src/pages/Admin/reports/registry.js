@@ -15,6 +15,13 @@ export const ADMIN_REPORTS = Object.freeze([
       "Top SKUs by owning collectors alongside top ISO demand, with overlap highlighted.",
     path: "/admin/reports/owned-vs-wanted",
   },
+  {
+    id: "growth",
+    title: "Growth",
+    description:
+      "Weekly new signups and 7-day / 30-day active accounts from Auth and collection activity.",
+    path: "/admin/reports/growth",
+  },
 ]);
 
 export function getAdminReportById(id) {

@@ -11,6 +11,7 @@ import { AdminNav } from "./AdminNav";
 import "./Admin.css";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
+import { GrowthReport } from "./reports/GrowthReport";
 import { OwnedVsWantedReport } from "./reports/OwnedVsWantedReport";
 
 function useAdminCollectors(enabled) {
@@ -212,6 +213,7 @@ function AdminRoutes() {
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
       <Route path="reports/owned-vs-wanted" element={<OwnedVsWantedReport />} />
+      <Route path="reports/growth" element={<GrowthReport />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );
