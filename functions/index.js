@@ -3,6 +3,7 @@ const { logger } = require("firebase-functions");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 const { listAdminCollectorsHandler } = require("./adminCollections");
 const { getAdminActivationReportHandler } = require("./adminActivationReport");
+const { getAdminGrowthReportHandler } = require("./adminGrowthReport");
 const { deleteMyAccount, __test: deleteAccountTest } = require("./deleteAccount");
 const {
   buildKeepByUserId,
@@ -198,6 +199,15 @@ exports.getAdminActivationReport = onCall(
     timeoutSeconds: 120,
   },
   (request) => getAdminActivationReportHandler(request),
+);
+
+exports.getAdminGrowthReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  (request) => getAdminGrowthReportHandler(request),
 );
 
 exports.deleteMyAccount = deleteMyAccount;
