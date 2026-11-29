@@ -2,6 +2,7 @@ const admin = require("firebase-admin");
 const { logger } = require("firebase-functions");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 const { listAdminCollectorsHandler } = require("./adminCollections");
+const { getAdminTradeMatchesReportHandler } = require("./adminTradeMatchesReport");
 const { deleteMyAccount, __test: deleteAccountTest } = require("./deleteAccount");
 const {
   buildKeepByUserId,
@@ -188,6 +189,31 @@ exports.listAdminCollectors = onCall(
     timeoutSeconds: 60,
   },
   (request) => listAdminCollectorsHandler(request),
+);
+
+exports.getAdminTradeMatchesReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  async (request) => {
+    try {
+      return await getAdminTradeMatchesReportHandler(request);
+    } catch (err) {
+      if (err instanceof HttpsError) {
+        throw err;
+      }
+      logger.error("getAdminTradeMatchesReport failed", {
+        uid: uidOrEmpty(request.auth?.uid),
+        err,
+      });
+      throw new HttpsError(
+        "internal",
+        "Could not load the trade matches report. Please try again.",
+      );
+    }
+  },
 );
 
 exports.deleteMyAccount = deleteMyAccount;

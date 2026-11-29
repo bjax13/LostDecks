@@ -11,6 +11,7 @@ import { AdminNav } from "./AdminNav";
 import "./Admin.css";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
+import { TradeMatchesReport } from "./reports/TradeMatchesReport";
 
 function useAdminCollectors(enabled) {
   const [users, setUsers] = useState([]);
@@ -204,12 +205,20 @@ function GlobalIsoReportRoute() {
   return <GlobalIsoReport collectors={users} collectorsLoading={loading} collectorsError={error} />;
 }
 
+function TradeMatchesReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return (
+    <TradeMatchesReport collectors={users} collectorsLoading={loading} collectorsError={error} />
+  );
+}
+
 function AdminRoutes() {
   return (
     <Routes>
       <Route index element={<AdminDirectory />} />
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
+      <Route path="reports/trade-matches" element={<TradeMatchesReportRoute />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );

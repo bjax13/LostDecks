@@ -8,6 +8,13 @@ export const ADMIN_REPORTS = Object.freeze([
     description: "Every SKU marked ISO across all collectors, with who wants each item.",
     path: "/admin/reports/iso",
   },
+  {
+    id: "trade-matches",
+    title: "Trade matches",
+    description:
+      "Mutual trade pairs where spare or up-for-trade items align with another collector's ISO or below-keep needs.",
+    path: "/admin/reports/trade-matches",
+  },
 ]);
 
 export function getAdminReportById(id) {
