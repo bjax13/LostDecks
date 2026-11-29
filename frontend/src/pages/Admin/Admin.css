@@ -197,6 +197,81 @@
   border: 0;
 }
 
+.admin-imports-report__actions {
+  margin: 1rem 0;
+}
+
+.admin-imports-report__actions button {
+  padding: 0.45rem 0.9rem;
+}
+
+.admin-imports-report__error {
+  color: var(--color-danger, #b00020);
+}
+
+.admin-imports-report__meta {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.admin-imports-report__panel {
+  margin: 1.5rem 0;
+  padding: 1rem 0;
+  border-top: 1px solid var(--color-border, #ddd);
+}
+
+.admin-imports-report__panel h2 {
+  margin-top: 0;
+}
+
+.admin-imports-report__note {
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+.admin-imports-report__stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.admin-imports-report__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border, #ddd);
+  border-radius: 4px;
+}
+
+.admin-imports-report__stat-label {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.admin-imports-report__not-tracked {
+  margin: 0.75rem 0;
+  padding-left: 1.25rem;
+}
+
+.admin-imports-report__table-wrap {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+
+.admin-imports-report__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-imports-report__table th,
+.admin-imports-report__table td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-border, #ddd);
+}
+
 .admin-dq-report__metrics {
   margin-bottom: 1.5rem;
 }

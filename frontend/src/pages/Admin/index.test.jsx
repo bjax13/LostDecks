@@ -238,6 +238,10 @@ describe("AdminPage", () => {
       "href",
       "/admin/reports/growth",
     );
+    expect(screen.getByRole("link", { name: /Imports \(CSV & AI photo\)/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/imports",
+    );
   });
 
   it("explains when Firebase is not configured", async () => {

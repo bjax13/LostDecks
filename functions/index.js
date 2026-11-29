@@ -22,6 +22,7 @@ const {
 } = require("./matches");
 const { enforceCallCooldown } = require("./rateLimit");
 const { analyzeCollectionPhotos } = require("./aiPhotoImport");
+const { getAdminImportsReportHandler } = require("./adminImportsReport");
 const { renderShareMeta } = require("./shareMeta");
 
 if (!admin.apps.length) {
@@ -208,6 +209,15 @@ exports.getAdminGrowthReport = onCall(
     timeoutSeconds: 120,
   },
   (request) => getAdminGrowthReportHandler(request),
+);
+
+exports.getAdminImportsReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 30,
+  },
+  (request) => getAdminImportsReportHandler(request),
 );
 
 exports.deleteMyAccount = deleteMyAccount;
