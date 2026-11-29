@@ -70,6 +70,12 @@ test("admin cannot store invalid ISO report exclusions", async () => {
       isoReportExcludedUids: { "valid-uid": "yes" },
     }),
   );
+  const longUid = "x".repeat(200);
+  await assertFails(
+    setDoc(doc(adminDb, "config/adminReports"), {
+      isoReportExcludedUids: { [longUid]: true },
+    }),
+  );
 });
 
 test("site admin can read and update ISO report exclusions", async () => {
@@ -81,9 +87,11 @@ test("site admin can read and update ISO report exclusions", async () => {
   );
   await assertSucceeds(getDoc(doc(adminDb, "config/adminReports")));
   await assertSucceeds(
-    updateDoc(doc(adminDb, "config/adminReports"), {
-      isoReportExcludedUids: { "another-uid": true },
-    }),
+    setDoc(
+      doc(adminDb, "config/adminReports"),
+      { isoReportExcludedUids: { "another-uid": true } },
+      { merge: true },
+    ),
   );
 });
 

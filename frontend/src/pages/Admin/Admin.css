@@ -58,7 +58,8 @@
   border-color: rgba(186, 104, 255, 0.8);
 }
 
-.admin-iso-report__collector-notice {
+.admin-iso-report__collector-notice,
+.admin-iso-report__sync-notice {
   margin: 0 0 1rem;
   color: rgba(255, 200, 120, 0.95);
 }

@@ -34,7 +34,7 @@ describe("useGlobalIsoReport", () => {
     vi.clearAllMocks();
     dbState.db = {};
     fetchAllIsoCollectionEntries.mockResolvedValue([{ ownerUid: "a", skuId: "LT24-ELS-01-DUN" }]);
-    onSnapshot.mockImplementation((ref, onNext) => {
+    onSnapshot.mockImplementation((ref, onNext, onError) => {
       onNext({ data: () => ({ isoReportExcludedUids: ["a"] }) });
       return vi.fn();
     });
@@ -67,6 +67,31 @@ describe("useGlobalIsoReport", () => {
       expect(result.current.rows.some((row) => row.skuId === "LT24-ELS-02-DUN")).toBe(true),
     );
 
+    expect(fetchAllIsoCollectionEntries).toHaveBeenCalledTimes(2);
+    expect(onSnapshot).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps config sync errors through ISO refresh until the listener recovers", async () => {
+    onSnapshot
+      .mockImplementationOnce((ref, onNext, onError) => {
+        onError(new Error("sync-down"));
+        return vi.fn();
+      })
+      .mockImplementationOnce((ref, onNext) => {
+        onNext({ data: () => ({ isoReportExcludedUids: [] }) });
+        return vi.fn();
+      });
+
+    const { result } = renderHook(() => useGlobalIsoReport(true, []));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.configSyncError?.message).toBe("sync-down");
+    expect(result.current.isoError).toBeNull();
+
+    await result.current.refresh();
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+
+    expect(result.current.configSyncError).toBeNull();
     expect(fetchAllIsoCollectionEntries).toHaveBeenCalledTimes(2);
   });
 });

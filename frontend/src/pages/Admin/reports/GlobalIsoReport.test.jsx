@@ -31,7 +31,8 @@ function setupHook(overrides = {}) {
     ],
     excludedUids: [],
     loading: false,
-    error: null,
+    isoError: null,
+    configSyncError: null,
     configBusy: false,
     displayNameForSku: (skuId) => (skuId === "LT24-ELS-01-DUN" ? "Alpha" : skuId),
     filterAndSortRows: (filters, sort) => {
@@ -81,6 +82,21 @@ describe("GlobalIsoReport", () => {
     const excludeButtons = within(table).getAllByRole("button", { name: "Exclude account" });
     await user.click(excludeButtons[0]);
     expect(excludeAccount).toHaveBeenCalledWith("a");
+  });
+
+  it("keeps the ISO table visible when only exclusion sync fails", () => {
+    setupHook({
+      configSyncError: new Error("permission-denied"),
+    });
+    render(
+      <TestMemoryRouter>
+        <GlobalIsoReport collectors={COLLECTORS} collectorsLoading={false} />
+      </TestMemoryRouter>,
+    );
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/Exclusion list may be out of sync/);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
   });
 
   it("shows a notice when collector directory loading fails", () => {
