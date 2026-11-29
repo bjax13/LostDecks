@@ -45,7 +45,14 @@ vi.mock("../Collectibles/components/AddToCollectionButton", () => ({
     const lower = String(finish ?? "").toLowerCase();
     return `${lower.charAt(0).toUpperCase()}${lower.slice(1)}`;
   },
-  default: ({ collectible }) => <div data-testid="add-to-collection">{collectible?.id}</div>,
+  default: ({ collectible, interactionDisabled }) => (
+    <div
+      data-testid="add-to-collection"
+      data-interaction-disabled={String(Boolean(interactionDisabled))}
+    >
+      {collectible?.id}
+    </div>
+  ),
 }));
 
 vi.mock("../Collectibles/hooks/useCollectionQuantityMutations", () => ({
@@ -93,11 +100,20 @@ function setDefaults({
   user = null,
   entry = null,
   loading = false,
+  status = null,
+  error = null,
 } = {}) {
   getCollectibleRecord.mockReturnValue(card);
   getSkuRecord.mockReturnValue(skuRecord);
   useAuth.mockReturnValue({ user });
-  useCollectibleCollectionEntry.mockReturnValue({ entry, loading, error: null });
+  const resolvedStatus = status ?? (loading ? "loading" : "ready");
+  useCollectibleCollectionEntry.mockReturnValue({
+    entry,
+    entries: entry ? [entry] : [],
+    loading: resolvedStatus === "loading",
+    status: resolvedStatus,
+    error,
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -284,11 +300,34 @@ describe("CollectibleDetailPage – finish from collectionEntry", () => {
 
 describe("CollectibleDetailPage – collection section", () => {
   it("shows loading state while collection data loads", () => {
-    setDefaults({ card: CARD, user: USER, loading: true });
+    setDefaults({ card: CARD, user: USER, status: "loading" });
     renderWithRoute("/collectibles/LT24-ELS-01");
 
     expect(screen.getByText(/your collection/i)).toBeInTheDocument();
     expect(screen.getByText(/loading collection data/i)).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+    for (const add of screen.getAllByTestId("add-to-collection")) {
+      expect(add).toHaveAttribute("data-interaction-disabled", "true");
+    }
+    expect(screen.getAllByRole("radio", { name: "None" })[0]).toBeDisabled();
+  });
+
+  it("shows an error instead of empty owned quantities when collection load fails", () => {
+    setDefaults({
+      card: CARD,
+      user: USER,
+      status: "error",
+      error: new Error("permission-denied"),
+    });
+    renderWithRoute("/collectibles/LT24-ELS-01");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not load your collection/i);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+    for (const add of screen.getAllByTestId("add-to-collection")) {
+      expect(add).toHaveAttribute("data-interaction-disabled", "true");
+    }
+    expect(screen.getAllByRole("radio", { name: "None" })[0]).toBeDisabled();
+    expect(screen.queryByText(/^0$/)).not.toBeInTheDocument();
   });
 
   it("shows a trade status switch for each finish when nothing is owned", () => {

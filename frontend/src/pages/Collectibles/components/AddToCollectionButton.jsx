@@ -59,6 +59,7 @@ export default function AddToCollectionButton({
   deleteWhenZero = true,
   onlyFinish = null,
   onQuantityChange,
+  interactionDisabled = false,
 }) {
   const item = collectible ?? card;
   const { addToCollection, decrementFromCollection, status, error, user, reset } =
@@ -279,7 +280,7 @@ export default function AddToCollectionButton({
         type="button"
         className="add-to-collection__button add-to-collection__button--step"
         onClick={onDecrement}
-        disabled={isLoading || ownedQuantity <= 0}
+        disabled={interactionDisabled || isLoading || ownedQuantity <= 0}
         aria-label={`Decrease ${quantityLabel}`}
       >
         {isLoading && isPending && pendingAction === "decrement" ? "…" : "−"}
@@ -295,7 +296,7 @@ export default function AddToCollectionButton({
         type="button"
         className="add-to-collection__button add-to-collection__button--step"
         onClick={onIncrement}
-        disabled={isLoading || retired}
+        disabled={interactionDisabled || isLoading || retired}
         aria-label={`Increase ${quantityLabel}`}
       >
         {isLoading && isPending && pendingAction === "add" ? "…" : "+"}
@@ -325,7 +326,7 @@ export default function AddToCollectionButton({
               type="button"
               className="add-to-collection__button"
               onClick={() => handleAdd(null)}
-              disabled={isLoading}
+              disabled={interactionDisabled || isLoading}
             >
               {isLoading && pendingPinAdd ? "Adding…" : pinButtonLabel}
             </button>
@@ -360,7 +361,7 @@ export default function AddToCollectionButton({
                   type="button"
                   className="add-to-collection__button"
                   onClick={() => handleAdd(finish)}
-                  disabled={isLoading}
+                  disabled={interactionDisabled || isLoading}
                 >
                   {isLoading && pendingFinish === finish ? `Adding ${label}…` : buttonLabel}
                 </button>
