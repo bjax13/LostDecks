@@ -2,6 +2,41 @@ import { getAdditionalUserInfo } from "firebase/auth";
 import { LOGIN_COMPLETED, SIGNUP_COMPLETED } from "./events.js";
 import { captureEvent, markRecentSignup, syncPostHogUser } from "./posthog.js";
 
+/** When `isNewUser` is missing, treat account as new if creation and last sign-in are within this window. */
+export const AUTH_FRESH_ACCOUNT_MAX_MS = 2 * 60 * 1000;
+
+const SIGNUP_COMPLETED_EMITTED_PREFIX = "shardstash.signupCompleted.";
+
+function parseFirebaseAuthMetadataTime(value) {
+  if (!value || typeof value !== "string") {
+    return Number.NaN;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function hasSignupCompletedEmitted(uid) {
+  if (!uid || typeof window === "undefined" || !window.localStorage) {
+    return false;
+  }
+  try {
+    return window.localStorage.getItem(`${SIGNUP_COMPLETED_EMITTED_PREFIX}${uid}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markSignupCompletedEmitted(uid) {
+  if (!uid || typeof window === "undefined" || !window.localStorage) {
+    return;
+  }
+  try {
+    window.localStorage.setItem(`${SIGNUP_COMPLETED_EMITTED_PREFIX}${uid}`, "1");
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 /**
  * Firebase sometimes omits `isNewUser` on popup sign-in; fall back to metadata timestamps.
  * @param {import("firebase/auth").UserCredential} credential
@@ -16,10 +51,10 @@ export function resolveAuthIsNewUser(credential) {
   }
 
   const user = credential?.user;
-  const created = user?.metadata?.creationTime;
-  const lastSignIn = user?.metadata?.lastSignInTime;
-  if (created && lastSignIn && created === lastSignIn) {
-    return true;
+  const createdMs = parseFirebaseAuthMetadataTime(user?.metadata?.creationTime);
+  const lastSignInMs = parseFirebaseAuthMetadataTime(user?.metadata?.lastSignInTime);
+  if (Number.isFinite(createdMs) && Number.isFinite(lastSignInMs)) {
+    return Math.abs(lastSignInMs - createdMs) <= AUTH_FRESH_ACCOUNT_MAX_MS;
   }
   return false;
 }
@@ -43,7 +78,12 @@ function captureAuthCompletionEvent(user, eventName, properties) {
 
 /** @param {import("firebase/auth").User} user @param {string} method */
 export function captureSignupCompleted(user, method) {
+  if (hasSignupCompletedEmitted(user?.uid)) {
+    captureLoginCompleted(user, method);
+    return;
+  }
   captureAuthCompletionEvent(user, SIGNUP_COMPLETED, { method });
+  markSignupCompletedEmitted(user.uid);
 }
 
 /** @param {import("firebase/auth").User} user @param {string} method */

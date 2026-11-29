@@ -42,16 +42,31 @@ describe("qrPicksAnalytics", () => {
     expect(posthogMocks.consumeRecentSignup).not.toHaveBeenCalled();
   });
 
-  it("consumes recent signup when isNewUser is omitted", () => {
+  it("consumes recent signup when isNewUser is omitted and user uid is present", () => {
+    captureQrPicksSaved({
+      user: { uid: "u2" },
+      quantities: { "PIN-A": 1 },
+      rowsWritten: 1,
+      source: {},
+    });
+    expect(posthogMocks.consumeRecentSignup).toHaveBeenCalledWith({ uid: "u2" });
+    expect(posthogMocks.captureEvent).toHaveBeenCalledWith(
+      QR_PICKS_SAVED,
+      expect.objectContaining({ is_new_user: true }),
+    );
+  });
+
+  it("does not consume recent signup when user uid is missing", () => {
+    posthogMocks.consumeRecentSignup.mockReturnValue(true);
     captureQrPicksSaved({
       quantities: { "PIN-A": 1 },
       rowsWritten: 1,
       source: {},
     });
-    expect(posthogMocks.consumeRecentSignup).toHaveBeenCalledWith({ uid: undefined });
+    expect(posthogMocks.consumeRecentSignup).not.toHaveBeenCalled();
     expect(posthogMocks.captureEvent).toHaveBeenCalledWith(
       QR_PICKS_SAVED,
-      expect.objectContaining({ is_new_user: true }),
+      expect.objectContaining({ is_new_user: false }),
     );
   });
 });

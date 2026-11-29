@@ -42,13 +42,34 @@ describe("resolveAuthIsNewUser", () => {
     expect(resolveAuthIsNewUser({ user: newish })).toBe(false);
   });
 
-  it("uses metadata when isNewUser is missing and creation matches last sign-in", () => {
+  it("uses metadata when isNewUser is missing and sign-in is within the fresh-account window", () => {
     getAdditionalUserInfo.mockReturnValue({});
     expect(
       resolveAuthIsNewUser({
-        user: { uid: "u3", metadata: { creationTime: "same", lastSignInTime: "same" } },
+        user: {
+          uid: "u3",
+          metadata: {
+            creationTime: "2024-06-01T12:00:00.000Z",
+            lastSignInTime: "2024-06-01T12:00:01.000Z",
+          },
+        },
       }),
     ).toBe(true);
+  });
+
+  it("treats metadata outside the fresh-account window as login", () => {
+    getAdditionalUserInfo.mockReturnValue({});
+    expect(
+      resolveAuthIsNewUser({
+        user: {
+          uid: "u4",
+          metadata: {
+            creationTime: "2024-06-01T12:00:00.000Z",
+            lastSignInTime: "2024-06-01T12:05:00.000Z",
+          },
+        },
+      }),
+    ).toBe(false);
   });
 
   it("treats returning users as login when metadata differs", () => {
@@ -93,5 +114,21 @@ describe("captureAuthCompletion helpers", () => {
     expect(posthogMocks.captureEvent).toHaveBeenCalledWith(LOGIN_COMPLETED, {
       method: "google.com",
     });
+  });
+
+  it("emits signup_completed at most once per uid (subsequent calls are login)", () => {
+    window.localStorage.clear();
+    captureSignupCompleted(user, "google.com");
+    expect(posthogMocks.captureEvent).toHaveBeenCalledWith(SIGNUP_COMPLETED, {
+      method: "google.com",
+    });
+
+    posthogMocks.captureEvent.mockClear();
+    posthogMocks.markRecentSignup.mockClear();
+    captureSignupCompleted(user, "google.com");
+    expect(posthogMocks.captureEvent).toHaveBeenCalledWith(LOGIN_COMPLETED, {
+      method: "google.com",
+    });
+    expect(posthogMocks.markRecentSignup).not.toHaveBeenCalled();
   });
 });

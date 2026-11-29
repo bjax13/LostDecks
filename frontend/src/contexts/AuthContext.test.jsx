@@ -401,7 +401,10 @@ describe("AuthProvider", () => {
     authFns.signInWithPopup.mockResolvedValue({
       user: {
         uid: "g-fallback",
-        metadata: { creationTime: "same", lastSignInTime: "same" },
+        metadata: {
+          creationTime: "2024-06-01T12:00:00.000Z",
+          lastSignInTime: "2024-06-01T12:00:00.500Z",
+        },
       },
     });
     authFns.getAdditionalUserInfo.mockReturnValue({});

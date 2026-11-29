@@ -232,6 +232,19 @@ describe("posthog analytics", () => {
     expect(consumeRecentSignup({ uid: "user-a", now })).toBe(false);
   });
 
+  it("expires recent signup after 30 minutes", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
+    const start = 1_700_000_000_000;
+    vi.setSystemTime(start);
+    const { markRecentSignup, consumeRecentSignup } = await import("./posthog.js");
+    markRecentSignup("user-a");
+    vi.setSystemTime(start + 31 * 60 * 1000);
+    expect(consumeRecentSignup({ uid: "user-a" })).toBe(false);
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
   it("resetPostHogUser calls reset after init and no-ops before", async () => {
     vi.stubEnv("VITE_POSTHOG_KEY", "");
     const { initPostHog, resetPostHogUser } = await import("./posthog.js");

@@ -251,6 +251,7 @@ describe("PendingPicksApplier", () => {
 
     expect(mockApplyBulk).toHaveBeenCalledTimes(PENDING_PICKS_APPLY_MAX_ATTEMPTS);
     expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockCaptureQrPicksSaved).not.toHaveBeenCalled();
     expect(window.localStorage.getItem("pendingPinPicks")).not.toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent(/couldn't save your QR pin picks/i);
   });

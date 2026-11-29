@@ -656,7 +656,6 @@ export default function GettingStartedPage() {
         quantities: pickQuantities,
         rowsWritten: rows.length,
         source,
-        isNewUser: false,
       });
       navigate("/matches?welcome=1");
     } catch (saveError) {
