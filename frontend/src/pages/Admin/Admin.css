@@ -128,6 +128,24 @@
   font-size: 0.85rem;
 }
 
+.admin-activation-report__sr-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.admin-activation-report__footnote {
+  font-size: 0.9rem;
+  color: var(--color-muted, #5a5a5a);
+  max-width: 48rem;
+}
+
 .admin-iso-report__excluded-list {
   list-style: none;
   margin: 0;
@@ -135,4 +153,206 @@
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.admin-owned-wanted__columns {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.admin-owned-wanted__column-note {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--color-muted, #555);
+  font-size: 0.9rem;
+}
+
+.admin-owned-wanted__row--overlap {
+  background: color-mix(in srgb, var(--color-accent, #4a7) 12%, transparent);
+}
+
+.admin-owned-wanted__badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  background: color-mix(in srgb, var(--color-accent, #4a7) 20%, transparent);
+}
+
+.admin-owned-wanted__exclusion-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+}
+
+.admin-owned-wanted-report .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.admin-imports-report__actions {
+  margin: 1rem 0;
+}
+
+.admin-imports-report__actions button {
+  padding: 0.45rem 0.9rem;
+}
+
+.admin-imports-report__error {
+  color: var(--color-danger, #b00020);
+}
+
+.admin-imports-report__meta {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.admin-imports-report__panel {
+  margin: 1.5rem 0;
+  padding: 1rem 0;
+  border-top: 1px solid var(--color-border, #ddd);
+}
+
+.admin-imports-report__panel h2 {
+  margin-top: 0;
+}
+
+.admin-imports-report__note {
+  font-size: 0.9rem;
+  opacity: 0.9;
+}
+
+.admin-imports-report__stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.admin-imports-report__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border, #ddd);
+  border-radius: 4px;
+}
+
+.admin-imports-report__stat-label {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.admin-imports-report__not-tracked {
+  margin: 0.75rem 0;
+  padding-left: 1.25rem;
+}
+
+.admin-imports-report__table-wrap {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+
+.admin-imports-report__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-imports-report__table th,
+.admin-imports-report__table td {
+  text-align: left;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-border, #ddd);
+}
+
+.admin-dq-report__metrics {
+  margin-bottom: 1.5rem;
+}
+
+.admin-dq-report__metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin: 0.75rem 0 0;
+}
+
+.admin-dq-report__metric-grid dt {
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.admin-dq-report__metric-grid dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.admin-dq-report__not-tracked {
+  font-size: 1rem;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+.admin-dq-report__not-tracked-note {
+  font-size: 0.9rem;
+  opacity: 0.85;
+  margin: 0.5rem 0 0;
+  max-width: 42rem;
+}
+
+.admin-growth-report__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.admin-growth-report__refresh {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(138, 43, 226, 0.35);
+  background: rgba(138, 43, 226, 0.2);
+  color: inherit;
+  cursor: pointer;
+}
+
+.admin-growth-report__summary-heading {
+  font-size: 1.15rem;
+  margin: 0 0 0.75rem;
+}
+
+.admin-growth-report__summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.admin-growth-report__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(138, 43, 226, 0.25);
+  background: rgba(24, 18, 45, 0.85);
+}
+
+.admin-growth-report__stat-value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.admin-growth-report__stat-label {
+  font-size: 0.9rem;
+  color: rgba(224, 224, 224, 0.8);
 }
