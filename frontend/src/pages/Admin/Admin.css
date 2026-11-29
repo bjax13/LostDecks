@@ -199,6 +199,48 @@
   margin-top: 0.15rem;
 }
 
+.admin-owned-wanted__columns {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.admin-owned-wanted__column-note {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--color-muted, #555);
+  font-size: 0.9rem;
+}
+
+.admin-owned-wanted__row--overlap {
+  background: color-mix(in srgb, var(--color-accent, #4a7) 12%, transparent);
+}
+
+.admin-owned-wanted__badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  background: color-mix(in srgb, var(--color-accent, #4a7) 20%, transparent);
+}
+
+.admin-owned-wanted__exclusion-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+}
+
+.admin-owned-wanted-report .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .admin-imports-report__actions {
   margin: 1rem 0;
 }
