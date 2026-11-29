@@ -8,6 +8,12 @@ export const ADMIN_REPORTS = Object.freeze([
     description: "Every SKU marked ISO across all collectors, with who wants each item.",
     path: "/admin/reports/iso",
   },
+  {
+    id: "imports",
+    title: "Imports (CSV & AI photo)",
+    description: "Bulk CSV import tracking status and AI photo import usage vs configured caps.",
+    path: "/admin/reports/imports",
+  },
 ]);
 
 export function getAdminReportById(id) {

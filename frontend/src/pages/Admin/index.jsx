@@ -11,6 +11,7 @@ import { AdminNav } from "./AdminNav";
 import "./Admin.css";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
+import { ImportsReport } from "./reports/ImportsReport";
 
 function useAdminCollectors(enabled) {
   const [users, setUsers] = useState([]);
@@ -210,6 +211,7 @@ function AdminRoutes() {
       <Route index element={<AdminDirectory />} />
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
+      <Route path="reports/imports" element={<ImportsReport />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );
