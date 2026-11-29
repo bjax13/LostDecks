@@ -120,9 +120,32 @@
   margin-top: 1rem;
 }
 
-.matches-welcome-share {
-  color: rgba(224, 224, 224, 0.55);
-  font-size: 0.9rem;
+.matches-welcome-share-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+.matches-welcome-share-button {
+  cursor: pointer;
+}
+
+.matches-welcome-share-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.matches-welcome-share-status {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #c8b8ff;
+}
+
+.matches-welcome-share-error {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #ffb4b4;
 }
 
 .matches-toolbar.cards-toolbar {

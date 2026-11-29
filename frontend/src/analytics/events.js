@@ -6,6 +6,7 @@ export const ITEM_ADDED = "item_added";
 export const BULK_IMPORT_APPLIED = "bulk_import_applied";
 export const MATCHES_VIEWED = "matches_viewed";
 export const ISO_UFT_COPIED = "iso_uft_copied";
+export const TRADE_LIST_SHARED = "trade_list_shared";
 export const SIGN_IN_PROMPTED = "sign_in_prompted";
 export const AI_PHOTO_IMPORT_PHOTOS_SENT = "ai_photo_import_photos_sent";
 export const AI_PHOTO_IMPORT_ITEMS_FOUND = "ai_photo_import_items_found";

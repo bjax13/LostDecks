@@ -45,6 +45,10 @@ vi.mock("../../analytics/posthog.js", () => ({
   captureEvent: (...args) => mockCaptureEvent(...args),
 }));
 
+vi.mock("./components/MatchesWelcomeShare.jsx", () => ({
+  default: () => <button type="button">Share your list</button>,
+}));
+
 import MatchesPage from "./index.jsx";
 
 function renderMatches(path = "/matches") {
@@ -685,6 +689,8 @@ describe("MatchesPage", () => {
       "href",
       "/getting-started?collect=pins",
     );
+    expect(screen.getByRole("button", { name: /Share your list/i })).toBeInTheDocument();
+    expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Pin matching is off in Account/i)).toBeInTheDocument();
   });
 
