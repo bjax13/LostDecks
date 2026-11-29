@@ -126,9 +126,13 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
   };
 
   const updateRow = (rowId, patch) => {
-    setDraftRows((current) =>
-      current.map((row) => (row.id === rowId ? { ...row, ...patch } : row)),
-    );
+    setDraftRows((current) => {
+      const next = current.map((row) => (row.id === rowId ? { ...row, ...patch } : row));
+      if (!next.some((row) => !row.removed)) {
+        setError(null);
+      }
+      return next;
+    });
   };
 
   const handleConfirm = async () => {

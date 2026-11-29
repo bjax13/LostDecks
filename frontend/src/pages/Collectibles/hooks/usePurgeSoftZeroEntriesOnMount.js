@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { normalizeTradeFlag } from "../../../lib/tradeFlag.js";
 import { useCollectionQuantityMutations } from "./useCollectionQuantityMutations";
 
+/** @typedef {'idle' | 'loading' | 'ready' | 'error'} CollectionLoadStatus */
+
 function isZeroQuantityEntry(entry) {
   const quantity =
     typeof entry?.quantity === "number" && Number.isFinite(entry.quantity)
@@ -13,19 +15,13 @@ function isZeroQuantityEntry(entry) {
 /**
  * Hard-delete soft-zero (quantity 0) collection docs once when a page mounts/reloads.
  * In-session decrements to 0 keep the docs so the UI can linger until navigation/refresh.
- *
- * @param {boolean | "idle" | "loading" | "ready" | "error"} loadGate Pass `true` or `"loading"` while
- *   collection data is not reliable; pass `false` on list pages when `!loading`, or `"ready"` on detail.
  */
-export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loadGate) {
+export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, status) {
   const { purgeZeroQuantityEntries } = useCollectionQuantityMutations();
   const hasPurgedZerosRef = useRef(false);
-  const collectionReady = loadGate === "ready" || loadGate === false;
-  const collectionBlocked =
-    loadGate === true || loadGate === "loading" || loadGate === "error" || loadGate === "idle";
 
   useEffect(() => {
-    if (!ownerUid || collectionBlocked || !collectionReady || hasPurgedZerosRef.current) {
+    if (!ownerUid || status !== "ready" || hasPurgedZerosRef.current) {
       return undefined;
     }
     hasPurgedZerosRef.current = true;
@@ -49,5 +45,5 @@ export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loadGate) {
     return () => {
       cancelled = true;
     };
-  }, [collectionBlocked, collectionReady, entries, ownerUid, purgeZeroQuantityEntries]);
+  }, [entries, ownerUid, purgeZeroQuantityEntries, status]);
 }

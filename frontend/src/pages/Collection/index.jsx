@@ -41,7 +41,7 @@ function CollectionContent() {
   );
 
   // Soft-zero rows linger for this visit; purge quantity-0 docs once on remount/refresh.
-  usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loading);
+  usePurgeSoftZeroEntriesOnMount(ownerUid, entries, status);
 
   const decoratedEntries = useMemo(
     () => decorateCollectionEntries(entries, dateFormatter),
