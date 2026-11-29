@@ -2,14 +2,20 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TRADE_LIST_SHARED } from "../../../analytics/events.js";
+import { CopyToClipboardError } from "../../../lib/copyToClipboard.js";
 
 const mockUseAuth = vi.fn();
 const mockSubscribeUserPreferences = vi.fn();
 const mockUseUserCollection = vi.fn();
-const mockUseTradeShare = vi.fn();
 const mockShareTradeListLink = vi.fn();
 const mockBuildShareUrl = vi.fn();
 const mockCaptureEvent = vi.fn();
+const mockFetchShareSnapshot = vi.fn();
+const mockRefreshPublicShare = vi.fn();
+const mockEnablePublicShare = vi.fn();
+const mockRevokePublicShare = vi.fn();
+const mockGenerateShareId = vi.fn();
+const mockBuildShareDocument = vi.fn();
 
 vi.mock("../../../contexts/AuthContext", () => ({
   useAuth: (...args) => mockUseAuth(...args),
@@ -27,12 +33,17 @@ vi.mock("../../Collection/hooks/useUserCollection.js", () => ({
   useUserCollection: (...args) => mockUseUserCollection(...args),
 }));
 
-vi.mock("../../../hooks/useTradeShare.js", () => ({
-  useTradeShare: (...args) => mockUseTradeShare(...args),
-}));
-
 vi.mock("../../../lib/shareTradeListLink.js", () => ({
   shareTradeListLink: (...args) => mockShareTradeListLink(...args),
+}));
+
+vi.mock("../../../lib/tradeShares.js", () => ({
+  fetchShareSnapshot: (...args) => mockFetchShareSnapshot(...args),
+  refreshPublicShare: (...args) => mockRefreshPublicShare(...args),
+  enablePublicShare: (...args) => mockEnablePublicShare(...args),
+  revokePublicShare: (...args) => mockRevokePublicShare(...args),
+  generateShareId: (...args) => mockGenerateShareId(...args),
+  buildShareDocument: (...args) => mockBuildShareDocument(...args),
 }));
 
 vi.mock("../../Collection/utils/isoUftPost.js", () => ({
@@ -44,6 +55,8 @@ vi.mock("../../../analytics/posthog.js", () => ({
 }));
 
 import MatchesWelcomeShare from "./MatchesWelcomeShare.jsx";
+
+const READY_URL = "https://shardstash.web.app/t/shareExisting?utm_source=share";
 
 describe("MatchesWelcomeShare", () => {
   beforeEach(() => {
@@ -64,83 +77,98 @@ describe("MatchesWelcomeShare", () => {
       });
       return () => {};
     });
-    mockUseTradeShare.mockReturnValue({
-      busy: false,
-      enableShare: vi.fn(),
-      refreshShare: vi.fn().mockResolvedValue("shareExisting"),
-      error: null,
-    });
-    mockBuildShareUrl.mockReturnValue(
-      "https://shardstash.web.app/t/shareExisting?utm_source=share",
-    );
+    mockFetchShareSnapshot.mockResolvedValue({ id: "shareExisting" });
+    mockRefreshPublicShare.mockResolvedValue("shareExisting");
+    mockEnablePublicShare.mockResolvedValue("newShareId");
+    mockRevokePublicShare.mockResolvedValue(undefined);
+    mockGenerateShareId.mockReturnValue("newShareId");
+    mockBuildShareDocument.mockReturnValue({ ownerUid: "user-1" });
+    mockBuildShareUrl.mockReturnValue(READY_URL);
     mockShareTradeListLink.mockResolvedValue("copy");
   });
 
-  it("copies an existing public list link and captures trade_list_shared", async () => {
-    const user = userEvent.setup();
-    const refreshShare = vi.fn().mockResolvedValue("shareExisting");
-    mockUseTradeShare.mockReturnValue({
-      busy: false,
-      enableShare: vi.fn(),
-      refreshShare,
-      error: null,
+  async function waitForShareReady() {
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: /share your list/i })).toBeEnabled();
     });
+  }
+
+  it("prepares the share on load and only calls shareTradeListLink on click", async () => {
+    const user = userEvent.setup();
 
     render(<MatchesWelcomeShare />);
+
+    await waitFor(() => {
+      expect(mockRefreshPublicShare).toHaveBeenCalledTimes(1);
+    });
+    expect(mockEnablePublicShare).not.toHaveBeenCalled();
+    await waitForShareReady();
 
     await user.click(screen.getByRole("button", { name: /share your list/i }));
 
     await waitFor(() => {
-      expect(refreshShare).toHaveBeenCalledTimes(1);
+      expect(mockShareTradeListLink).toHaveBeenCalledWith(READY_URL);
     });
-    expect(mockBuildShareUrl).toHaveBeenCalledWith({
-      shareId: "shareExisting",
-      campaign: "trade_list",
-      medium: "trade_list",
-    });
-    expect(mockShareTradeListLink).toHaveBeenCalledWith(
-      "https://shardstash.web.app/t/shareExisting?utm_source=share",
-    );
+    expect(mockRefreshPublicShare).toHaveBeenCalledTimes(1);
+    expect(mockEnablePublicShare).not.toHaveBeenCalled();
     expect(mockCaptureEvent).toHaveBeenCalledWith(TRADE_LIST_SHARED, {
       method: "copy",
       source: "matches_welcome",
     });
-    expect(await screen.findByText(/link copied to clipboard/i)).toBeInTheDocument();
   });
 
-  it("enables public share when the user has no share id yet", async () => {
-    const user = userEvent.setup();
-    const enableShare = vi.fn().mockResolvedValue("newShareId");
-    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
-      onNext?.({
-        publicShareId: "",
-        matchKeep: { dun: 1, foil: 1, pins: 1 },
-        discordHandle: "",
-        matchRegion: "",
-      });
-      return () => {};
-    });
-    mockUseTradeShare.mockReturnValue({
-      busy: false,
-      enableShare,
-      refreshShare: vi.fn(),
-      error: null,
-    });
-    mockBuildShareUrl.mockReturnValue("https://shardstash.web.app/t/newShareId?utm_source=share");
-    mockShareTradeListLink.mockResolvedValue("native");
+  it("mints a fresh share when the stored id is tombstoned", async () => {
+    mockFetchShareSnapshot.mockResolvedValue(null);
 
     render(<MatchesWelcomeShare />);
 
+    await waitFor(() => {
+      expect(mockRevokePublicShare).toHaveBeenCalledWith({
+        userId: "user-1",
+        shareId: "shareExisting",
+      });
+      expect(mockEnablePublicShare).toHaveBeenCalledTimes(1);
+    });
+    expect(mockRefreshPublicShare).not.toHaveBeenCalled();
+  });
+
+  it("does not fire analytics when the user dismisses the native sheet", async () => {
+    const user = userEvent.setup();
+    mockShareTradeListLink.mockRejectedValue(
+      Object.assign(new Error("cancelled"), { name: "AbortError" }),
+    );
+
+    render(<MatchesWelcomeShare />);
+    await waitForShareReady();
     await user.click(screen.getByRole("button", { name: /share your list/i }));
 
     await waitFor(() => {
-      expect(enableShare).toHaveBeenCalledTimes(1);
+      expect(mockShareTradeListLink).toHaveBeenCalled();
     });
-    expect(mockCaptureEvent).toHaveBeenCalledWith(TRADE_LIST_SHARED, {
-      method: "native",
-      source: "matches_welcome",
-    });
-    expect(await screen.findByText(/shared your trade list link/i)).toBeInTheDocument();
+    expect(mockCaptureEvent).not.toHaveBeenCalled();
+  });
+
+  it("shows the link for manual copy when clipboard sharing fails", async () => {
+    const user = userEvent.setup();
+    mockShareTradeListLink.mockRejectedValue(new CopyToClipboardError(READY_URL));
+
+    render(<MatchesWelcomeShare />);
+    await waitForShareReady();
+    await user.click(screen.getByRole("button", { name: /share your list/i }));
+
+    expect(await screen.findByText(/copy this link manually/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: READY_URL })).toHaveAttribute("href", READY_URL);
+    expect(mockCaptureEvent).not.toHaveBeenCalled();
+  });
+
+  it("keeps the button disabled until preferences have loaded", () => {
+    mockSubscribeUserPreferences.mockImplementation(() => () => {});
+
+    render(<MatchesWelcomeShare />);
+
+    expect(screen.getByRole("button", { name: /loading/i })).toBeDisabled();
+    expect(mockShareTradeListLink).not.toHaveBeenCalled();
+    expect(mockRefreshPublicShare).not.toHaveBeenCalled();
   });
 
   it("disables the button while the collection is still loading", () => {
@@ -148,7 +176,7 @@ describe("MatchesWelcomeShare", () => {
 
     render(<MatchesWelcomeShare />);
 
-    expect(screen.getByRole("button", { name: /share your list/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /loading/i })).toBeDisabled();
   });
 
   it("disables the button when the collection failed to load", () => {

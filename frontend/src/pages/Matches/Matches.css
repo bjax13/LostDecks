@@ -148,6 +148,19 @@
   color: #ffb4b4;
 }
 
+.matches-welcome-share-manual {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #d7ceff;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.matches-welcome-share-manual-link {
+  color: #e8dfff;
+  user-select: all;
+}
+
 .matches-toolbar.cards-toolbar {
   margin-top: 0;
   padding: 1.75rem;
