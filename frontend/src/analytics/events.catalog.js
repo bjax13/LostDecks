@@ -11,6 +11,7 @@ import {
   ITEM_ADDED,
   LOGIN_COMPLETED,
   MATCHES_VIEWED,
+  QR_PICKS_SAVED,
   SIGN_IN_PROMPTED,
   SIGNUP_COMPLETED,
   TRADE_LIST_SHARED,
@@ -57,6 +58,16 @@ export const ANALYTICS_EVENT_CATALOG = {
   [SIGN_IN_PROMPTED]: {
     description: "Sign-in modal opened",
     properties: { reason: "string" },
+  },
+  [QR_PICKS_SAVED]: {
+    description: "QR or Nexus pending picks saved to collection",
+    properties: {
+      pick_count: "number",
+      rows_written: "number",
+      utm_source: "string | null",
+      utm_campaign: "string | null",
+      is_new_user: "boolean",
+    },
   },
   [AI_PHOTO_IMPORT_PHOTOS_SENT]: {
     description: "AI photo import request sent",
