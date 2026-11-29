@@ -256,6 +256,10 @@ describe("AdminPage", () => {
       "href",
       "/admin/reports/growth",
     );
+    expect(screen.getByRole("link", { name: /Imports \(CSV & AI photo\)/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/imports",
+    );
   });
 
   it("requests directory-only collectors for the collection depth report", async () => {

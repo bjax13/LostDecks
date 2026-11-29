@@ -15,6 +15,7 @@ import { CollectionDepthReport } from "./reports/CollectionDepthReport";
 import { DataQualityReport } from "./reports/DataQualityReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 import { GrowthReport } from "./reports/GrowthReport";
+import { ImportsReport } from "./reports/ImportsReport";
 
 function useAdminCollectors(enabled, options = {}) {
   const directoryOnly = options.directoryOnly === true;
@@ -242,6 +243,7 @@ function AdminRoutes() {
       <Route path="reports/growth" element={<GrowthReport />} />
       <Route path="reports/activation" element={<ActivationReport />} />
       <Route path="reports/data-quality" element={<DataQualityReportRoute />} />
+      <Route path="reports/imports" element={<ImportsReport />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );
