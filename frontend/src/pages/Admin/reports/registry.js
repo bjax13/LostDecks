@@ -9,6 +9,13 @@ export const ADMIN_REPORTS = Object.freeze([
     path: "/admin/reports/iso",
   },
   {
+    id: "collection-depth",
+    title: "Collection depth",
+    description:
+      "Histogram of catalog SKUs per account, plus per-collector card and pin coverage versus the bundled catalog.",
+    path: "/admin/reports/collection-depth",
+  },
+  {
     id: "owned-vs-wanted",
     title: "Most owned vs most wanted",
     description:
