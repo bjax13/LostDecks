@@ -1,0 +1,92 @@
+import {
+  AI_PHOTO_IMPORT_ESTIMATED_COST,
+  AI_PHOTO_IMPORT_ITEMS_ADJUSTED,
+  AI_PHOTO_IMPORT_ITEMS_CONFIRMED,
+  AI_PHOTO_IMPORT_ITEMS_FOUND,
+  AI_PHOTO_IMPORT_PHOTOS_SENT,
+  BULK_IMPORT_APPLIED,
+  GETTING_STARTED_SAVED,
+  GETTING_STARTED_STEP,
+  ISO_UFT_COPIED,
+  ITEM_ADDED,
+  LOGIN_COMPLETED,
+  MATCHES_VIEWED,
+  QR_PICKS_SAVED,
+  SIGN_IN_PROMPTED,
+  SIGNUP_COMPLETED,
+  TRADE_LIST_SHARED,
+} from "./events.js";
+
+/** Documented product analytics events for PostHog (names must match `events.js`). */
+export const ANALYTICS_EVENT_CATALOG = {
+  [SIGNUP_COMPLETED]: {
+    description: "New account created",
+    properties: { method: "password | google" },
+  },
+  [LOGIN_COMPLETED]: {
+    description: "Returning user signed in",
+    properties: { method: "password | google" },
+  },
+  [GETTING_STARTED_STEP]: {
+    description: "Getting Started step viewed",
+    properties: { step: "string", collectibleType: "string" },
+  },
+  [GETTING_STARTED_SAVED]: {
+    description: "Getting Started collection saved",
+    properties: { collectibleType: "string", rowCount: "number" },
+  },
+  [ITEM_ADDED]: {
+    description: "Collection quantity increased or first added",
+    properties: { skuId: "string", collectibleType: "string", source: "string" },
+  },
+  [BULK_IMPORT_APPLIED]: {
+    description: "Bulk CSV import applied",
+    properties: { created: "number", updated: "number", deleted: "number" },
+  },
+  [MATCHES_VIEWED]: {
+    description: "Matches page loaded with results",
+    properties: { matchCount: "number", callerOptedOut: "boolean", pageIndex: "number" },
+  },
+  [ISO_UFT_COPIED]: {
+    description: "ISO/UFT Discord post copied",
+    properties: { format: "string", includeLink: "boolean", skippedEntries: "number" },
+  },
+  [TRADE_LIST_SHARED]: {
+    description: "Public trade list link shared",
+    properties: { method: "native | copy", source: "string" },
+  },
+  [SIGN_IN_PROMPTED]: {
+    description: "Sign-in modal opened",
+    properties: { reason: "string" },
+  },
+  [QR_PICKS_SAVED]: {
+    description: "QR or Nexus pending picks saved to collection",
+    properties: {
+      pick_count: "number",
+      rows_written: "number",
+      utm_source: "string | null",
+      utm_campaign: "string | null",
+      is_new_user: "boolean",
+    },
+  },
+  [AI_PHOTO_IMPORT_PHOTOS_SENT]: {
+    description: "AI photo import request sent",
+    properties: { photoCount: "number" },
+  },
+  [AI_PHOTO_IMPORT_ITEMS_FOUND]: {
+    description: "AI photo import returned candidates",
+    properties: { itemCount: "number" },
+  },
+  [AI_PHOTO_IMPORT_ITEMS_ADJUSTED]: {
+    description: "User edited AI photo import rows",
+    properties: { adjustedCount: "number" },
+  },
+  [AI_PHOTO_IMPORT_ITEMS_CONFIRMED]: {
+    description: "AI photo import applied to collection",
+    properties: { confirmedCount: "number" },
+  },
+  [AI_PHOTO_IMPORT_ESTIMATED_COST]: {
+    description: "AI photo import showed estimated cost",
+    properties: { estimatedCostUsd: "number" },
+  },
+};

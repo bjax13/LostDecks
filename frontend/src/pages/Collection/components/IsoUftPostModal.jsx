@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { copyTextToClipboard } from "../../../lib/copyToClipboard.js";
 import { DEFAULT_MATCH_KEEP_BY_LANE } from "../../../lib/userPreferences.js";
 import {
   buildIsoUftPostTree,
@@ -147,22 +148,6 @@ function PostTreeNode({ node, excludedIds, collapsedIds, onToggle, onToggleColla
       ) : null}
     </div>
   );
-}
-
-async function copyTextToClipboard(text) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
-
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand("copy");
-  document.body.removeChild(textarea);
 }
 
 export default function IsoUftPostModal({
