@@ -33,12 +33,13 @@ export function RetentionCohortsReport() {
   const cohorts = Array.isArray(payload?.cohorts) ? payload.cohorts : [];
   const meta = payload?.meta ?? {};
   const notTracked = Array.isArray(meta.notTrackedInReport) ? meta.notTrackedInReport : [];
+  const dataLimitations = Array.isArray(meta.dataLimitations) ? meta.dataLimitations : [];
 
   const weekFormatter = useMemo(
     () => ({
-      week1: "Week 1",
-      week4: "Week 4",
-      week12: "Week 12",
+      week1: "Week 1 (collection edit)",
+      week4: "Week 4 (collection edit)",
+      week12: "Week 12 (collection edit)",
     }),
     [],
   );
@@ -52,8 +53,10 @@ export function RetentionCohortsReport() {
         </Link>
         <h1>Retention cohorts</h1>
         <p>
-          Signup-week cohorts (UTC, Monday start) and the share who came back with collection
-          activity in weeks 1, 4, and 12 after that cohort week.
+          Signup-week cohorts (UTC, Monday start). <strong>Returned</strong> means the account
+          changed at least one saved collection item during that week&apos;s window (a Firestore{" "}
+          <code>updatedAt</code> on a row). Users who only browse, sign in, or view Matches without
+          editing their collection count as <strong>not returned</strong>.
         </p>
       </header>
 
@@ -72,12 +75,21 @@ export function RetentionCohortsReport() {
         >
           {refreshing ? "Refreshing…" : "Refresh"}
         </button>
-        {meta.activityBasis ? (
-          <span className="admin-retention-report__meta">
-            Return signal: <strong>{meta.activityBasis.replaceAll("_", " ")}</strong>
-          </span>
+        {meta.returnedDefinition ? (
+          <span className="admin-retention-report__meta">{meta.returnedDefinition}</span>
         ) : null}
       </p>
+
+      {dataLimitations.length > 0 ? (
+        <aside className="admin-retention-report__limitations" aria-label="Data limitations">
+          <h2>How to read these rates</h2>
+          <ul>
+            {dataLimitations.map((item) => (
+              <li key={item.id}>{item.label}</li>
+            ))}
+          </ul>
+        </aside>
+      ) : null}
 
       {notTracked.length > 0 ? (
         <aside
@@ -106,7 +118,8 @@ export function RetentionCohortsReport() {
           <table className="admin-retention-report__table">
             <caption className="admin-retention-report__caption">
               Up to the latest {cohorts.length} signup {cohorts.length === 1 ? "week" : "weeks"}.
-              Pending cells mean that return window has not finished yet.
+              Percentages are share of signups with a collection edit in that week only—not site
+              visits. Pending cells mean that return window has not finished yet.
             </caption>
             <thead>
               <tr>

@@ -24,6 +24,14 @@ const SAMPLE_PAYLOAD = {
   ],
   meta: {
     activityBasis: "collection_updated_at",
+    returnedDefinition:
+      "At least one collection entry updatedAt in the window (not browsing, sign-in, or PostHog page views).",
+    dataLimitations: [
+      {
+        id: "latest_updated_at_per_entry",
+        label: "Each collection row stores only its latest updatedAt.",
+      },
+    ],
     notTrackedInReport: [
       { id: "site_visits", label: "Site visits and page views (PostHog $pageview)" },
     ],
@@ -60,6 +68,8 @@ describe("RetentionCohortsReport", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Retention cohorts" })).toBeInTheDocument();
+    expect(screen.getByText(/only browse/i)).toBeInTheDocument();
+    expect(screen.getByText(/How to read these rates/i)).toBeInTheDocument();
     expect(screen.getByText(/Not tracked yet in this report/i)).toBeInTheDocument();
     expect(screen.getByText(/PostHog \$pageview/i)).toBeInTheDocument();
 

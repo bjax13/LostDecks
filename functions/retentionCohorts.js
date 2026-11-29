@@ -14,6 +14,18 @@ const NOT_TRACKED_IN_REPORT = [
     id: "site_visits",
     label: "Site visits and page views (PostHog $pageview)",
   },
+  {
+    id: "activity_history",
+    label: "Durable per-user activity history (audit log)",
+  },
+];
+
+const DATA_LIMITATIONS = [
+  {
+    id: "latest_updated_at_per_entry",
+    label:
+      "Each collection row stores only its latest updatedAt. Re-editing the same item replaces the earlier timestamp, so an edit in week 1 overwritten by a week 4 edit on that row no longer counts for week 1. Distinct items keep separate timestamps.",
+  },
 ];
 
 /**
@@ -163,6 +175,9 @@ function computeRetentionCohorts(users, asOf = new Date()) {
       cohortWeekTimezone: "UTC (Monday week start)",
       retentionWeekOffsets: RETENTION_WEEK_OFFSETS,
       notTrackedInReport: NOT_TRACKED_IN_REPORT,
+      dataLimitations: DATA_LIMITATIONS,
+      returnedDefinition:
+        "At least one collection entry updatedAt in the window (not browsing, sign-in, or PostHog page views).",
       generatedAt: asOf.toISOString(),
     },
   };

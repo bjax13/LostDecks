@@ -14,6 +14,7 @@ import { AdminReportsIndex } from "./reports/AdminReportsIndex";
 import { DataQualityReport } from "./reports/DataQualityReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 import { GrowthReport } from "./reports/GrowthReport";
+import { ImportsReport } from "./reports/ImportsReport";
 import { RetentionCohortsReport } from "./reports/RetentionCohortsReport";
 
 function useAdminCollectors(enabled) {
@@ -225,6 +226,7 @@ function AdminRoutes() {
       <Route path="reports/growth" element={<GrowthReport />} />
       <Route path="reports/activation" element={<ActivationReport />} />
       <Route path="reports/data-quality" element={<DataQualityReportRoute />} />
+      <Route path="reports/imports" element={<ImportsReport />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );
