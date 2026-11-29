@@ -12,7 +12,12 @@ vi.mock("../../Collectibles/components/AddToCollectionButton", () => ({
     const lower = String(finish ?? "").toLowerCase();
     return `${lower.charAt(0).toUpperCase()}${lower.slice(1)}`;
   },
-  default: () => <div data-testid="add-to-collection" />,
+  default: ({ interactionDisabled }) => (
+    <div
+      data-testid="add-to-collection"
+      data-interaction-disabled={String(Boolean(interactionDisabled))}
+    />
+  ),
 }));
 
 const setCollectionTradeFlag = vi.fn(() => new Promise(() => {}));
@@ -26,6 +31,19 @@ const CARD = {
   category: "story",
   finishes: ["DUN"],
 };
+
+describe("FinishTradeList", () => {
+  it("shows em dash qty and disables collection controls while loading", () => {
+    render(<FinishTradeList card={CARD} entries={[]} loading ownedBySkuId={{}} />);
+
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByTestId("add-to-collection")).toHaveAttribute(
+      "data-interaction-disabled",
+      "true",
+    );
+    expect(screen.getByRole("radio", { name: "None" })).toBeDisabled();
+  });
+});
 
 describe("FinishTradeList – TradeStatusSwitch draft", () => {
   it("drops a pending UFT draft when quantity goes to 0", async () => {

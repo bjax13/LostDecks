@@ -118,6 +118,7 @@ function flagForSku(entries, skuId) {
 }
 
 export default function FinishTradeList({ card, entries, loading, ownedBySkuId }) {
+  const controlsDisabled = Boolean(loading);
   const { setCollectionTradeFlag } = useCollectionQuantityMutations();
   const pin = isPinCollectible(card);
   const rows = pin
@@ -145,7 +146,7 @@ export default function FinishTradeList({ card, entries, loading, ownedBySkuId }
           <div key={row.key} className="finish-trade-row">
             <div className="finish-trade-row__main">
               <span className="finish-trade-row__name">{row.label}</span>
-              <span className="finish-trade-row__qty">{quantity}</span>
+              <span className="finish-trade-row__qty">{controlsDisabled ? "—" : quantity}</span>
             </div>
             <div className="finish-trade-row__controls">
               <AddToCollectionButton
@@ -154,6 +155,7 @@ export default function FinishTradeList({ card, entries, loading, ownedBySkuId }
                 onlyFinish={row.finish}
                 ownedBySkuId={ownedBySkuId}
                 deleteWhenZero={false}
+                interactionDisabled={controlsDisabled}
               />
               <TradeStatusSwitch
                 name={`trade-status-${row.skuId || row.key}`}

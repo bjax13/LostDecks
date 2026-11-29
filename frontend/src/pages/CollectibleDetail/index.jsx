@@ -133,10 +133,11 @@ export default function CollectibleDetailPage() {
     entry: collectionEntry,
     entries: collectionEntries,
     loading: collectionLoading,
+    status: collectionStatus,
   } = useCollectibleCollectionEntry(ownerUid, collectibleId, skuId);
   const collectionRows = collectionEntries ?? (collectionEntry ? [collectionEntry] : []);
 
-  usePurgeSoftZeroEntriesOnMount(ownerUid, collectionRows, collectionLoading);
+  usePurgeSoftZeroEntriesOnMount(ownerUid, collectionRows, collectionStatus);
 
   const notes = useMemo(() => {
     if (!collectionEntry) return null;
@@ -329,10 +330,17 @@ export default function CollectibleDetailPage() {
               <div className="card-detail__loading">Loading collection data…</div>
             ) : null}
 
+            {collectionStatus === "error" ? (
+              <p className="card-detail__collection-error" role="alert">
+                Could not load your collection for this item. Refresh the page or try again in a
+                moment.
+              </p>
+            ) : null}
+
             <FinishTradeList
               card={card}
               entries={collectionRows}
-              loading={collectionLoading}
+              loading={collectionLoading || collectionStatus === "error"}
               ownedBySkuId={ownedBySkuId}
             />
 
