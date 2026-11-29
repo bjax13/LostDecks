@@ -31,10 +31,9 @@ export default function CollectiblesPage() {
   const { user } = useAuth();
   const ownerUid = user?.uid ?? null;
   const { entries, status } = useUserCollection(ownerUid);
-  const loading = status === "loading";
   const [quantityOverrides, setQuantityOverrides] = useState({});
 
-  usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loading);
+  usePurgeSoftZeroEntriesOnMount(ownerUid, entries, status);
 
   const tradeFlagBySkuId = useMemo(() => buildTradeFlagBySkuId(entries), [entries]);
   const ownedBySkuId = useMemo(() => {

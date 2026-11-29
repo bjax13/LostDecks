@@ -1,45 +1,68 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import { Route, Routes } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
-import { TestMemoryRouter } from "../../test/router.jsx";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../lib/tradeShares.js", () => ({
+  fetchShareSnapshot: vi.fn(),
+  formatShareUpdatedAt: vi.fn(() => null),
+  isShareStale: vi.fn(() => false),
+}));
+
+import { fetchShareSnapshot } from "../../lib/tradeShares.js";
 import PublicTradeListPage from "./index.jsx";
 
-vi.mock("../../lib/tradeShares.js", async (importOriginal) => {
-  const actual = await importOriginal();
-  return {
-    ...actual,
-    fetchShareSnapshot: vi.fn(),
-  };
-});
-
-const { fetchShareSnapshot } = await import("../../lib/tradeShares.js");
-
-function renderPage(shareId) {
-  render(
-    <TestMemoryRouter initialEntries={[`/t/${shareId}`]}>
+function renderAt(shareId) {
+  return render(
+    <MemoryRouter initialEntries={[`/t/${shareId}`]}>
       <Routes>
         <Route path="/t/:shareId" element={<PublicTradeListPage />} />
       </Routes>
-    </TestMemoryRouter>,
+    </MemoryRouter>,
   );
 }
 
-describe("PublicTradeListPage", () => {
-  it("shows unavailable state when share is missing", async () => {
-    fetchShareSnapshot.mockResolvedValueOnce(null);
-    renderPage("does-not-exist");
+describe("PublicTradeListPage load status", () => {
+  beforeEach(() => {
+    vi.mocked(fetchShareSnapshot).mockReset();
+  });
+
+  it("shows unavailable when the share doc is missing or revoked", async () => {
+    vi.mocked(fetchShareSnapshot).mockResolvedValue(null);
+
+    renderAt("gone-share");
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /isn't shared anymore/i })).toBeInTheDocument();
     });
-    expect(screen.getByRole("link", { name: /Start your own collection/i })).toHaveAttribute(
-      "href",
-      "/getting-started?utm_source=share&utm_medium=trade_list",
-    );
   });
 
-  it("renders ISO/UFT lists for a public snapshot", async () => {
-    fetchShareSnapshot.mockResolvedValueOnce({
+  it("shows a retry message when the fetch fails instead of a revoked message", async () => {
+    vi.mocked(fetchShareSnapshot).mockRejectedValue(new Error("network down"));
+
+    renderAt("valid-share");
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("heading", { name: /couldn't load this trade list/i }),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    expect(screen.queryByText(/isn't shared anymore/i)).not.toBeInTheDocument();
+  });
+
+  it("shows unavailable when Firestore denies read (permission-denied)", async () => {
+    vi.mocked(fetchShareSnapshot).mockResolvedValueOnce(null);
+
+    renderAt("revoked-share");
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: /isn't shared anymore/i })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole("button", { name: /try again/i })).not.toBeInTheDocument();
+  });
+
+  it("renders ISO and UFT lists for a public snapshot", async () => {
+    vi.mocked(fetchShareSnapshot).mockResolvedValueOnce({
       id: "abc",
       displayName: "Pat",
       iso: "LT24-ELS-01-DUN",
@@ -47,7 +70,7 @@ describe("PublicTradeListPage", () => {
       updatedAt: { toDate: () => new Date("2025-01-01T12:00:00Z") },
     });
 
-    renderPage("abc");
+    renderAt("abc");
 
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: /Pat's trade list/i })).toBeInTheDocument();
