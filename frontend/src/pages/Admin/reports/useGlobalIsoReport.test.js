@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useGlobalIsoReport } from "./useGlobalIsoReport";
 
@@ -34,7 +34,7 @@ describe("useGlobalIsoReport", () => {
     vi.clearAllMocks();
     dbState.db = {};
     fetchAllIsoCollectionEntries.mockResolvedValue([{ ownerUid: "a", skuId: "LT24-ELS-01-DUN" }]);
-    onSnapshot.mockImplementation((ref, onNext) => {
+    onSnapshot.mockImplementation((_ref, onNext) => {
       onNext({ data: () => ({ isoReportExcludedUids: ["a"] }) });
       return vi.fn();
     });
@@ -68,5 +68,51 @@ describe("useGlobalIsoReport", () => {
     );
 
     expect(fetchAllIsoCollectionEntries).toHaveBeenCalledTimes(2);
+    expect(onSnapshot).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not clear configSyncError while refreshing ISO data", async () => {
+    onSnapshot.mockImplementation((_ref, _onNext, onError) => {
+      queueMicrotask(() => onError(new Error("sync-down")));
+      return vi.fn();
+    });
+
+    const { result } = renderHook(() => useGlobalIsoReport(true, []));
+    await waitFor(() => expect(result.current.configSyncError?.message).toBe("sync-down"));
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    expect(result.current.configSyncError?.message).toBe("sync-down");
+    expect(result.current.isoError).toBeNull();
+  });
+
+  it("re-subscribes the config listener on refresh and clears sync errors when it recovers", async () => {
+    let shouldFail = true;
+    const initialCalls = () => onSnapshot.mock.calls.length;
+
+    onSnapshot.mockImplementation((_ref, onNext, onError) => {
+      if (shouldFail) {
+        queueMicrotask(() => onError(new Error("sync-down")));
+      } else {
+        queueMicrotask(() => onNext({ data: () => ({ isoReportExcludedUids: [] }) }));
+      }
+      return vi.fn();
+    });
+
+    const { result } = renderHook(() => useGlobalIsoReport(true, []));
+    await waitFor(() => expect(result.current.configSyncError).toBeTruthy());
+
+    shouldFail = false;
+    const callsBeforeRefresh = onSnapshot.mock.calls.length;
+
+    await act(async () => {
+      await result.current.refresh();
+    });
+
+    await waitFor(() => expect(result.current.configSyncError).toBeNull());
+    expect(onSnapshot.mock.calls.length).toBeGreaterThan(callsBeforeRefresh);
+    expect(initialCalls()).toBeGreaterThan(0);
   });
 });

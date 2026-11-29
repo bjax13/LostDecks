@@ -20,13 +20,15 @@ export function useGlobalIsoReport(enabled, collectors) {
   const [excludedUids, setExcludedUids] = useState([]);
   const [loading, setLoading] = useState(Boolean(enabled));
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState(null);
+  const [isoError, setIsoError] = useState(null);
+  const [configSyncError, setConfigSyncError] = useState(null);
+  const [configListenerKey, setConfigListenerKey] = useState(0);
   const [configBusy, setConfigBusy] = useState(false);
 
   const loadIsoEntries = useCallback(async ({ initial = false } = {}) => {
     if (!db) {
       setIsoEntries([]);
-      setError(new Error("Firebase is not configured."));
+      setIsoError(new Error("Firebase is not configured."));
       setLoading(false);
       return;
     }
@@ -36,14 +38,14 @@ export function useGlobalIsoReport(enabled, collectors) {
     } else {
       setRefreshing(true);
     }
-    setError(null);
+    setIsoError(null);
 
     try {
       const nextEntries = await fetchAllIsoCollectionEntries();
       setIsoEntries(nextEntries);
     } catch (err) {
       console.error("Failed to load ISO collection entries", err);
-      setError(err instanceof Error ? err : new Error("Failed to load ISO entries."));
+      setIsoError(err instanceof Error ? err : new Error("Failed to load ISO entries."));
     } finally {
       if (initial) {
         setLoading(false);
@@ -53,7 +55,10 @@ export function useGlobalIsoReport(enabled, collectors) {
     }
   }, []);
 
-  const refresh = useCallback(() => loadIsoEntries({ initial: false }), [loadIsoEntries]);
+  const refresh = useCallback(() => {
+    setConfigListenerKey((key) => key + 1);
+    return loadIsoEntries({ initial: false });
+  }, [loadIsoEntries]);
 
   useEffect(() => {
     if (!enabled) {
@@ -61,7 +66,8 @@ export function useGlobalIsoReport(enabled, collectors) {
       setExcludedUids([]);
       setLoading(false);
       setRefreshing(false);
-      setError(null);
+      setIsoError(null);
+      setConfigSyncError(null);
       return undefined;
     }
 
@@ -69,7 +75,7 @@ export function useGlobalIsoReport(enabled, collectors) {
       setIsoEntries([]);
       setExcludedUids([]);
       setLoading(false);
-      setError(new Error("Firebase is not configured."));
+      setIsoError(new Error("Firebase is not configured."));
       return undefined;
     }
 
@@ -77,27 +83,30 @@ export function useGlobalIsoReport(enabled, collectors) {
     return undefined;
   }, [enabled, loadIsoEntries]);
 
+  // configListenerKey is intentionally included so Refresh reconnects the config listener.
   useEffect(() => {
     if (!enabled || !db) {
       return undefined;
     }
 
+    void configListenerKey;
     const configRef = doc(db, ...ADMIN_REPORTS_CONFIG_PATH);
     const unsubscribe = onSnapshot(
       configRef,
       (snapshot) => {
         setExcludedUids(parseIsoReportExcludedUids(snapshot.data()?.isoReportExcludedUids));
+        setConfigSyncError(null);
       },
       (err) => {
         console.error("Failed to load ISO report exclusion settings", err);
-        setError(
+        setConfigSyncError(
           err instanceof Error ? err : new Error("Failed to load report exclusion settings."),
         );
       },
     );
 
     return () => unsubscribe();
-  }, [enabled]);
+  }, [enabled, configListenerKey]);
 
   const collectorsByUid = useMemo(() => {
     const map = new Map();
@@ -142,7 +151,8 @@ export function useGlobalIsoReport(enabled, collectors) {
     excludedUids,
     loading,
     refreshing,
-    error,
+    isoError,
+    configSyncError,
     configBusy,
     refresh,
     displayNameForSku,

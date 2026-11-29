@@ -15,7 +15,8 @@ export function GlobalIsoReport({ collectors, collectorsLoading, collectorsError
     excludedUids,
     loading,
     refreshing,
-    error,
+    isoError,
+    configSyncError,
     configBusy,
     refresh,
     displayNameForSku,
@@ -66,10 +67,16 @@ export function GlobalIsoReport({ collectors, collectorsLoading, collectorsError
         </p>
       </header>
 
-      {error ? (
+      {isoError ? (
         <div className="collection-page__error">
-          Failed to load ISO report. {error.message ?? "Please try again in a moment."}
+          Failed to load ISO report. {isoError.message ?? "Please try again in a moment."}
         </div>
+      ) : null}
+      {configSyncError ? (
+        <p className="admin-iso-report__sync-notice" role="alert">
+          Exclusion list may be out of sync across admins (
+          {configSyncError.message ?? "could not load settings"}). Showing the last loaded data.
+        </p>
       ) : null}
       {collectorsError ? (
         <p className="admin-iso-report__collector-notice" role="status">
@@ -123,18 +130,18 @@ export function GlobalIsoReport({ collectors, collectorsLoading, collectorsError
 
       {reportLoading ? <p>Loading ISO data…</p> : null}
 
-      {!reportLoading && !error ? (
+      {!reportLoading && !isoError ? (
         <p className="admin-iso-report__summary" aria-live="polite">
           {visibleRows.length} SKU{visibleRows.length === 1 ? "" : "s"} · {rows.length} total before
           filters
         </p>
       ) : null}
 
-      {!reportLoading && !error && visibleRows.length === 0 ? (
+      {!reportLoading && !isoError && visibleRows.length === 0 ? (
         <p>No ISO items match the current filters.</p>
       ) : null}
 
-      {!reportLoading && !error && visibleRows.length > 0 ? (
+      {!reportLoading && !isoError && visibleRows.length > 0 ? (
         <div className="admin-iso-report__table-wrap">
           <table className="admin-iso-report__table">
             <thead>

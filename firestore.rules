@@ -236,10 +236,27 @@ service cloud.firestore {
 
     // Map of uid string -> true (list.all is unavailable in rules).
     function validIsoReportExcludedUids(data) {
+      let excluded = data.isoReportExcludedUids;
       return !("isoReportExcludedUids" in data)
-        || (data.isoReportExcludedUids is map
-          && data.isoReportExcludedUids.size() <= 500
-          && data.isoReportExcludedUids.values().hasOnly([true]));
+        || (excluded is map
+          && excluded.size() <= 500
+          && excluded.values().hasOnly([true]));
+    }
+
+    // Clients add or remove one uid per write; bound newly added key length via joined key lengths.
+    function validIsoReportExcludedUidsMapDelta(before, after) {
+      let beforeMap = !("isoReportExcludedUids" in before) ? {} : before.isoReportExcludedUids;
+      let afterMap = !("isoReportExcludedUids" in after) ? {} : after.isoReportExcludedUids;
+      let addedCount = afterMap.diff(beforeMap).addedKeys().size();
+      let joinGrowth = afterMap.keys().join('').size() - beforeMap.keys().join('').size();
+      return !("isoReportExcludedUids" in after)
+        || (afterMap is map
+          && addedCount <= 1
+          && (addedCount == 0
+            || (afterMap.size() == beforeMap.size() + 1
+              && joinGrowth >= 1
+              && joinGrowth <= 128
+              && (beforeMap.size() > 0 || validIsoReportExcludedUid(afterMap.keys().join(''))))));
     }
 
     function validAdminReportsConfig(data) {
@@ -255,8 +272,12 @@ service cloud.firestore {
     // Site admin ISO report settings (account exclusions). No other clients.
     match /config/adminReports {
       allow read: if isSiteAdmin();
-      allow create: if isSiteAdmin() && validAdminReportsConfig(request.resource.data);
-      allow update: if isSiteAdmin() && validAdminReportsConfigUpdate(resource.data, request.resource.data);
+      allow create: if isSiteAdmin()
+        && validAdminReportsConfig(request.resource.data)
+        && validIsoReportExcludedUidsMapDelta({}, request.resource.data);
+      allow update: if isSiteAdmin()
+        && validAdminReportsConfigUpdate(resource.data, request.resource.data)
+        && validIsoReportExcludedUidsMapDelta(resource.data, request.resource.data);
       allow delete: if false;
     }
 
