@@ -7,6 +7,10 @@ export default function RouteSeo() {
   const { pathname } = useLocation();
 
   useLayoutEffect(() => {
+    // `/t/*` is rendered by renderShareMeta with collector-specific title/description.
+    if (pathname.startsWith("/t/")) {
+      return;
+    }
     const meta = resolveRouteSeo(pathname);
     applyDocumentMeta({
       title: meta.title,

@@ -95,15 +95,6 @@ export function resolveRouteSeo(pathname) {
     };
   }
 
-  if (normalized.startsWith("/t/")) {
-    return {
-      title: `Shared trade list · ${SITE_NAME}`,
-      description: "View a collector's ISO and UFT list shared on ShardStash.",
-      pathname: normalized,
-      url: absoluteUrl(normalized),
-    };
-  }
-
   const staticMeta = STATIC_PAGE_META[normalized];
   if (staticMeta) {
     return {
