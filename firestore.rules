@@ -245,20 +245,18 @@ service cloud.firestore {
 
     // Clients add or remove one uid per write; bound newly added key length via joined key lengths.
     function validIsoReportExcludedUidsMapDelta(before, after) {
-      if (!("isoReportExcludedUids" in after)) {
-        return true;
-      }
       let beforeMap = !("isoReportExcludedUids" in before) ? {} : before.isoReportExcludedUids;
-      let afterMap = after.isoReportExcludedUids;
+      let afterMap = !("isoReportExcludedUids" in after) ? {} : after.isoReportExcludedUids;
       let addedCount = afterMap.diff(beforeMap).addedKeys().size();
       let joinGrowth = afterMap.keys().join('').size() - beforeMap.keys().join('').size();
-      return afterMap is map
-        && addedCount <= 1
-        && (addedCount == 0
-          || (afterMap.size() == beforeMap.size() + 1
-            && joinGrowth >= 1
-            && joinGrowth <= 128
-            && (beforeMap.size() > 0 || validIsoReportExcludedUid(afterMap.keys().join('')))));
+      return !("isoReportExcludedUids" in after)
+        || (afterMap is map
+          && addedCount <= 1
+          && (addedCount == 0
+            || (afterMap.size() == beforeMap.size() + 1
+              && joinGrowth >= 1
+              && joinGrowth <= 128
+              && (beforeMap.size() > 0 || validIsoReportExcludedUid(afterMap.keys().join(''))))));
     }
 
     function validAdminReportsConfig(data) {
