@@ -2,6 +2,20 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 
+vi.mock("./reports/useCollectionDepthReport", () => ({
+  useCollectionDepthReport: () => ({
+    rows: [],
+    catalog: { totalCardSkus: 0, totalPinSkus: 0, totalCatalogSkus: 0 },
+    excludedCount: 0,
+    histogram: [],
+    loading: false,
+    refreshing: false,
+    loadError: null,
+    refresh: vi.fn(),
+    filterAndSortRows: () => [],
+  }),
+}));
+
 vi.mock("./reports/useGlobalIsoReport", () => ({
   useGlobalIsoReport: () => ({
     rows: [],
@@ -234,6 +248,10 @@ describe("AdminPage", () => {
       "href",
       "/admin/reports/iso",
     );
+    expect(screen.getByRole("link", { name: /Collection depth/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/collection-depth",
+    );
     expect(screen.getByRole("link", { name: /Growth.*Weekly new signups/i })).toHaveAttribute(
       "href",
       "/admin/reports/growth",
@@ -242,6 +260,14 @@ describe("AdminPage", () => {
       "href",
       "/admin/reports/imports",
     );
+  });
+
+  it("requests directory-only collectors for the collection depth report", async () => {
+    const invoke = vi.fn().mockResolvedValue({ data: { users: COLLECTORS } });
+    mockHttpsCallable.mockReturnValue(invoke);
+    renderAdmin("/admin/reports/collection-depth");
+    expect(await screen.findByRole("heading", { name: "Collection depth" })).toBeInTheDocument();
+    expect(invoke).toHaveBeenCalledWith({ directoryOnly: true });
   });
 
   it("explains when Firebase is not configured", async () => {
