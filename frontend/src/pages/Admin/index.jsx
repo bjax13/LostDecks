@@ -9,6 +9,7 @@ import { useUserCollection } from "../Collection/hooks/useUserCollection";
 import "../Collection/Collection.css";
 import { AdminNav } from "./AdminNav";
 import "./Admin.css";
+import { ActivationReport } from "./reports/ActivationReport";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
 import { DataQualityReport } from "./reports/DataQualityReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
@@ -221,6 +222,7 @@ function AdminRoutes() {
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
       <Route path="reports/growth" element={<GrowthReport />} />
+      <Route path="reports/activation" element={<ActivationReport />} />
       <Route path="reports/data-quality" element={<DataQualityReportRoute />} />
       <Route path="reports/imports" element={<ImportsReport />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />

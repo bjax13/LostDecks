@@ -128,6 +128,24 @@
   font-size: 0.85rem;
 }
 
+.admin-activation-report__sr-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.admin-activation-report__footnote {
+  font-size: 0.9rem;
+  color: var(--color-muted, #5a5a5a);
+  max-width: 48rem;
+}
+
 .admin-iso-report__excluded-list {
   list-style: none;
   margin: 0;
