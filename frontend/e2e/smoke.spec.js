@@ -1,6 +1,16 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("smoke (e2e)", () => {
+  test("sitemap.xml is a real XML file with catalog URLs", async ({ request }) => {
+    const response = await request.get("/sitemap.xml");
+    expect(response.ok()).toBeTruthy();
+    const body = await response.text();
+    expect(body).toMatch(/^<\?xml/);
+    expect(body).toContain("https://shardstash.web.app/collectibles/LT24-ELS-01");
+    expect(body).not.toContain("/account");
+    expect(body).not.toContain("/t/");
+  });
+
   test("home loads with main navigation links", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("navigation")).toBeVisible();

@@ -25,6 +25,7 @@ import MatchesPage from "./pages/Matches";
 import NotFound from "./pages/NotFound";
 import PublicTradeListPage from "./pages/PublicTradeList";
 import { ROUTER_FUTURE_FLAGS } from "./routerFuture.js";
+import RouteSeo from "./seo/RouteSeo.jsx";
 
 function MainNav() {
   const { user, logout, loading, isAdmin } = useAuth();
@@ -112,6 +113,7 @@ function App() {
       {/* AuthModal (SignupConsent Links) must render inside the router. */}
       <AuthModalProvider>
         <PostHogPageviews />
+        <RouteSeo />
         <PendingPicksApplier />
         <MainNav />
         <hr />
