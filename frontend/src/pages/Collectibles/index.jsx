@@ -31,7 +31,6 @@ export default function CollectiblesPage() {
   const { user } = useAuth();
   const ownerUid = user?.uid ?? null;
   const { entries, status } = useUserCollection(ownerUid);
-  const loading = status === "loading";
   const [quantityOverrides, setQuantityOverrides] = useState({});
 
   usePurgeSoftZeroEntriesOnMount(ownerUid, entries, status);
