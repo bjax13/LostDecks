@@ -272,6 +272,23 @@ test("owner can tombstone an active share when delete is forbidden (enable rollb
   await assertSucceeds(setDoc(doc(ownerDb, `shares/${rollbackId}`), ownerTombstone()));
 });
 
+test("owner cannot revive their own tombstone to an active share", async () => {
+  const ownerDb = testEnv.authenticatedContext(OWNER).firestore();
+  await setDoc(doc(ownerDb, `shares/${SHARE_ID}`), validShare());
+  await assertSucceeds(setDoc(doc(ownerDb, `shares/${SHARE_ID}`), ownerTombstone()));
+
+  await assertFails(setDoc(doc(ownerDb, `shares/${SHARE_ID}`), validShare()));
+  await assertFails(
+    updateDoc(doc(ownerDb, `shares/${SHARE_ID}`), {
+      displayName: "Pat",
+      iso: "LT24-ELS-01-DUN",
+      uft: "",
+      updatedAt: serverTimestamp(),
+      version: SHARE_SCHEMA_VERSION,
+    }),
+  );
+});
+
 test("another user cannot claim a revoked share id", async () => {
   const ownerDb = testEnv.authenticatedContext(OWNER).firestore();
   const otherDb = testEnv.authenticatedContext(OTHER).firestore();

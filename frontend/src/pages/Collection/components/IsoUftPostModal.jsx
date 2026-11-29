@@ -186,6 +186,8 @@ export default function IsoUftPostModal({
   const [resolvedShareId, setResolvedShareId] = useState(shareId);
   const [copyWarning, setCopyWarning] = useState(null);
   const shareRefreshAttemptedRef = useRef(false);
+  const shareToggleRef = useRef(false);
+  const [shareToggleState, setShareToggleState] = useState("idle");
 
   const { tree, skippedEntries } = useMemo(
     () => buildIsoUftPostTree(entries ?? [], { matchKeep, format }),
@@ -330,10 +332,12 @@ export default function IsoUftPostModal({
   };
 
   const handleShareToggle = async (event) => {
-    if (shareBusy) {
+    if (shareBusy || shareToggleRef.current) {
       event.preventDefault();
       return;
     }
+    shareToggleRef.current = true;
+    setShareToggleState("toggling");
     try {
       if (event.target.checked) {
         const nextId = await onEnablePublicShare?.();
@@ -346,6 +350,9 @@ export default function IsoUftPostModal({
       }
     } catch {
       event.target.checked = !event.target.checked;
+    } finally {
+      shareToggleRef.current = false;
+      setShareToggleState("idle");
     }
   };
 
@@ -395,7 +402,7 @@ export default function IsoUftPostModal({
                 type="checkbox"
                 checked={Boolean(resolvedShareId)}
                 onChange={handleShareToggle}
-                disabled={shareBusy}
+                disabled={shareBusy || shareToggleState === "toggling"}
               />
               <span>Share a public trade list link (/t/…)</span>
             </label>
