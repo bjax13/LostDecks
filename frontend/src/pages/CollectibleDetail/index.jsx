@@ -137,7 +137,7 @@ export default function CollectibleDetailPage() {
   } = useCollectibleCollectionEntry(ownerUid, collectibleId, skuId);
   const collectionRows = collectionEntries ?? (collectionEntry ? [collectionEntry] : []);
 
-  usePurgeSoftZeroEntriesOnMount(ownerUid, collectionRows, collectionLoading);
+  usePurgeSoftZeroEntriesOnMount(ownerUid, collectionRows, collectionStatus);
 
   const notes = useMemo(() => {
     if (!collectionEntry) return null;
