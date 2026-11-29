@@ -67,11 +67,10 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
     if (!ownerUid || disabled || !fileList?.length) {
       return;
     }
+    const hadActiveReview = activeRows.length > 0;
     setStatus("analyzing");
     setError(null);
     setImportReport(null);
-    setImportIssues([]);
-    setDraftRows([]);
 
     try {
       const files = Array.from(fileList).slice(0, 6);
@@ -84,9 +83,22 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
       );
       const matches = matchExtractionsToCatalog(response.extractions ?? []);
       const rows = matches.map((match, index) => buildDraftRow(match, `draft-${index}`));
-      setDraftRows(rows);
       setEstimatedCost(response.meta?.estimatedCostUsd ?? null);
-      setStatus(rows.length ? "review" : "empty");
+
+      if (rows.length === 0) {
+        if (hadActiveReview) {
+          setStatus("review");
+          setError(
+            "No collectibles were detected in those photos. Your current review is unchanged.",
+          );
+        } else {
+          setStatus("empty");
+        }
+      } else {
+        setImportIssues([]);
+        setDraftRows(rows);
+        setStatus("review");
+      }
 
       captureEvent(AI_PHOTO_IMPORT_PHOTOS_SENT, {
         photoCount: images.length,
@@ -109,7 +121,7 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
         (typeof err?.details === "string" && err.details.trim()) ||
         "Could not analyze the photos. Check your connection and try again.";
       setError(message);
-      setStatus("idle");
+      setStatus(hadActiveReview ? "review" : "idle");
     }
   };
 
@@ -248,6 +260,7 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
                     <td>
                       <select
                         value={row.skuId}
+                        disabled={actionsDisabled}
                         onChange={(event) => updateRow(row.id, { skuId: event.target.value })}
                         aria-label={`SKU for ${row.extractionLabel}`}
                       >
@@ -272,6 +285,7 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
                         min={0}
                         max={999}
                         value={row.quantity}
+                        disabled={actionsDisabled}
                         onChange={(event) =>
                           updateRow(row.id, { quantity: Number(event.target.value) })
                         }
@@ -282,6 +296,7 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
                       <input
                         type="text"
                         value={row.notes}
+                        disabled={actionsDisabled}
                         onChange={(event) => updateRow(row.id, { notes: event.target.value })}
                         aria-label={`Notes for ${row.extractionLabel}`}
                       />
@@ -291,6 +306,7 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
                       <button
                         type="button"
                         className="collection-bulk__button"
+                        disabled={actionsDisabled}
                         onClick={() => updateRow(row.id, { removed: true })}
                       >
                         Remove
