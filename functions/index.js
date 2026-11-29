@@ -4,6 +4,7 @@ const { HttpsError, onCall } = require("firebase-functions/v2/https");
 const { listAdminCollectorsHandler } = require("./adminCollections");
 const { getAdminActivationReportHandler } = require("./adminActivationReport");
 const { getAdminGrowthReportHandler } = require("./adminGrowthReport");
+const { getAdminRetentionCohortsHandler } = require("./retentionCohorts");
 const { getAdminTradeMatchesReportHandler } = require("./adminTradeMatchesReport");
 const { deleteMyAccount, __test: deleteAccountTest } = require("./deleteAccount");
 const {
@@ -210,6 +211,15 @@ exports.getAdminGrowthReport = onCall(
     timeoutSeconds: 120,
   },
   (request) => getAdminGrowthReportHandler(request),
+);
+
+exports.getAdminRetentionCohorts = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  (request) => getAdminRetentionCohortsHandler(request),
 );
 
 exports.getAdminTradeMatchesReport = onCall(

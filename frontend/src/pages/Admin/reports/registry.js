@@ -9,6 +9,12 @@ export const ADMIN_REPORTS = Object.freeze([
     path: "/admin/reports/iso",
   },
   {
+    id: "retention-cohorts",
+    title: "Retention cohorts",
+    description: "Signup-week cohorts and collection-activity return at weeks 1, 4, and 12.",
+    path: "/admin/reports/retention-cohorts",
+  },
+  {
     id: "collection-depth",
     title: "Collection depth",
     description:
