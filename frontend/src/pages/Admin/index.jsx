@@ -15,6 +15,7 @@ import { DataQualityReport } from "./reports/DataQualityReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 import { GrowthReport } from "./reports/GrowthReport";
 import { ImportsReport } from "./reports/ImportsReport";
+import { OwnedVsWantedReport } from "./reports/OwnedVsWantedReport";
 import { TradeMatchesReport } from "./reports/TradeMatchesReport";
 
 function useAdminCollectors(enabled) {
@@ -229,6 +230,7 @@ function AdminRoutes() {
       <Route index element={<AdminDirectory />} />
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
+      <Route path="reports/owned-vs-wanted" element={<OwnedVsWantedReport />} />
       <Route path="reports/growth" element={<GrowthReport />} />
       <Route path="reports/trade-matches" element={<TradeMatchesReportRoute />} />
       <Route path="reports/activation" element={<ActivationReport />} />
