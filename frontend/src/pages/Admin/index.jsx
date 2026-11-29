@@ -9,8 +9,11 @@ import { useUserCollection } from "../Collection/hooks/useUserCollection";
 import "../Collection/Collection.css";
 import { AdminNav } from "./AdminNav";
 import "./Admin.css";
+import { ActivationReport } from "./reports/ActivationReport";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
+import { DataQualityReport } from "./reports/DataQualityReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
+import { GrowthReport } from "./reports/GrowthReport";
 import { RetentionCohortsReport } from "./reports/RetentionCohortsReport";
 
 function useAdminCollectors(enabled) {
@@ -205,6 +208,13 @@ function GlobalIsoReportRoute() {
   return <GlobalIsoReport collectors={users} collectorsLoading={loading} collectorsError={error} />;
 }
 
+function DataQualityReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return (
+    <DataQualityReport collectors={users} collectorsLoading={loading} collectorsError={error} />
+  );
+}
+
 function AdminRoutes() {
   return (
     <Routes>
@@ -212,6 +222,9 @@ function AdminRoutes() {
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
       <Route path="reports/retention-cohorts" element={<RetentionCohortsReport />} />
+      <Route path="reports/growth" element={<GrowthReport />} />
+      <Route path="reports/activation" element={<ActivationReport />} />
+      <Route path="reports/data-quality" element={<DataQualityReportRoute />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );
