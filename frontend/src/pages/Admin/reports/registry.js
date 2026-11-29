@@ -8,6 +8,13 @@ export const ADMIN_REPORTS = Object.freeze([
     description: "Every SKU marked ISO across all collectors, with who wants each item.",
     path: "/admin/reports/iso",
   },
+  {
+    id: "growth",
+    title: "Growth",
+    description:
+      "Weekly new signups and 7-day / 30-day active accounts from Auth and collection activity.",
+    path: "/admin/reports/growth",
+  },
 ]);
 
 export function getAdminReportById(id) {
