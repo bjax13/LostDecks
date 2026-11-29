@@ -17,6 +17,7 @@ import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 import { GrowthReport } from "./reports/GrowthReport";
 import { ImportsReport } from "./reports/ImportsReport";
 import { OwnedVsWantedReport } from "./reports/OwnedVsWantedReport";
+import { RetentionCohortsReport } from "./reports/RetentionCohortsReport";
 import { TradeMatchesReport } from "./reports/TradeMatchesReport";
 
 function useAdminCollectors(enabled, options = {}) {
@@ -248,6 +249,7 @@ function AdminRoutes() {
       <Route index element={<AdminDirectory />} />
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
+      <Route path="reports/retention-cohorts" element={<RetentionCohortsReport />} />
       <Route path="reports/collection-depth" element={<CollectionDepthReportRoute />} />
       <Route path="reports/owned-vs-wanted" element={<OwnedVsWantedReport />} />
       <Route path="reports/growth" element={<GrowthReport />} />

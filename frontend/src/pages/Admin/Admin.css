@@ -351,6 +351,71 @@
   max-width: 42rem;
 }
 
+.admin-retention-report__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.admin-retention-report__refresh {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(138, 43, 226, 0.35);
+  background: rgba(138, 43, 226, 0.2);
+  color: inherit;
+  cursor: pointer;
+}
+
+.admin-retention-report__meta {
+  color: rgba(224, 224, 224, 0.85);
+}
+
+.admin-retention-report__limitations,
+.admin-retention-report__not-tracked {
+  margin: 0 0 1.25rem;
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 200, 120, 0.45);
+  background: rgba(60, 40, 20, 0.35);
+}
+
+.admin-retention-report__limitations h2,
+.admin-retention-report__not-tracked h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.admin-retention-report__limitations ul,
+.admin-retention-report__not-tracked ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.admin-retention-report__table-wrap {
+  overflow-x: auto;
+}
+
+.admin-retention-report__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin-retention-report__caption {
+  caption-side: top;
+  text-align: left;
+  margin-bottom: 0.75rem;
+  color: rgba(224, 224, 224, 0.8);
+}
+
+.admin-retention-report__table th,
+.admin-retention-report__table td {
+  text-align: left;
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid rgba(138, 43, 226, 0.2);
+}
+
 .admin-growth-report__toolbar {
   display: flex;
   flex-wrap: wrap;
