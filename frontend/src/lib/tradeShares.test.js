@@ -9,11 +9,9 @@ import {
 import { DEFAULT_MATCH_KEEP_BY_LANE } from "./userPreferences.js";
 
 const setDocMock = vi.fn().mockResolvedValue(undefined);
-const deleteDocMock = vi.fn().mockResolvedValue(undefined);
 const updateUserPreferencesMock = vi.fn().mockResolvedValue(undefined);
 
 vi.mock("firebase/firestore", () => ({
-  deleteDoc: (...args) => deleteDocMock(...args),
   deleteField: vi.fn(() => ({ __deleteField: true })),
   doc: vi.fn((_, id) => ({ id })),
   getDoc: vi.fn(),
@@ -36,6 +34,7 @@ vi.mock("./userPreferences.js", async (importOriginal) => {
 
 const {
   buildShareDocument,
+  buildShareRevokeTombstone,
   enablePublicShare,
   generateShareId,
   isShareStale,
@@ -46,7 +45,6 @@ const {
 describe("tradeShares", () => {
   beforeEach(() => {
     setDocMock.mockClear();
-    deleteDocMock.mockClear();
     updateUserPreferencesMock.mockReset();
     updateUserPreferencesMock.mockResolvedValue(undefined);
   });
@@ -82,9 +80,20 @@ describe("tradeShares", () => {
       }),
     ).rejects.toThrow("prefs write failed");
 
-    expect(setDocMock).toHaveBeenCalledTimes(1);
-    expect(deleteDocMock).toHaveBeenCalledTimes(1);
+    expect(setDocMock).toHaveBeenCalledTimes(2);
+    expect(setDocMock.mock.calls[1][1]).toEqual(
+      buildShareRevokeTombstone("user-1"),
+    );
     expect(updateUserPreferencesMock).toHaveBeenCalledWith("user-1", { publicShareId: "abc123" });
+  });
+
+  it("buildShareRevokeTombstone matches the fields rules allow on /shares", () => {
+    const tombstone = buildShareRevokeTombstone("user-1");
+    expect(Object.keys(tombstone).sort()).toEqual(
+      ["ownerUid", "revokedAt", "updatedAt", "version"].sort(),
+    );
+    expect(tombstone.ownerUid).toBe("user-1");
+    expect(tombstone.version).toBe(SHARE_DOC_VERSION);
   });
 
   it("generateShareId returns URL-safe ids of the requested length", () => {

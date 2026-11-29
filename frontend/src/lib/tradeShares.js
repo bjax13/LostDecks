@@ -1,12 +1,4 @@
-import {
-  deleteDoc,
-  deleteField,
-  doc,
-  getDoc,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-} from "firebase/firestore";
+import { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { buildIsoUftSkuLists } from "../pages/Collection/utils/isoUftPost.js";
 import { db } from "./firebase";
 import { encodeIsoSkuList, encodeUftSkuList } from "./shareListEncoding.js";
@@ -69,6 +61,15 @@ export function buildShareDocument({
   return docData;
 }
 
+export function buildShareRevokeTombstone(ownerUid) {
+  return {
+    ownerUid,
+    revokedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    version: SHARE_DOC_VERSION,
+  };
+}
+
 export async function fetchShareSnapshot(shareId) {
   if (!db || !shareId) {
     return null;
@@ -98,9 +99,9 @@ export async function enablePublicShare({ userId, shareId, payload }) {
     await updateUserPreferences(userId, { publicShareId: shareId });
   } catch (err) {
     try {
-      await deleteDoc(shareRef);
+      await setDoc(shareRef, buildShareRevokeTombstone(userId));
     } catch (rollbackError) {
-      console.error("Failed to roll back share doc after prefs update failed", rollbackError);
+      console.error("Failed to tombstone share after prefs update failed", rollbackError);
     }
     throw err;
   }
@@ -124,12 +125,7 @@ export async function revokePublicShare({ userId, shareId }) {
     throw new Error("Firestore or user is not configured.");
   }
 
-  await setDoc(doc(db, "shares", shareId), {
-    ownerUid: userId,
-    revokedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    version: SHARE_DOC_VERSION,
-  });
+  await setDoc(doc(db, "shares", shareId), buildShareRevokeTombstone(userId));
   await updateUserPreferences(userId, { publicShareId: deleteField() });
 }
 
