@@ -34,7 +34,7 @@ export default function CollectiblesPage() {
   const loading = status === "loading";
   const [quantityOverrides, setQuantityOverrides] = useState({});
 
-  usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loading);
+  usePurgeSoftZeroEntriesOnMount(ownerUid, entries, status);
 
   const tradeFlagBySkuId = useMemo(() => buildTradeFlagBySkuId(entries), [entries]);
   const ownedBySkuId = useMemo(() => {
