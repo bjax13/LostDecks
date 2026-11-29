@@ -30,6 +30,8 @@ beforeEach(async () => {
   mockWhere.mockReturnValue("where-constraint");
   mockQuery.mockReturnValue("query-ref");
   mockOnSnapshot.mockReturnValue(vi.fn());
+  mockGetSkuIdsForCollectible.mockReset();
+  mockGetSkuIdsForCollectible.mockReturnValue([]);
 
   const mod = await import("./useCollectibleCollectionEntry.js");
   useCollectibleCollectionEntry = mod.useCollectibleCollectionEntry;
@@ -77,6 +79,29 @@ describe("useCollectibleCollectionEntry", () => {
     it("does not subscribe to Firestore when ownerUid is falsy", () => {
       renderHook(() => useCollectibleCollectionEntry(null, "LT24-ELS-01", null));
       expect(mockOnSnapshot).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("initial render", () => {
+    it("starts loading before the snapshot arrives for a signed-in sku lookup", () => {
+      const { result } = renderHook(() =>
+        useCollectibleCollectionEntry("user-123", null, "LT24-ELS-01-DUN"),
+      );
+
+      expect(result.current.status).toBe("loading");
+      expect(result.current.loading).toBe(true);
+      expect(result.current.entry).toBe(null);
+    });
+
+    it("starts loading for a collectible id with catalog skus", () => {
+      mockGetSkuIdsForCollectible.mockReturnValue(["LT24-ELS-01-DUN"]);
+
+      const { result } = renderHook(() =>
+        useCollectibleCollectionEntry("user-123", "LT24-ELS-01", null),
+      );
+
+      expect(result.current.status).toBe("loading");
+      expect(result.current.loading).toBe(true);
     });
   });
 
@@ -214,6 +239,8 @@ describe("useCollectibleCollectionEntry", () => {
         expect(mockGetSkuIdsForCollectible).toHaveBeenCalledWith("LT24-UNKNOWN");
         expect(mockOnSnapshot).not.toHaveBeenCalled();
         expect(result.current.entry).toBe(null);
+        expect(result.current.status).toBe("idle");
+        expect(result.current.error).toBe(null);
         expect(result.current.loading).toBe(false);
       });
     });
@@ -302,6 +329,30 @@ describe("useCollectibleCollectionEntry", () => {
   });
 
   describe("snapshot error callback", () => {
+    it("clears a prior error when switching to a collectible with zero SKUs", () => {
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      mockGetSkuIdsForCollectible.mockImplementation((id) =>
+        id === "LT24-ELS-01" ? ["LT24-ELS-01-DUN"] : [],
+      );
+
+      const { result, rerender } = renderHook(
+        ({ collectibleId }) => useCollectibleCollectionEntry("user-123", collectibleId, null),
+        { initialProps: { collectibleId: "LT24-ELS-01" } },
+      );
+
+      const onError = mockOnSnapshot.mock.calls[0][2];
+      act(() => onError(new Error("permission-denied")));
+      expect(result.current.status).toBe("error");
+
+      rerender({ collectibleId: "LT24-UNKNOWN" });
+
+      expect(result.current.status).toBe("idle");
+      expect(result.current.error).toBe(null);
+      expect(mockOnSnapshot).toHaveBeenCalledTimes(1);
+
+      consoleSpy.mockRestore();
+    });
+
     it("sets error and stops loading", () => {
       const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       const { result } = renderHook(() =>
@@ -314,6 +365,7 @@ describe("useCollectibleCollectionEntry", () => {
       act(() => onError(fakeError));
 
       expect(result.current.error).toBe(fakeError);
+      expect(result.current.status).toBe("error");
       expect(result.current.loading).toBe(false);
       expect(result.current.entry).toBe(null);
       expect(consoleSpy).toHaveBeenCalledWith("Failed to load collection entry", fakeError);
@@ -377,9 +429,11 @@ describe("useCollectibleCollectionEntry", () => {
       const unsub2 = vi.fn();
       mockOnSnapshot.mockReturnValueOnce(unsub1).mockReturnValueOnce(unsub2);
 
-      mockGetSkuIdsForCollectible
-        .mockReturnValueOnce(["LT24-ELS-01-DUN"])
-        .mockReturnValueOnce(["LT24-WOK-01-FOIL"]);
+      mockGetSkuIdsForCollectible.mockImplementation((id) => {
+        if (id === "LT24-ELS-01") return ["LT24-ELS-01-DUN"];
+        if (id === "LT24-WOK-01") return ["LT24-WOK-01-FOIL"];
+        return [];
+      });
 
       const { rerender } = renderHook(
         ({ collectibleId }) => useCollectibleCollectionEntry("user-123", collectibleId, null),
