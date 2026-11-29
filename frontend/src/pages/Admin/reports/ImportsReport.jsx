@@ -20,6 +20,13 @@ function formatOptionalNumber(value) {
   return String(value);
 }
 
+function formatUsageAggregate(value, truncated) {
+  if (value == null || !Number.isFinite(value)) {
+    return truncated ? "Omitted (truncated sample)" : "Not tracked yet";
+  }
+  return String(value);
+}
+
 function NotTrackedList({ items }) {
   if (!items?.length) {
     return null;
@@ -111,11 +118,21 @@ export function ImportsReport() {
               </div>
               <div className="admin-imports-report__stat">
                 <span className="admin-imports-report__stat-label">Users active today</span>
-                <strong>{report.aiPhotoImport.usageUsers.activeToday}</strong>
+                <strong>
+                  {formatUsageAggregate(
+                    report.aiPhotoImport.usageUsers.activeToday,
+                    report.aiPhotoImport.usageUsers.truncated,
+                  )}
+                </strong>
               </div>
               <div className="admin-imports-report__stat">
                 <span className="admin-imports-report__stat-label">Users active this month</span>
-                <strong>{report.aiPhotoImport.usageUsers.activeThisMonth}</strong>
+                <strong>
+                  {formatUsageAggregate(
+                    report.aiPhotoImport.usageUsers.activeThisMonth,
+                    report.aiPhotoImport.usageUsers.truncated,
+                  )}
+                </strong>
               </div>
               <div className="admin-imports-report__stat">
                 <span className="admin-imports-report__stat-label">Photos this month (sum)</span>
@@ -165,6 +182,8 @@ export function ImportsReport() {
                   </tbody>
                 </table>
               </div>
+            ) : report.aiPhotoImport.usageUsers.truncated ? (
+              <p>Per-user breakdown omitted because usage data fetch was truncated.</p>
             ) : (
               <p>No AI photo usage recorded for the current period.</p>
             )}

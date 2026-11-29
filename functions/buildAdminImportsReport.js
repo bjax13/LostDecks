@@ -153,11 +153,12 @@ function buildAdminImportsReport(input) {
         fetched: usageDocs.length,
         fetchLimit: usageFetchLimit,
         truncated: usageFetchTruncated,
-        activeToday: usersActiveToday,
-        activeThisMonth: usersActiveThisMonth,
+        partialSample: usageFetchTruncated,
+        activeToday: usageFetchTruncated ? null : usersActiveToday,
+        activeThisMonth: usageFetchTruncated ? null : usersActiveThisMonth,
         photosThisMonthSum: usageFetchTruncated ? null : photosThisMonthFromFetchedUsers,
         photosThisMonthSumNote: usageFetchTruncated
-          ? "Monthly total is omitted when usage doc fetch is truncated."
+          ? "Per-user counts and top users are omitted when usage doc fetch is truncated."
           : null,
       },
       notTrackedYet: [
@@ -168,7 +169,7 @@ function buildAdminImportsReport(input) {
       ],
       notTrackedYetNote:
         "Per-session success and confirmed item counts are in PostHog only (ai_photo_import_*). Firestore stores rolling daily/monthly photo counts.",
-      topUsers: userRows.slice(0, 100),
+      topUsers: usageFetchTruncated ? [] : userRows.slice(0, 100),
     },
   };
 }

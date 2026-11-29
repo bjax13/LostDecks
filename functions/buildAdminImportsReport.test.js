@@ -93,3 +93,30 @@ test("buildAdminImportsReport aggregates AI usage against caps", () => {
   assert.equal(report.aiPhotoImport.topUsers[0].uid, "user-a");
   assert.ok(report.aiPhotoImport.notTrackedYet.includes("successRate"));
 });
+
+test("buildAdminImportsReport omits per-user aggregates when usage fetch is truncated", () => {
+  const usageDocs = [
+    {
+      id: "user-a",
+      data: {
+        dailyDate: "2026-03-15",
+        dailyCount: 1,
+        monthlyMonth: "2026-03",
+        monthlyCount: 1,
+      },
+    },
+  ];
+  const report = buildAdminImportsReport({
+    caps: DEFAULT_CAPS,
+    configData: null,
+    globalData: { dailyDate: "2026-03-15", dailyCount: 1 },
+    usageDocs,
+    usageDocCount: 600,
+    usageFetchLimit: 500,
+    nowMs: FIXED_NOW,
+  });
+
+  assert.equal(report.aiPhotoImport.usageUsers.truncated, true);
+  assert.equal(report.aiPhotoImport.usageUsers.activeToday, null);
+  assert.equal(report.aiPhotoImport.topUsers.length, 0);
+});
