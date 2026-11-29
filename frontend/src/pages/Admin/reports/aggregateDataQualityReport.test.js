@@ -61,6 +61,20 @@ describe("classifyCollectionEntryQuality", () => {
     ).toBeNull();
   });
 
+  it("flags finish on a pin even when skuId is catalog-valid", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        id: "user-a_PIN-CF-01",
+        ownerUid: "user-a",
+        skuId: "PIN-CF-01",
+        cardId: "PIN-CF-01",
+        finish: "FOIL",
+      }),
+    ).toMatchObject({
+      reason: DATA_QUALITY_REASON.INVALID_FINISH,
+    });
+  });
+
   it("flags unknown skuId values", () => {
     expect(
       classifyCollectionEntryQuality({

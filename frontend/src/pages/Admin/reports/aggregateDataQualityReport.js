@@ -39,43 +39,64 @@ function rawSkuFromEntry(entry) {
   return "";
 }
 
+function skuRecordIsPin(skuRecord) {
+  const card = skuRecord?.card;
+  return card?.collectibleType === "pin" || card?.category === "pin";
+}
+
 /**
- * @param {Record<string, unknown>} entry Firestore collection doc (includes `id` when hydrated).
+ * Validates legacy cardId / finish fields even when a catalog skuId is present.
+ * @param {Record<string, unknown>} entry
+ * @param {string} rawSku uppercased catalog sku when present
  * @returns {{ reason: string; detail: string } | null}
  */
-export function classifyCollectionEntryQuality(entry) {
-  const rawSku = rawSkuFromEntry(entry);
-  if (rawSku) {
-    if (!getSkuRecord(rawSku)) {
-      return {
-        reason: DATA_QUALITY_REASON.UNKNOWN_SKU,
-        detail: `SKU "${rawSku}" is not in the catalog.`,
-      };
+function validateLegacyCardAndFinishFields(entry, rawSku) {
+  const cardId = typeof entry?.cardId === "string" ? entry.cardId.trim() : "";
+  const finish = normalizeFinish(entry?.finish);
+
+  if (!cardId && finish && rawSku) {
+    const skuRecord = getSkuRecord(rawSku);
+    if (skuRecord) {
+      if (skuRecordIsPin(skuRecord)) {
+        return {
+          reason: DATA_QUALITY_REASON.INVALID_FINISH,
+          detail: `Pin SKU "${rawSku}" must not have a finish (got "${finish}").`,
+        };
+      }
+      const catalogFinish =
+        typeof skuRecord.finish === "string" ? skuRecord.finish.toUpperCase() : null;
+      if (catalogFinish && finish !== catalogFinish) {
+        return {
+          reason: DATA_QUALITY_REASON.INVALID_FINISH,
+          detail: `SKU "${rawSku}" has finish ${catalogFinish}, but entry finish is "${finish}".`,
+        };
+      }
     }
     return null;
   }
 
-  const cardId = typeof entry?.cardId === "string" ? entry.cardId.trim() : "";
-  const finish = normalizeFinish(entry?.finish);
+  if (!cardId) {
+    return null;
+  }
 
-  if (cardId) {
-    const collectible = getCollectibleRecord(cardId);
-    const isPin = collectible?.collectibleType === "pin" || collectible?.category === "pin";
+  const collectible = getCollectibleRecord(cardId);
+  const isPin = collectible?.collectibleType === "pin" || collectible?.category === "pin";
 
-    if (!collectible) {
+  if (!collectible) {
+    return {
+      reason: DATA_QUALITY_REASON.UNKNOWN_SKU,
+      detail: `Card id "${cardId}" is not in the catalog.`,
+    };
+  }
+
+  if (isPin) {
+    if (finish) {
       return {
-        reason: DATA_QUALITY_REASON.UNKNOWN_SKU,
-        detail: `Card id "${cardId}" is not in the catalog.`,
+        reason: DATA_QUALITY_REASON.INVALID_FINISH,
+        detail: `Pin "${cardId}" must not have a finish (got "${finish}").`,
       };
     }
-
-    if (isPin) {
-      if (finish) {
-        return {
-          reason: DATA_QUALITY_REASON.INVALID_FINISH,
-          detail: `Pin "${cardId}" must not have a finish (got "${finish}").`,
-        };
-      }
+    if (!rawSku) {
       const pinSku = resolveCollectionEntrySkuId(entry);
       if (!pinSku || !getSkuRecord(pinSku)) {
         return {
@@ -83,32 +104,65 @@ export function classifyCollectionEntryQuality(entry) {
           detail: `Pin entry for "${cardId}" could not be resolved to a catalog SKU.`,
         };
       }
-      return null;
     }
+    return null;
+  }
 
-    if (finish) {
-      const allowed = getFinishesForCard(cardId);
-      if (allowed.length > 0 && !allowed.includes(finish)) {
-        return {
-          reason: DATA_QUALITY_REASON.INVALID_FINISH,
-          detail: `Finish "${finish}" is not valid for ${cardId} (allowed: ${allowed.join(", ")}).`,
-        };
-      }
-      const built = toSkuId(cardId, finish);
-      const builtUpper = built ? built.toUpperCase() : "";
-      if (!builtUpper || !getSkuRecord(builtUpper)) {
-        return {
-          reason: DATA_QUALITY_REASON.INVALID_FINISH,
-          detail: `cardId "${cardId}" with finish "${finish}" does not resolve to a catalog SKU.`,
-        };
-      }
-      return null;
+  if (finish) {
+    const allowed = getFinishesForCard(cardId);
+    if (allowed.length > 0 && !allowed.includes(finish)) {
+      return {
+        reason: DATA_QUALITY_REASON.INVALID_FINISH,
+        detail: `Finish "${finish}" is not valid for ${cardId} (allowed: ${allowed.join(", ")}).`,
+      };
     }
+    const built = toSkuId(cardId, finish);
+    const builtUpper = built ? built.toUpperCase() : "";
+    if (!builtUpper || !getSkuRecord(builtUpper)) {
+      return {
+        reason: DATA_QUALITY_REASON.INVALID_FINISH,
+        detail: `cardId "${cardId}" with finish "${finish}" does not resolve to a catalog SKU.`,
+      };
+    }
+    if (rawSku && builtUpper !== rawSku) {
+      return {
+        reason: DATA_QUALITY_REASON.INVALID_FINISH,
+        detail: `skuId "${rawSku}" does not match cardId "${cardId}" with finish "${finish}".`,
+      };
+    }
+    return null;
+  }
 
+  if (!rawSku) {
     return {
       reason: DATA_QUALITY_REASON.UNRESOLVABLE,
       detail: `Story or herald card "${cardId}" is missing finish or skuId.`,
     };
+  }
+
+  return null;
+}
+
+/**
+ * @param {Record<string, unknown>} entry Firestore collection doc (includes `id` when hydrated).
+ * @returns {{ reason: string; detail: string } | null}
+ */
+export function classifyCollectionEntryQuality(entry) {
+  const rawSku = rawSkuFromEntry(entry);
+  if (rawSku && !getSkuRecord(rawSku)) {
+    return {
+      reason: DATA_QUALITY_REASON.UNKNOWN_SKU,
+      detail: `SKU "${rawSku}" is not in the catalog.`,
+    };
+  }
+
+  const legacyIssue = validateLegacyCardAndFinishFields(entry, rawSku);
+  if (legacyIssue) {
+    return legacyIssue;
+  }
+
+  if (rawSku) {
+    return null;
   }
 
   const resolved = resolveCollectionEntrySkuId(entry);
