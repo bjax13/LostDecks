@@ -1,4 +1,4 @@
-import { getSkuRecord } from "../../../data/collectibles";
+import { getSkuRecord, isRetiredPinId } from "../../../data/collectibles";
 import { normalizeTradeFlag } from "../../../lib/tradeFlag";
 import { normalizeQuantity } from "../../Collection/collectionPresentation.jsx";
 import {
@@ -23,14 +23,20 @@ function entryCountsForDepth(entry) {
     return null;
   }
 
-  if (!getSkuRecord(skuId)) {
+  const skuRecord = getSkuRecord(skuId);
+  if (!skuRecord) {
+    return null;
+  }
+
+  const isPin = skuId.startsWith("PIN-");
+  if (isPin && (isRetiredPinId(skuId) || isRetiredPinId(skuRecord.cardId))) {
     return null;
   }
 
   return {
     ownerUid,
     skuId,
-    isPin: skuId.startsWith("PIN-"),
+    isPin,
   };
 }
 

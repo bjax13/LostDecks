@@ -13,7 +13,8 @@ import { AdminReportsIndex } from "./reports/AdminReportsIndex";
 import { CollectionDepthReport } from "./reports/CollectionDepthReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 
-function useAdminCollectors(enabled) {
+function useAdminCollectors(enabled, options = {}) {
+  const directoryOnly = options.directoryOnly === true;
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(Boolean(enabled));
   const [error, setError] = useState(null);
@@ -37,7 +38,8 @@ function useAdminCollectors(enabled) {
     setLoading(true);
     setError(null);
     const callable = httpsCallable(firebaseClient.functions, "listAdminCollectors");
-    callable()
+    const payload = directoryOnly ? { directoryOnly: true } : {};
+    callable(payload)
       .then((result) => {
         if (cancelled) {
           return;
@@ -58,7 +60,7 @@ function useAdminCollectors(enabled) {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, directoryOnly]);
 
   return { users, loading, error };
 }
@@ -206,7 +208,7 @@ function GlobalIsoReportRoute() {
 }
 
 function CollectionDepthReportRoute() {
-  const { users, loading, error } = useAdminCollectors(true);
+  const { users, loading, error } = useAdminCollectors(true, { directoryOnly: true });
   return (
     <CollectionDepthReport collectors={users} collectorsLoading={loading} collectorsError={error} />
   );

@@ -36,6 +36,18 @@ describe("aggregateCollectionDepthReport", () => {
     expect(ada?.catalogPercent).toBe(catalogOwnedPercent(3, catalog.totalCatalogSkus));
   });
 
+  it("does not count retired pin SKUs toward depth totals", () => {
+    const entries = [
+      { ownerUid: "a", skuId: "PIN-CPS4-03", quantity: 1 },
+      { ownerUid: "a", skuId: "LT24-ELS-01-DUN", quantity: 1 },
+    ];
+    const { rows } = aggregateCollectionDepthReport(COLLECTORS, entries, []);
+    const ada = rows.find((row) => row.uid === "a");
+    expect(ada?.distinctCatalogSkus).toBe(1);
+    expect(ada?.pinSkusOwned).toBe(0);
+    expect(ada?.cardSkusOwned).toBe(1);
+  });
+
   it("keeps zero-item collectors and flags iso-only rows", () => {
     const entries = [{ ownerUid: "b", skuId: "LT24-ELS-02-DUN", quantity: 0, tradeFlag: "iso" }];
     const { rows } = aggregateCollectionDepthReport(COLLECTORS, entries, []);
