@@ -22,6 +22,13 @@ export const ADMIN_REPORTS = Object.freeze([
       "Mutual trade pairs where spare or up-for-trade items align with another collector's ISO or below-keep needs.",
     path: "/admin/reports/trade-matches",
   },
+  {
+    id: "data-quality",
+    title: "Errors & data quality",
+    description:
+      "Catalog mismatches in saved collection rows (unknown SKUs, invalid finish). Import failures are not persisted yet.",
+    path: "/admin/reports/data-quality",
+  },
 ]);
 
 export function getAdminReportById(id) {

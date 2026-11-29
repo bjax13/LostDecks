@@ -10,6 +10,7 @@ import "../Collection/Collection.css";
 import { AdminNav } from "./AdminNav";
 import "./Admin.css";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
+import { DataQualityReport } from "./reports/DataQualityReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
 import { GrowthReport } from "./reports/GrowthReport";
 import { TradeMatchesReport } from "./reports/TradeMatchesReport";
@@ -213,6 +214,13 @@ function TradeMatchesReportRoute() {
   );
 }
 
+function DataQualityReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return (
+    <DataQualityReport collectors={users} collectorsLoading={loading} collectorsError={error} />
+  );
+}
+
 function AdminRoutes() {
   return (
     <Routes>
@@ -221,6 +229,7 @@ function AdminRoutes() {
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
       <Route path="reports/growth" element={<GrowthReport />} />
       <Route path="reports/trade-matches" element={<TradeMatchesReportRoute />} />
+      <Route path="reports/data-quality" element={<DataQualityReportRoute />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );
