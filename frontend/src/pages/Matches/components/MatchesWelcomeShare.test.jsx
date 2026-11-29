@@ -96,6 +96,7 @@ describe("MatchesWelcomeShare", () => {
     expect(mockBuildShareUrl).toHaveBeenCalledWith({
       shareId: "shareExisting",
       campaign: "trade_list",
+      medium: "trade_list",
     });
     expect(mockShareTradeListLink).toHaveBeenCalledWith(
       "https://shardstash.web.app/t/shareExisting?utm_source=share",
@@ -148,5 +149,14 @@ describe("MatchesWelcomeShare", () => {
     render(<MatchesWelcomeShare />);
 
     expect(screen.getByRole("button", { name: /share your list/i })).toBeDisabled();
+  });
+
+  it("disables the button when the collection failed to load", () => {
+    mockUseUserCollection.mockReturnValue({ entries: [], status: "error" });
+
+    render(<MatchesWelcomeShare />);
+
+    expect(screen.getByRole("button", { name: /share your list/i })).toBeDisabled();
+    expect(screen.getByText(/could not load your collection/i)).toBeInTheDocument();
   });
 });

@@ -64,7 +64,9 @@ export default function MatchesWelcomeShare() {
   });
 
   const collectionLoading = collectionStatus === "loading";
-  const controlsDisabled = !ownerUid || collectionLoading || sharing || shareBusy;
+  const collectionErrored = collectionStatus === "error";
+  const controlsDisabled =
+    !ownerUid || collectionLoading || collectionErrored || sharing || shareBusy;
 
   async function handleShare() {
     if (controlsDisabled) {
@@ -85,7 +87,7 @@ export default function MatchesWelcomeShare() {
         return;
       }
 
-      const url = buildShareUrl({ shareId, campaign: "trade_list" });
+      const url = buildShareUrl({ shareId, campaign: "trade_list", medium: "trade_list" });
       const method = await shareTradeListLink(url);
       captureEvent(TRADE_LIST_SHARED, { method, source: "matches_welcome" });
       setShareMessage(
@@ -123,6 +125,11 @@ export default function MatchesWelcomeShare() {
       {shareError ? (
         <p className="matches-welcome-share-error" role="alert">
           {shareError}
+        </p>
+      ) : null}
+      {collectionErrored ? (
+        <p className="matches-welcome-share-error" role="alert">
+          Could not load your collection. Try again before sharing.
         </p>
       ) : null}
       {showPrefsError ? (
