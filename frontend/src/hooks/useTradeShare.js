@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   buildShareDocument,
   enablePublicShare,
@@ -6,6 +6,8 @@ import {
   refreshPublicShare,
   revokePublicShare,
 } from "../lib/tradeShares.js";
+
+/** @typedef {'idle' | 'enabling' | 'refreshing' | 'revoking'} TradeShareOperation */
 
 export function useTradeShare({
   userId,
@@ -16,8 +18,23 @@ export function useTradeShare({
   region,
   publicShareId,
 }) {
-  const [busy, setBusy] = useState(false);
+  const operationRef = useRef(/** @type {TradeShareOperation} */ ("idle"));
+  const [operation, setOperation] = useState(/** @type {TradeShareOperation} */ ("idle"));
   const [error, setError] = useState(null);
+
+  const beginOperation = useCallback((next) => {
+    if (operationRef.current !== "idle") {
+      return false;
+    }
+    operationRef.current = next;
+    setOperation(next);
+    return true;
+  }, []);
+
+  const finishOperation = useCallback(() => {
+    operationRef.current = "idle";
+    setOperation("idle");
+  }, []);
 
   const payload = useMemo(
     () =>
@@ -33,10 +50,9 @@ export function useTradeShare({
   );
 
   const enableShare = useCallback(async () => {
-    if (!userId) {
+    if (!userId || !beginOperation("enabling")) {
       return null;
     }
-    setBusy(true);
     setError(null);
     try {
       const shareId = publicShareId || generateShareId();
@@ -51,15 +67,14 @@ export function useTradeShare({
       setError(err);
       throw err;
     } finally {
-      setBusy(false);
+      finishOperation();
     }
-  }, [userId, publicShareId, payload]);
+  }, [beginOperation, finishOperation, payload, publicShareId, userId]);
 
   const refreshShare = useCallback(async () => {
-    if (!userId || !publicShareId) {
+    if (!userId || !publicShareId || !beginOperation("refreshing")) {
       return null;
     }
-    setBusy(true);
     setError(null);
     try {
       await refreshPublicShare({ userId, shareId: publicShareId, payload });
@@ -69,15 +84,14 @@ export function useTradeShare({
       setError(err);
       throw err;
     } finally {
-      setBusy(false);
+      finishOperation();
     }
-  }, [userId, publicShareId, payload]);
+  }, [beginOperation, finishOperation, payload, publicShareId, userId]);
 
   const revokeShare = useCallback(async () => {
-    if (!userId || !publicShareId) {
+    if (!userId || !publicShareId || !beginOperation("revoking")) {
       return;
     }
-    setBusy(true);
     setError(null);
     try {
       await revokePublicShare({ userId, shareId: publicShareId });
@@ -86,12 +100,15 @@ export function useTradeShare({
       setError(err);
       throw err;
     } finally {
-      setBusy(false);
+      finishOperation();
     }
-  }, [userId, publicShareId]);
+  }, [beginOperation, finishOperation, publicShareId, userId]);
+
+  const busy = operation !== "idle";
 
   return {
     busy,
+    operation,
     error,
     enableShare,
     refreshShare,

@@ -86,6 +86,26 @@ describe("tradeShares", () => {
     expect(callOrder).toEqual(["setDoc", "updateUserPreferences"]);
   });
 
+  it("logs shareId when rollback tombstone fails", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    setDocMock.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("rollback failed"));
+    updateUserPreferencesMock.mockRejectedValueOnce(new Error("prefs write failed"));
+
+    await expect(
+      enablePublicShare({
+        userId: "user-1",
+        shareId: "abc123",
+        payload: { ownerUid: "user-1", iso: "", uft: "" },
+      }),
+    ).rejects.toThrow("prefs write failed");
+
+    expect(consoleError).toHaveBeenCalledWith(
+      "Failed to tombstone share after prefs update failed",
+      expect.objectContaining({ shareId: "abc123", error: expect.any(Error) }),
+    );
+    consoleError.mockRestore();
+  });
+
   it("rolls back the share doc when prefs update fails", async () => {
     updateUserPreferencesMock.mockRejectedValueOnce(new Error("prefs write failed"));
 

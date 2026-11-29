@@ -114,7 +114,10 @@ export async function enablePublicShare({ userId, shareId, payload }) {
     try {
       await setDoc(shareRef, buildShareRevokeTombstone(userId));
     } catch (rollbackError) {
-      console.error("Failed to tombstone share after prefs update failed", rollbackError);
+      console.error("Failed to tombstone share after prefs update failed", {
+        shareId,
+        error: rollbackError,
+      });
     }
     throw err;
   }
