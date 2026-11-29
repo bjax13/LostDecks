@@ -71,7 +71,6 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
     setError(null);
     setImportReport(null);
     setImportIssues([]);
-    setDraftRows([]);
 
     try {
       const files = Array.from(fileList).slice(0, 6);

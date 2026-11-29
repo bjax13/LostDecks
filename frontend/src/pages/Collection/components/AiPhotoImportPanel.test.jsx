@@ -122,6 +122,24 @@ describe("AiPhotoImportPanel", () => {
     ]);
   });
 
+  it("keeps review rows when a second analyze fails", async () => {
+    const user = userEvent.setup();
+    render(<AiPhotoImportPanel ownerUid="user-1" existingEntries={[]} disabled={false} />);
+    const uploadInput = document.querySelector('input[type="file"]');
+
+    await user.upload(uploadInput, new File(["pixels"], "card.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: /review matches/i })));
+
+    analyzeMock.mockRejectedValueOnce(new Error("network down"));
+    await user.upload(uploadInput, new File(["pixels"], "retry.jpg", { type: "image/jpeg" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/network down/i)).toBeInTheDocument();
+    });
+    expect(screen.getByRole("heading", { name: /review matches/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /confirm import/i })).toBeInTheDocument();
+  });
+
   it("keeps review rows visible when bulk import returns issues", async () => {
     applyBulkMock.mockResolvedValue({
       created: 0,
