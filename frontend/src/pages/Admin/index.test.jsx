@@ -33,6 +33,23 @@ vi.mock("./reports/useGlobalIsoReport", () => ({
   }),
 }));
 
+vi.mock("./reports/useGrowthReport", () => ({
+  useGrowthReport: () => ({
+    report: {
+      weeklySignups: [],
+      active7Day: 0,
+      active30Day: 0,
+      totalAccounts: 0,
+      accountsWithSignup: 0,
+      referenceMs: Date.now(),
+    },
+    loading: false,
+    refreshing: false,
+    error: null,
+    refresh: vi.fn(),
+  }),
+}));
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TestMemoryRouter } from "../../test/router.jsx";
 import AdminPage from "./index.jsx";
@@ -234,6 +251,10 @@ describe("AdminPage", () => {
     expect(screen.getByRole("link", { name: /Collection depth/i })).toHaveAttribute(
       "href",
       "/admin/reports/collection-depth",
+    );
+    expect(screen.getByRole("link", { name: /Growth.*Weekly new signups/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/growth",
     );
   });
 

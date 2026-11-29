@@ -75,6 +75,7 @@ describe("CollectionDepthReport", () => {
     expect(screen.getByRole("heading", { name: "Collection depth" })).toBeInTheDocument();
     expect(screen.getByText(/Distinct catalog SKUs per account/i)).toBeInTheDocument();
     const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Card SKUs" })).toBeInTheDocument();
     expect(within(table).getByText("Ada")).toBeInTheDocument();
     expect(within(table).getByText("42")).toBeInTheDocument();
     expect(
@@ -82,18 +83,24 @@ describe("CollectionDepthReport", () => {
     ).toBeInTheDocument();
   });
 
-  it("calls refresh when the button is pressed", async () => {
+  it("calls refresh and reloadCollectors when the button is pressed", async () => {
     const refresh = vi.fn();
+    const reloadCollectors = vi.fn();
     setupHook({ refresh });
     const user = userEvent.setup();
 
     render(
       <TestMemoryRouter>
-        <CollectionDepthReport collectors={COLLECTORS} collectorsLoading={false} />
+        <CollectionDepthReport
+          collectors={COLLECTORS}
+          collectorsLoading={false}
+          reloadCollectors={reloadCollectors}
+        />
       </TestMemoryRouter>,
     );
 
     await user.click(screen.getByRole("button", { name: /Refresh data/i }));
+    expect(reloadCollectors).toHaveBeenCalledTimes(1);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

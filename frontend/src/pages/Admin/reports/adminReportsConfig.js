@@ -30,9 +30,6 @@ export async function excludeUidFromIsoReport(uid) {
 }
 
 /**
- * @param {string} uid
- */
-/**
  * One-shot read of ISO report account exclusions (shared by other admin reports).
  * @returns {Promise<string[]>}
  */

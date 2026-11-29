@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AdminNav } from "../AdminNav";
 import { useCollectionDepthReport } from "./useCollectionDepthReport";
@@ -8,10 +8,15 @@ import { useCollectionDepthReport } from "./useCollectionDepthReport";
  * @param {Array<{ uid: string; displayName?: string; email?: string }>} props.collectors
  * @param {boolean} props.collectorsLoading
  * @param {Error | null} [props.collectorsError]
+ * @param {() => void} [props.reloadCollectors]
  */
-export function CollectionDepthReport({ collectors, collectorsLoading, collectorsError = null }) {
+export function CollectionDepthReport({
+  collectors,
+  collectorsLoading,
+  collectorsError = null,
+  reloadCollectors,
+}) {
   const {
-    rows,
     catalog,
     excludedCount,
     histogram,
@@ -21,6 +26,11 @@ export function CollectionDepthReport({ collectors, collectorsLoading, collector
     refresh,
     filterAndSortRows,
   } = useCollectionDepthReport(true, collectors);
+
+  const handleRefresh = useCallback(() => {
+    reloadCollectors?.();
+    return refresh();
+  }, [reloadCollectors, refresh]);
 
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState("distinct");
@@ -88,7 +98,7 @@ export function CollectionDepthReport({ collectors, collectorsLoading, collector
         </label>
         <div className="admin-iso-report__filter admin-iso-report__filter--actions">
           <span>Data</span>
-          <button type="button" disabled={loading || refreshing} onClick={() => refresh()}>
+          <button type="button" disabled={loading || refreshing} onClick={() => handleRefresh()}>
             {refreshing ? "Refreshing…" : "Refresh data"}
           </button>
         </div>
@@ -142,8 +152,8 @@ export function CollectionDepthReport({ collectors, collectorsLoading, collector
                 <th scope="col">Account</th>
                 <th scope="col">Distinct SKUs</th>
                 <th scope="col">% catalog</th>
-                <th scope="col">Cards</th>
-                <th scope="col">Pins</th>
+                <th scope="col">Card SKUs</th>
+                <th scope="col">Pin SKUs</th>
               </tr>
             </thead>
             <tbody>

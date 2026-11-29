@@ -48,13 +48,31 @@ describe("aggregateCollectionDepthReport", () => {
     expect(ada?.cardSkusOwned).toBe(1);
   });
 
-  it("keeps zero-item collectors and flags iso-only rows", () => {
-    const entries = [{ ownerUid: "b", skuId: "LT24-ELS-02-DUN", quantity: 0, tradeFlag: "iso" }];
+  it("keeps zero-item collectors and ignores quantity-zero ISO/UFT wishlist rows", () => {
+    const entries = [
+      { ownerUid: "b", skuId: "LT24-ELS-02-DUN", quantity: 0, tradeFlag: "iso" },
+      { ownerUid: "c", skuId: "LT24-ELS-03-DUN", quantity: 0, tradeFlag: "uft" },
+    ];
     const { rows } = aggregateCollectionDepthReport(COLLECTORS, entries, []);
     const ada = rows.find((row) => row.uid === "a");
     const bee = rows.find((row) => row.uid === "b");
+    const cee = rows.find((row) => row.uid === "c");
     expect(ada?.distinctCatalogSkus).toBe(0);
-    expect(bee?.distinctCatalogSkus).toBe(1);
+    expect(bee?.distinctCatalogSkus).toBe(0);
+    expect(bee?.histogramBucket).toBe("0");
+    expect(cee?.distinctCatalogSkus).toBe(0);
+  });
+
+  it("resolves skuId from legacy document id when fields omit skuId", () => {
+    const entries = [
+      {
+        id: "a_LT24-ELS-01-DUN",
+        ownerUid: "a",
+        quantity: 1,
+      },
+    ];
+    const { rows } = aggregateCollectionDepthReport(COLLECTORS, entries, []);
+    expect(rows.find((row) => row.uid === "a")?.distinctCatalogSkus).toBe(1);
   });
 
   it("builds histogram counts from rows", () => {

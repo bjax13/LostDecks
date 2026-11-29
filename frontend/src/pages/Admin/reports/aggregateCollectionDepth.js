@@ -1,6 +1,6 @@
 import { getSkuRecord, isRetiredPinId } from "../../../data/collectibles";
-import { normalizeTradeFlag } from "../../../lib/tradeFlag";
 import { normalizeQuantity } from "../../Collection/collectionPresentation.jsx";
+import { resolveCollectionEntrySkuId } from "../../Collection/utils/collectionEntrySku";
 import {
   DEPTH_HISTOGRAM_BUCKETS,
   getCatalogDepthTotals,
@@ -12,14 +12,15 @@ import {
  */
 function entryCountsForDepth(entry) {
   const ownerUid = typeof entry?.ownerUid === "string" ? entry.ownerUid.trim() : "";
-  const skuId = typeof entry?.skuId === "string" ? entry.skuId.trim() : "";
+  const skuId =
+    resolveCollectionEntrySkuId(entry) ??
+    (typeof entry?.skuId === "string" ? entry.skuId.trim() : "");
   if (!ownerUid || !skuId) {
     return null;
   }
 
   const quantity = Math.max(0, normalizeQuantity(entry));
-  const tradeFlag = normalizeTradeFlag(entry?.tradeFlag);
-  if (quantity <= 0 && !tradeFlag) {
+  if (quantity <= 0) {
     return null;
   }
 

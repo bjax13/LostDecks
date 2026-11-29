@@ -87,6 +87,11 @@ export function useCollectionDepthReport(enabled, collectors) {
 
   const histogram = useMemo(() => buildDepthHistogram(aggregated.rows), [aggregated.rows]);
 
+  const filterAndSortRows = useCallback(
+    (filters, sort) => filterAndSortCollectionDepthRows(aggregated.rows, filters, sort),
+    [aggregated.rows],
+  );
+
   return {
     rows: aggregated.rows,
     catalog: aggregated.catalog,
@@ -96,7 +101,6 @@ export function useCollectionDepthReport(enabled, collectors) {
     refreshing,
     loadError,
     refresh,
-    filterAndSortRows: (filters, sort) =>
-      filterAndSortCollectionDepthRows(aggregated.rows, filters, sort),
+    filterAndSortRows,
   };
 }

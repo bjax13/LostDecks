@@ -1,5 +1,5 @@
 import { httpsCallable } from "firebase/functions";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import * as firebaseClient from "../../lib/firebase";
@@ -12,14 +12,18 @@ import "./Admin.css";
 import { AdminReportsIndex } from "./reports/AdminReportsIndex";
 import { CollectionDepthReport } from "./reports/CollectionDepthReport";
 import { GlobalIsoReport } from "./reports/GlobalIsoReport";
+import { GrowthReport } from "./reports/GrowthReport";
 
 function useAdminCollectors(enabled, options = {}) {
   const directoryOnly = options.directoryOnly === true;
+  const [reloadToken, setReloadToken] = useState(0);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(Boolean(enabled));
   const [error, setError] = useState(null);
+  const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
   useEffect(() => {
+    void reloadToken;
     if (!enabled) {
       setUsers([]);
       setLoading(false);
@@ -60,9 +64,9 @@ function useAdminCollectors(enabled, options = {}) {
     return () => {
       cancelled = true;
     };
-  }, [enabled, directoryOnly]);
+  }, [enabled, directoryOnly, reloadToken]);
 
-  return { users, loading, error };
+  return { users, loading, error, reload };
 }
 
 function formatCollectorStats(user) {
@@ -208,9 +212,14 @@ function GlobalIsoReportRoute() {
 }
 
 function CollectionDepthReportRoute() {
-  const { users, loading, error } = useAdminCollectors(true, { directoryOnly: true });
+  const { users, loading, error, reload } = useAdminCollectors(true, { directoryOnly: true });
   return (
-    <CollectionDepthReport collectors={users} collectorsLoading={loading} collectorsError={error} />
+    <CollectionDepthReport
+      collectors={users}
+      collectorsLoading={loading}
+      collectorsError={error}
+      reloadCollectors={reload}
+    />
   );
 }
 
@@ -221,6 +230,7 @@ function AdminRoutes() {
       <Route path="reports" element={<AdminReportsIndex />} />
       <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
       <Route path="reports/collection-depth" element={<CollectionDepthReportRoute />} />
+      <Route path="reports/growth" element={<GrowthReport />} />
       <Route path=":uid" element={<AdminUserCollectionRoute />} />
     </Routes>
   );

@@ -24,7 +24,7 @@ function makeSnapshot(docs) {
     size: docs.length,
     docs: docs.map((data, index) => ({
       data: () => data,
-      id: `doc-${index}`,
+      id: data.__id ?? `doc-${index}`,
     })),
   };
 }
@@ -54,6 +54,7 @@ describe("fetchAllCollectionEntries", () => {
 
     const entries = await fetchAllCollectionEntries(500);
     expect(entries).toHaveLength(501);
+    expect(entries[0].id).toBeTruthy();
     expect(getDocs).toHaveBeenCalledTimes(2);
   });
 });
