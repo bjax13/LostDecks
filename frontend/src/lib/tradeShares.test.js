@@ -81,9 +81,7 @@ describe("tradeShares", () => {
     ).rejects.toThrow("prefs write failed");
 
     expect(setDocMock).toHaveBeenCalledTimes(2);
-    expect(setDocMock.mock.calls[1][1]).toEqual(
-      buildShareRevokeTombstone("user-1"),
-    );
+    expect(setDocMock.mock.calls[1][1]).toEqual(buildShareRevokeTombstone("user-1"));
     expect(updateUserPreferencesMock).toHaveBeenCalledWith("user-1", { publicShareId: "abc123" });
   });
 
