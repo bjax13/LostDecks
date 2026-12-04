@@ -9,7 +9,7 @@ Collection is the signed-in inventory: quantities already saved for the collecto
 - `collection-getting-started-manual` picks a collectible type, reviews that set, and saves quantities.
 - `collection-getting-started-spreadsheet` points a spreadsheet collector at bulk import.
 - `collection-quick-pins` opens the QR pin picker from `?collect=pins`.
-- `collection-bulk` exposes the three CSV downloads, Upload filled template, Copy ISO/UFT post, Open visual editor, and Download my collection.
+- `collection-bulk` exposes the three CSV downloads, Upload filled template, Copy ISO/UFT post, AI photo import, Open visual editor, and Download my collection.
 
 ## How to get to it (user POV)
 
@@ -19,6 +19,7 @@ Collection is the signed-in inventory: quantities already saved for the collecto
 - Open `/collections` or `/getting-started` directly.
 - From the spreadsheet branch of Getting Started, choose `Go to bulk import` (signed in) which lands on `/collections#bulk-import`.
 - Open `/getting-started?collect=pins` (the QR quick pin picker).
+- Choose `log my chasm friend pins` on Home. That opens `/getting-started?pins=chasmfriends`.
 
 ## Driving it with verify-lost-tales
 
@@ -30,12 +31,13 @@ Preconditions:
 
 - **Signed-out gate.** Open Collection signed out. Run `$VERIFY drive logout` then `$VERIFY drive click --role link --name Collection --scope nav`. The heading `Sign in to ShardStash` is visible.
 - **Seeded inventory.** Sign in as Collector One, then open Collection. Run `$VERIFY drive login --email collector.one@example.com --password replace-me-local-only`, then `$VERIFY drive click --role link --name Collection --scope nav`. Run `$VERIFY drive expect --role heading --name "Your Collection" --exact`. Summary includes `Unique Cards`. The table lists Elsecaller #01 and #03 with card ids `LT24-ELS-01` and `LT24-ELS-03` and dun SKUs `LT24-ELS-01-DUN` (quantity 2) and `LT24-ELS-03-DUN` (quantity 1). Empty copy `No collectibles catalogued yet` is absent.
-- **Bulk tools.** Confirm the bulk region. Run `$VERIFY drive expect --role heading --name "Bulk update your collection"`. Buttons `Empty template (all 0s)`, `Full-set template (all 1s)`, `Story Deck quantities (current)`, `Copy ISO/UFT post`, and `Open visual editor` are visible, as is `Upload filled template`. Heading `Download my collection` is below the table.
+- **Bulk tools.** Confirm the bulk region. Run `$VERIFY drive expect --role heading --name "Bulk update your collection"`. Buttons `Empty template (all 0s)`, `Full-set template (all 1s)`, `Story Deck quantities (current)`, `Copy ISO/UFT post`, and `Open visual editor` are visible, as is `Upload filled template`. Heading `AI photo import` is in that region on this harness. Run `$VERIFY drive expect --role heading --name "AI photo import"`. Heading `Download my collection` is below the table.
 - **Getting started profile.** Open the wizard. Run `$VERIFY drive goto --path /getting-started`. The eyebrow `ShardStash setup` and heading `Build your collection without entering every card.` and `What best describes you?` are visible.
 - **Manual branch.** Choose Story Deck cards and the non-spreadsheet profile. Run `$VERIFY drive click --role radio --name "Story Deck Cards"`, `$VERIFY drive click --role radio --name "My collection is not in a spreadsheet"`, then `$VERIFY drive click --role button --name Continue`. Heading `Review your cards` is visible with a tree named `Cards to review`.
 - **Spreadsheet branch.** Go back, keep Story Deck cards, and choose spreadsheet. Run `$VERIFY drive click --role button --name Back --exact`, `$VERIFY drive click --role radio --name "My collection is in a spreadsheet"`, `$VERIFY drive click --role button --name Continue`. Heading `Prepare your collection for bulk import.` is visible. Signed in, `Go to bulk import` is a link to the collection bulk section.
 - **Save requires session.** On the manual branch while signed out, the primary action is `Sign in and save` (opens the auth modal) rather than `Save collection`. Reach that step with the same Story Deck Cards and non-spreadsheet radios before checking the button.
 - **Quick pins.** Open the QR picker. Run `$VERIFY drive goto --path "/getting-started?collect=pins"`. Heading `Mark what you have, then find trades.` is visible, with `Which pins do you have?`.
+- **Chasm friends shortcut.** From home, choose the hero link. Run `$VERIFY drive goto --path /` and `$VERIFY drive click --role link --name "log my chasm friend pins"`. Heading `which chasm friends do you have?` is visible, with button `i have all 5`. Do not choose that button unless the proof may mark every chasm friend owned.
 - **Proof.** Capture Collector One's collection. Run `$VERIFY drive login --email collector.one@example.com --password replace-me-local-only`, `$VERIFY drive click --role link --name Collection --scope nav`, `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/collection/collector-one.png --full-page`, and `$VERIFY drive snapshot --path /tmp/lost-tales-verify/artifacts/collection/collector-one.aria.txt`. Artifacts show `Your Collection`, seeded Elsecaller rows, and `Hi, Collector One`.
 
 ## Gotchas
@@ -49,3 +51,5 @@ Preconditions:
 - Bulk upload mutates Firestore. After uploading a CSV, re-check the collection table, then `$VERIFY seed` before Matches recipes that depend on the original quantities.
 - The CSV downloads are `lost-tales-collection-empty.csv`, `lost-tales-collection-full-set.csv`, and `lost-tales-collection-current.csv`. There is no `Download template` button and no `lost-tales-collection-template.csv`.
 - `?collect=pins` skips the profile step and shows the quick pin picker. Its heading is `Mark what you have, then find trades.`, not the default getting-started heading.
+- `?pins=chasmfriends` is the hero shortcut. Its heading is `which chasm friends do you have?`, not the quick pin picker heading.
+- AI photo import stays visible when PostHog is not configured. Launch does not set `VITE_POSTHOG_KEY`. The heading is hidden only when PostHog is configured and that flag is off.
