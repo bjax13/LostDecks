@@ -1,6 +1,6 @@
 # Collection
 
-Collection is the signed-in inventory: quantities already saved for the collector, getting-started setup that writes those quantities, and bulk CSV / ISO-UFT tools.
+Collection is the signed-in inventory: quantities already saved for the collector, getting-started setup that writes those quantities, and bulk CSV, AI photo, and ISO/UFT tools.
 
 ## Sub-features
 
@@ -9,7 +9,7 @@ Collection is the signed-in inventory: quantities already saved for the collecto
 - `collection-getting-started-manual` picks a collectible type, reviews that set, and saves quantities.
 - `collection-getting-started-spreadsheet` points a spreadsheet collector at bulk import.
 - `collection-quick-pins` opens the QR pin picker from `?collect=pins`.
-- `collection-bulk` exposes the three CSV downloads, Upload filled template, Copy ISO/UFT post, Open visual editor, and Download my collection.
+- `collection-bulk` exposes the three CSV downloads, Upload filled template, Copy ISO/UFT post, AI photo import, Open visual editor, and Download my collection.
 
 ## How to get to it (user POV)
 
@@ -31,6 +31,7 @@ Preconditions:
 - **Signed-out gate.** Open Collection signed out. Run `$VERIFY drive logout` then `$VERIFY drive click --role link --name Collection --scope nav`. The heading `Sign in to ShardStash` is visible.
 - **Seeded inventory.** Sign in as Collector One, then open Collection. Run `$VERIFY drive login --email collector.one@example.com --password replace-me-local-only`, then `$VERIFY drive click --role link --name Collection --scope nav`. Run `$VERIFY drive expect --role heading --name "Your Collection" --exact`. Summary includes `Unique Cards`. The table lists Elsecaller #01 and #03 with card ids `LT24-ELS-01` and `LT24-ELS-03` and dun SKUs `LT24-ELS-01-DUN` (quantity 2) and `LT24-ELS-03-DUN` (quantity 1). Empty copy `No collectibles catalogued yet` is absent.
 - **Bulk tools.** Confirm the bulk region. Run `$VERIFY drive expect --role heading --name "Bulk update your collection"`. Buttons `Empty template (all 0s)`, `Full-set template (all 1s)`, `Story Deck quantities (current)`, `Copy ISO/UFT post`, and `Open visual editor` are visible, as is `Upload filled template`. Heading `Download my collection` is below the table.
+- **AI photo import.** In that same bulk region, run `$VERIFY drive expect --role heading --name "AI photo import"`. The upload label `Add photos (camera or gallery, up to 6)` is visible. Do not upload a photo here; a suggestion requires the analyze function and is not required to prove the control.
 - **Getting started profile.** Open the wizard. Run `$VERIFY drive goto --path /getting-started`. The eyebrow `ShardStash setup` and heading `Build your collection without entering every card.` and `What best describes you?` are visible.
 - **Manual branch.** Choose Story Deck cards and the non-spreadsheet profile. Run `$VERIFY drive click --role radio --name "Story Deck Cards"`, `$VERIFY drive click --role radio --name "My collection is not in a spreadsheet"`, then `$VERIFY drive click --role button --name Continue`. Heading `Review your cards` is visible with a tree named `Cards to review`.
 - **Spreadsheet branch.** Go back, keep Story Deck cards, and choose spreadsheet. Run `$VERIFY drive click --role button --name Back --exact`, `$VERIFY drive click --role radio --name "My collection is in a spreadsheet"`, `$VERIFY drive click --role button --name Continue`. Heading `Prepare your collection for bulk import.` is visible. Signed in, `Go to bulk import` is a link to the collection bulk section.
