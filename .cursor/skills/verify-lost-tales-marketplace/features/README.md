@@ -42,9 +42,10 @@ Keep implementation details out of the map. Name only user paths, stable handles
 
 ## Features
 
-- [Home](./home.md) covers the landing page, primary nav, catalog tiles, and getting-started CTAs.
+- [Home](./home.md) covers the landing page, primary nav, catalog tiles, today tiles, and getting-started CTAs including the chasm-friends shortcut.
 - [Collectibles](./collectibles.md) covers catalog search, filters, grid/table, and collectible detail.
 - [Sign in](./auth.md) covers login, register, the in-page auth modal, and auth-gated redirects.
 - [Collection](./collection.md) covers the signed-in collection, getting-started save, and bulk tools.
-- [Matches](./matches.md) covers reciprocal trade matches and the Account matching opt-out.
-- [Admin](./admin.md) covers the admin collector directory and the non-admin denial.
+- [Public trade list](./trade-list.md) covers the ISO/UFT share link and the public `/t/` page.
+- [Matches](./matches.md) covers reciprocal trade matches, location filters, and the Account matching opt-out.
+- [Admin](./admin.md) covers the admin collector directory, the reports gate, and the non-admin denial.
