@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, StyleSheet, View } from "react-native";
 import {
+  buildStashRowsFromEntries,
   decorateCollectionEntries,
   summarizeRawCollectionEntries,
 } from "@/src/collectibles/collectionSummary";
@@ -13,9 +14,7 @@ import { FilterChips } from "@/src/components/FilterChips";
 import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { useAuth } from "@/src/contexts/AuthContext";
-import { getCollectibleRecord } from "@/src/data/collectibles";
 import { useUserCollection } from "@/src/hooks/useUserCollection";
-import { entryMatchesTradeStatus } from "@/src/lib/tradeFlag";
 import { colors, spacing } from "@/src/theme/colors";
 
 const tradeChips = [
@@ -34,26 +33,10 @@ export default function CollectionScreen() {
   const decorated = useMemo(() => decorateCollectionEntries(entries), [entries]);
   const summary = useMemo(() => summarizeRawCollectionEntries(entries), [entries]);
 
-  const rows = useMemo(() => {
-    const filtered = decorated.filter((entry: { tradeFlag?: string | null }) =>
-      entryMatchesTradeStatus(entry.tradeFlag, tradeFilter),
-    );
-    const byCollectible = new Map();
-    for (const entry of filtered) {
-      const card = getCollectibleRecord(entry.cardId ?? "");
-      const id = card?.id ?? entry.cardId;
-      if (!id) continue;
-      const existing = byCollectible.get(id);
-      if (!existing) {
-        byCollectible.set(id, { id, owned: entry.quantity, flag: entry.tradeFlag, card });
-      } else {
-        existing.owned += entry.quantity;
-        if (entry.tradeFlag === "iso") existing.flag = "iso";
-        else if (entry.tradeFlag && !existing.flag) existing.flag = entry.tradeFlag;
-      }
-    }
-    return [...byCollectible.values()].sort((a, b) => a.id.localeCompare(b.id));
-  }, [decorated, tradeFilter]);
+  const rows = useMemo(
+    () => buildStashRowsFromEntries(decorated, tradeFilter),
+    [decorated, tradeFilter],
+  );
 
   if (authLoading) {
     return (

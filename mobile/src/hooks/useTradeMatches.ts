@@ -57,7 +57,7 @@ async function writeMatchesCache(userId, payload, options = {}) {
   }
 }
 
-function getRefreshAvailableInSeconds(cachedAtMs, nowMs) {
+export function getRefreshAvailableInSeconds(cachedAtMs, nowMs) {
   if (typeof cachedAtMs !== "number") return 0;
   return Math.max(0, Math.ceil((MATCHES_CACHE_TTL_MS - (nowMs - cachedAtMs)) / 1000));
 }
@@ -77,13 +77,17 @@ export function useTradeMatches(userId, { locationFilter = "off", ready = true }
   const [nextCursor, setNextCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
   const [totalOnPage, setTotalOnPage] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const fetchMatches = useMemo(() => {
     if (!functions) return null;
     return httpsCallable(functions, "getTradeMatches");
   }, []);
 
-  const refreshAvailableInSeconds = getRefreshAvailableInSeconds(cachedAtMs, Date.now());
+  const refreshAvailableInSeconds = useMemo(
+    () => getRefreshAvailableInSeconds(cachedAtMs, nowMs),
+    [cachedAtMs, nowMs],
+  );
   const pageIndex = cursorStack.length + 1;
   const canGoPrevious = cursorStack.length > 0;
   const canGoNext = hasMore && Boolean(nextCursor);
@@ -106,6 +110,16 @@ export function useTradeMatches(userId, { locationFilter = "off", ready = true }
     setCursorStack((stack) => stack.slice(0, -1));
     setCursor(previousCursor);
   }, [cursorStack]);
+
+  useEffect(() => {
+    if (!enabled || cachedAtMs == null) {
+      return undefined;
+    }
+    const intervalId = setInterval(() => {
+      setNowMs(Date.now());
+    }, 1000);
+    return () => clearInterval(intervalId);
+  }, [enabled, cachedAtMs]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refreshToken and cursor/page/filter intentionally refetch matches
   useEffect(() => {
@@ -132,6 +146,7 @@ export function useTradeMatches(userId, { locationFilter = "off", ready = true }
         setCallerOptedOut(Boolean(cached.callerOptedOut));
         setMatches(cached.matches);
         setCachedAtMs(cached.cachedAtMs);
+        setNowMs(now);
         setNextCursor(cached.nextCursor ?? null);
         setHasMore(Boolean(cached.hasMore));
         setTotalOnPage(cached.totalOnPage ?? cached.matches.length);
@@ -158,6 +173,7 @@ export function useTradeMatches(userId, { locationFilter = "off", ready = true }
         setCallerOptedOut(payload.callerOptedOut);
         setMatches(payload.matches);
         setCachedAtMs(payload.cachedAtMs);
+        setNowMs(payload.cachedAtMs);
         setNextCursor(payload.nextCursor);
         setHasMore(payload.hasMore);
         setTotalOnPage(payload.totalOnPage);

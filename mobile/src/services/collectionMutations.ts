@@ -198,6 +198,9 @@ export async function setCollectionTradeFlag(
 ) {
   requireAuth(user);
   const { skuId } = resolveTargetSku(card, finish);
+  if (isRetiredPinId(skuId) || isRetiredPinId(card?.id)) {
+    throw new Error("This pin is no longer listed.");
+  }
   const nextFlag = normalizeTradeFlag(tradeFlag);
   const { collectionRef, existingDocs } = await loadExistingDocs(user.uid, skuId);
   const quantity = sumQuantities(existingDocs);

@@ -1,7 +1,12 @@
 // @ts-nocheck
-import { collectionProgressTargets, datasetMeta, getSkuRecord } from "../data/collectibles";
+import {
+  collectionProgressTargets,
+  datasetMeta,
+  getCollectibleRecord,
+  getSkuRecord,
+} from "../data/collectibles";
 import { ownedQuantityFromEntry, resolveCollectionEntrySkuId } from "../lib/collectionEntrySku";
-import { normalizeTradeFlag } from "../lib/tradeFlag";
+import { entryMatchesTradeStatus, normalizeTradeFlag } from "../lib/tradeFlag";
 import { categoryLabels } from "./constants";
 
 export function decorateCollectionEntries(entries) {
@@ -176,4 +181,27 @@ export function buildCollectionSummary(decoratedEntries) {
 
 export function summarizeRawCollectionEntries(entries) {
   return buildCollectionSummary(decorateCollectionEntries(entries ?? []));
+}
+
+/** Aggregate stash list rows by collectible id (sum owned qty across finishes). */
+export function buildStashRowsFromEntries(decoratedEntries, tradeFilter = "all") {
+  const filtered = (decoratedEntries ?? []).filter((entry) =>
+    entryMatchesTradeStatus(entry.tradeFlag, tradeFilter),
+  );
+  const byCollectible = new Map();
+  for (const entry of filtered) {
+    const card = getCollectibleRecord(entry.cardId ?? "");
+    const id = card?.id ?? entry.cardId;
+    if (!id) continue;
+    const ownedQty = ownedQuantityFromEntry(entry);
+    const existing = byCollectible.get(id);
+    if (!existing) {
+      byCollectible.set(id, { id, owned: ownedQty, flag: entry.tradeFlag, card });
+    } else {
+      existing.owned += ownedQty;
+      if (entry.tradeFlag === "iso") existing.flag = "iso";
+      else if (entry.tradeFlag && !existing.flag) existing.flag = entry.tradeFlag;
+    }
+  }
+  return [...byCollectible.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
