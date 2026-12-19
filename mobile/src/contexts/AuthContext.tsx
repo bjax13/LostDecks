@@ -19,6 +19,8 @@ import {
 import { Platform } from "react-native";
 import { auth, hasFirebaseConfig } from "../lib/firebase";
 
+const AUTH_WEB_HANG_MS = 8_000;
+
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
@@ -54,10 +56,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let request = 0;
     const authHangGuard =
-      Platform.OS === "web"
+      Platform.OS === "web" && hasFirebaseConfig
         ? setTimeout(() => {
             setLoading(false);
-          }, 8_000)
+          }, AUTH_WEB_HANG_MS)
         : null;
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (authHangGuard) clearTimeout(authHangGuard);

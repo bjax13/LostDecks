@@ -40,7 +40,7 @@ export default function CollectibleDetailScreen() {
   const heroUri = isPin ? pinImageUrl(collectible.id, 320, collectible.image) : null;
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       <ErrorBanner message={actions.errorBanner ?? ""} onDismiss={actions.clearError} />
       {heroUri ? (
         <Image source={{ uri: heroUri }} style={styles.hero} contentFit="cover" transition={200} />
@@ -51,7 +51,16 @@ export default function CollectibleDetailScreen() {
           imageVersion={collectible.image}
           size={160}
         />
-      ) : null}
+      ) : (
+        <View style={styles.storyHero}>
+          <AppText variant="label" style={styles.storyHeroLabel}>
+            {collectible.category.toUpperCase()}
+          </AppText>
+          <AppText variant="subtitle" style={styles.storyHeroTitle}>
+            {collectible.displayName}
+          </AppText>
+        </View>
+      )}
 
       <AppText variant="title">{collectible.displayName}</AppText>
       <AppText variant="caption">
@@ -97,9 +106,28 @@ export default function CollectibleDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+  },
   hero: { width: "100%", height: 220, borderRadius: 12, backgroundColor: colors.cardPlaceholder },
+  storyHero: {
+    width: "100%",
+    minHeight: 140,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    justifyContent: "center",
+    gap: spacing.sm,
+  },
+  storyHeroLabel: { color: colors.textSubtle },
+  storyHeroTitle: { color: colors.text },
   finishRow: {
     backgroundColor: colors.surface,
     borderRadius: 12,

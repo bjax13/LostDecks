@@ -2,7 +2,6 @@ import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -15,6 +14,7 @@ import { SITE_NAME, SITE_URL } from "@/src/brand";
 import { ErrorBanner } from "@/src/components/ErrorBanner";
 import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
+import { SmallSpinner } from "@/src/components/ui/SmallSpinner";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { useUserPreferences } from "@/src/hooks/useUserPreferences";
 import { hasFirebaseConfig } from "@/src/lib/firebase";
@@ -73,8 +73,14 @@ export default function AccountScreen() {
 
         <View style={styles.card}>
           <AppText variant="label">Session</AppText>
-          {loading ? (
-            <ActivityIndicator color={colors.accent} />
+          {!hasFirebaseConfig ? (
+            <AppText variant="body">
+              Browse works offline. Copy `mobile/.env.example` to `.env`, set
+              `EXPO_PUBLIC_FIREBASE_*`, then restart Expo to enable sign-in, stash sync, and
+              matches.
+            </AppText>
+          ) : loading ? (
+            <SmallSpinner />
           ) : user ? (
             <>
               <AppText variant="body">{user.email}</AppText>
@@ -106,7 +112,7 @@ export default function AccountScreen() {
           <View style={styles.card}>
             <AppText variant="label">Trade matching</AppText>
             {prefsLoading ? (
-              <ActivityIndicator color={colors.accent} />
+              <SmallSpinner />
             ) : (
               <View style={styles.row}>
                 <AppText variant="body">Include me in Matches</AppText>
@@ -128,8 +134,8 @@ export default function AccountScreen() {
           <AppText variant="label">Firebase</AppText>
           <AppText variant="body">
             {hasFirebaseConfig
-              ? "Configured (env overrides or bundled public config)"
-              : "Missing config"}
+              ? "Configured via EXPO_PUBLIC_FIREBASE_* environment variables"
+              : "Not configured — set EXPO_PUBLIC_FIREBASE_* in mobile/.env"}
           </AppText>
         </View>
 

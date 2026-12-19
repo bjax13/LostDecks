@@ -33,6 +33,12 @@ export const firebaseConfig: FirebasePublicConfig = resolveFirebaseConfig();
 
 export const hasFirebaseConfig = firebaseConfigIsComplete(firebaseConfig);
 
+if (!hasFirebaseConfig) {
+  console.warn(
+    "Firebase is not configured. Copy mobile/.env.example to mobile/.env and set EXPO_PUBLIC_FIREBASE_* to enable auth and stash sync (browse works offline).",
+  );
+}
+
 const useEmulators = readEnv("EXPO_PUBLIC_USE_EMULATORS").toLowerCase() === "true";
 
 let app: FirebaseApp | null = null;

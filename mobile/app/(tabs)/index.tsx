@@ -1,6 +1,5 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
-import { useMemo } from "react";
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrowseFilters } from "@/src/components/BrowseFilters";
@@ -21,43 +20,42 @@ export default function BrowseScreen() {
   const { ownedBySkuId, tradeFlagBySkuId } = useOwnedBySku(entries);
   const explorer = useCollectiblesExplorer({ tradeFlagBySkuId });
 
-  const listHeader = useMemo(
-    () => (
-      <View style={styles.header}>
-        <SearchField
-          value={explorer.searchTerm}
-          onChangeText={explorer.setSearchTerm}
-          placeholder="Search collectibles"
-        />
-        <BrowseFilters
-          categoryFilter={explorer.categoryFilter}
-          setCategoryFilter={explorer.setCategoryFilter}
-          storyFilter={explorer.storyFilter}
-          setStoryFilter={explorer.setStoryFilter}
-          stories={explorer.stories}
-          subCategoryDisabled={explorer.subCategoryDisabled}
-          rarityFilter={explorer.rarityFilter}
-          setRarityFilter={explorer.setRarityFilter}
-          rarityOptions={explorer.rarityOptions}
-          isPinSubCategory={explorer.isPinSubCategory}
-          tradeStatusFilter={explorer.tradeStatusFilter}
-          setTradeStatusFilter={explorer.setTradeStatusFilter}
-          sortField={explorer.sortField}
-          setSortField={explorer.setSortField}
-          sortDirection={explorer.sortDirection}
-          setSortDirection={explorer.setSortDirection}
-          onReset={explorer.resetFilters}
-        />
-        <AppText variant="caption" style={styles.meta}>
-          {explorer.collectibles.length.toLocaleString()} of{" "}
-          {explorer.totalCollectibles.toLocaleString()} items
-          {user ? "" : " · sign in to track your stash"}
-          {user && !serverConfirmed ? " · offline cache" : ""}
-        </AppText>
-      </View>
-    ),
-    [explorer, user, serverConfirmed],
+  const listHeader = (
+    <View style={styles.header}>
+      <SearchField
+        value={explorer.searchTerm}
+        onChangeText={explorer.setSearchTerm}
+        placeholder="Search collectibles"
+      />
+      <BrowseFilters
+        categoryFilter={explorer.categoryFilter}
+        setCategoryFilter={explorer.setCategoryFilter}
+        storyFilter={explorer.storyFilter}
+        setStoryFilter={explorer.setStoryFilter}
+        stories={explorer.stories}
+        subCategoryDisabled={explorer.subCategoryDisabled}
+        rarityFilter={explorer.rarityFilter}
+        setRarityFilter={explorer.setRarityFilter}
+        rarityOptions={explorer.rarityOptions}
+        isPinSubCategory={explorer.isPinSubCategory}
+        tradeStatusFilter={explorer.tradeStatusFilter}
+        setTradeStatusFilter={explorer.setTradeStatusFilter}
+        sortField={explorer.sortField}
+        setSortField={explorer.setSortField}
+        sortDirection={explorer.sortDirection}
+        setSortDirection={explorer.setSortDirection}
+        onReset={explorer.resetFilters}
+      />
+      <AppText variant="caption" style={styles.meta}>
+        {explorer.collectibles.length.toLocaleString()} of{" "}
+        {explorer.totalCollectibles.toLocaleString()} items
+        {user ? "" : " · sign in to track your stash"}
+        {user && !serverConfirmed ? " · offline cache" : ""}
+      </AppText>
+    </View>
   );
+
+  const listExtraData = `${explorer.searchTerm}|${explorer.categoryFilter}|${explorer.storyFilter}|${explorer.rarityFilter}|${explorer.tradeStatusFilter}|${explorer.collectibles.length}`;
 
   const renderItem = ({ item }: { item: (typeof explorer.collectibles)[number] }) => {
     const skuIds = getSkuIdsForCollectible(item.id);
@@ -94,7 +92,10 @@ export default function BrowseScreen() {
       {Platform.OS === "web" ? (
         <FlatList
           data={explorer.collectibles}
+          extraData={listExtraData}
           keyExtractor={(item) => item.id}
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
           ListHeaderComponent={listHeader}
           refreshControl={refreshControl}
           renderItem={renderItem}
@@ -103,6 +104,7 @@ export default function BrowseScreen() {
       ) : (
         <FlashList
           data={explorer.collectibles}
+          extraData={listExtraData}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={listHeader}
           refreshControl={refreshControl}
@@ -116,6 +118,8 @@ export default function BrowseScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  list: { flex: 1 },
+  listContent: { flexGrow: 1, backgroundColor: colors.background },
   header: { paddingTop: spacing.sm, gap: spacing.xs },
   meta: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   empty: { padding: spacing.xl, alignItems: "center", gap: spacing.sm },

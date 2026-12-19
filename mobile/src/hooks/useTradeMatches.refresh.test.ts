@@ -1,7 +1,4 @@
-import {
-  getRefreshAvailableInSeconds,
-  MATCHES_CACHE_TTL_MS,
-} from "../matches/refreshCooldown";
+import { getRefreshAvailableInSeconds, MATCHES_CACHE_TTL_MS } from "../matches/refreshCooldown";
 
 describe("getRefreshAvailableInSeconds", () => {
   it("recomputes remaining cooldown seconds from cache timestamp", () => {

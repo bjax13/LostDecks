@@ -4,12 +4,9 @@ import { httpsCallable } from "firebase/functions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { functions } from "../lib/firebase";
 import { DEFAULT_MATCH_PAGE_SIZE } from "../matches/constants";
-import {
-  getRefreshAvailableInSeconds,
-  MATCHES_CACHE_TTL_MS,
-} from "../matches/refreshCooldown";
+import { getRefreshAvailableInSeconds, MATCHES_CACHE_TTL_MS } from "../matches/refreshCooldown";
 
-export { MATCHES_CACHE_TTL_MS, getRefreshAvailableInSeconds };
+export { getRefreshAvailableInSeconds, MATCHES_CACHE_TTL_MS };
 
 function normalizeMatchRows(rawMatches) {
   if (!Array.isArray(rawMatches)) return [];

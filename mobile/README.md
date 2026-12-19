@@ -2,11 +2,13 @@
 
 iOS-first React Native companion for [ShardStash](https://shardstash.web.app/), sharing Firebase Auth, Firestore `collections`, `userPreferences`, and the `getTradeMatches` Cloud Function with the web app.
 
-## Zero-config Firebase (development)
+## Firebase configuration
 
-`mobile/src/config/firebase.public.json` ships the **public** Web SDK config for project `storydeck-16` (sourced from Hosting `__/firebase/init.json`, with `authDomain` set to `shardstash.web.app`). `npx expo start` works without a `.env` file.
+Firebase is loaded **only** from `EXPO_PUBLIC_FIREBASE_*` environment variables (same values as the web app’s `VITE_FIREBASE_*`). Copy `mobile/.env.example` to `mobile/.env` and paste your Firebase Web SDK config from the Firebase console.
 
-Override any value with `EXPO_PUBLIC_FIREBASE_*` in `mobile/.env` (see `.env.example`). Emulator mode: `EXPO_PUBLIC_USE_EMULATORS=true`.
+When those variables are unset, the app runs in **browse-only** mode: the catalog works offline, but sign-in, stash sync, and matches stay disabled (mirroring the web app when `VITE_FIREBASE_*` is missing).
+
+Emulator mode: `EXPO_PUBLIC_USE_EMULATORS=true` (see `.env.example`).
 
 ## Catalog sync
 
@@ -23,6 +25,7 @@ Commit updated files under `mobile/src/storyData/` when the script reports chang
 ```bash
 cd mobile
 npm install
+cp .env.example .env   # optional — required for auth / stash / matches
 ```
 
 ## Run (macOS / iOS Simulator)
@@ -30,6 +33,7 @@ npm install
 ```bash
 npx expo start        # press i for Simulator, or Expo Go
 npx expo run:ios      # dev client build
+npx expo start --web  # mobile-width web preview (390×844)
 ```
 
 ## Verify (CI / Linux)
@@ -37,10 +41,10 @@ npx expo run:ios      # dev client build
 ```bash
 cd mobile
 npm run typecheck
-npm test                 # 15 tests — unit + component (Jest + RNTL stack)
-npm run doctor           # expo-doctor (20/20)
-npm run export:ios       # Metro iOS bundle smoke test
-npm run sync-catalog     # ensure storyData matches frontend
+npm test
+npm run doctor
+npm run export:ios
+npm run sync-catalog
 ```
 
 From repo root: `cd frontend && npm test -- --run` (web regression).
@@ -71,7 +75,6 @@ From repo root: `cd frontend && npm test -- --run` (web regression).
 mobile/
   app/                 Expo Router screens
   scripts/sync-catalog.mjs
-  src/config/          firebase.public.json
   src/collectibles/    filters, collection summary / progress
   src/collection/      optimistic overlay helpers
   src/hooks/           Firestore, matches, preferences, collection actions

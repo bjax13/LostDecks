@@ -16,13 +16,13 @@ export function PrimaryButton({
     <Pressable
       accessibilityRole="button"
       {...props}
-      style={({ pressed }) => [
+      style={(state) => [
         styles.base,
         variant === "ghost" && styles.ghost,
         variant === "danger" && styles.danger,
         props.disabled && styles.disabled,
-        pressed && styles.pressed,
-        typeof props.style === "function" ? props.style({ pressed }) : props.style,
+        state.pressed && styles.pressed,
+        typeof props.style === "function" ? props.style(state) : props.style,
       ]}
     >
       {loading ? (

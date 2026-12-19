@@ -2,6 +2,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "react-native-reanimated";
@@ -15,6 +16,10 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   useEffect(() => {
     void SplashScreen.hideAsync();
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      document.documentElement.style.backgroundColor = colors.background;
+      document.body.style.backgroundColor = colors.background;
+    }
   }, []);
 
   return (
@@ -31,7 +36,7 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="collectible/[id]" options={{ title: "Item" }} />
+            <Stack.Screen name="collectible/[id]" options={{ title: "Collectible" }} />
             <Stack.Screen name="auth/login" options={{ title: "Sign in", presentation: "modal" }} />
           </Stack>
         </AuthProvider>

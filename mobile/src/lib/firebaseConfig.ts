@@ -1,4 +1,3 @@
-import defaults from "../config/firebase.public.json";
 import type { FirebasePublicConfig } from "./firebase";
 
 const KEYS: { env: string; key: keyof FirebasePublicConfig }[] = [
@@ -15,15 +14,11 @@ function readEnv(key: string): string {
   return (process.env[key] ?? "").trim();
 }
 
-/** Env overrides win; otherwise uses committed public Web SDK config (same project as shardstash.web.app). */
+/** Loads Firebase Web SDK config from EXPO_PUBLIC_FIREBASE_* (mirrors web VITE_FIREBASE_*). */
 export function resolveFirebaseConfig(): FirebasePublicConfig {
-  const base = defaults as FirebasePublicConfig;
-  const config = { ...base };
+  const config = {} as FirebasePublicConfig;
   for (const { env, key } of KEYS) {
-    const value = readEnv(env);
-    if (value) {
-      config[key] = value;
-    }
+    config[key] = readEnv(env);
   }
   return config;
 }

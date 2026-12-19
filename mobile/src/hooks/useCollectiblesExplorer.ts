@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { compareCollectibles } from "../collectibles/compareCollectibles";
 import { defaultSort } from "../collectibles/constants";
+import { collectibleMatchesSearchTerm } from "../collectibles/matchesSearch";
 import {
   collectiblesIndex,
   datasetMeta,
@@ -90,7 +91,7 @@ export function useCollectiblesExplorer({
   }, []);
 
   const filteredCollectibles = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
+    const term = searchTerm.trim();
 
     let items = allCollectibles.filter((c) => {
       if (categoryFilter !== "all" && c.category !== categoryFilter) return false;
@@ -118,8 +119,7 @@ export function useCollectiblesExplorer({
       ) {
         return false;
       }
-      if (!term) return true;
-      return c.searchTokens.includes(term);
+      return collectibleMatchesSearchTerm(c, term);
     });
 
     items = items.sort((a, b) => compareCollectibles(a, b, sortField, sortDirection));
