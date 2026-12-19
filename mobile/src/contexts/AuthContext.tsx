@@ -16,6 +16,7 @@ import {
   useMemo,
   useState,
 } from "react";
+import { Platform } from "react-native";
 import { auth, hasFirebaseConfig } from "../lib/firebase";
 
 type AuthContextValue = {
@@ -52,7 +53,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     let request = 0;
+    const authHangGuard =
+      Platform.OS === "web"
+        ? setTimeout(() => {
+            setLoading(false);
+          }, 8_000)
+        : null;
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (authHangGuard) clearTimeout(authHangGuard);
       const current = ++request;
       setUser(firebaseUser);
       setLoading(false);
@@ -83,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       request += 1;
+      if (authHangGuard) clearTimeout(authHangGuard);
       unsubscribe();
     };
   }, []);

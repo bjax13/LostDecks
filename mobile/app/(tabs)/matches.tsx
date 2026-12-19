@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -49,7 +50,7 @@ export default function MatchesScreen() {
     await Share.share({ message, url });
   };
 
-  if (authLoading) {
+  if (authLoading && Platform.OS !== "web") {
     return (
       <View style={styles.centered}>
         <ActivityIndicator color={colors.accent} />

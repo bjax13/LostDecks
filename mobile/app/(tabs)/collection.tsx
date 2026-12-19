@@ -1,7 +1,14 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, RefreshControl, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from "react-native";
 import {
   buildStashRowsFromEntries,
   decorateCollectionEntries,
@@ -38,7 +45,7 @@ export default function CollectionScreen() {
     [decorated, tradeFilter],
   );
 
-  if (authLoading) {
+  if (authLoading && Platform.OS !== "web") {
     return (
       <View style={styles.centered}>
         <ActivityIndicator color={colors.accent} />
@@ -67,44 +74,85 @@ export default function CollectionScreen() {
           Showing cached data — connect to sync with the server.
         </AppText>
       ) : null}
-      <FlashList
-        data={rows}
-        keyExtractor={(row) => row.id}
-        ListHeaderComponent={
-          <View>
-            <CollectionProgress summary={summary} />
-            <FilterChips chips={tradeChips} value={tradeFilter} onChange={setTradeFilter} />
-          </View>
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing || status === "loading"}
-            tintColor={colors.accent}
-            onRefresh={() => {
-              setRefreshing(true);
-              setTimeout(() => setRefreshing(false), 600);
-            }}
-          />
-        }
-        renderItem={({ item }) =>
-          item.card ? (
-            <CollectibleRow
-              item={item.card}
-              owned={item.owned}
-              tradeFlag={item.flag}
-              onPress={() =>
-                router.push({ pathname: "/collectible/[id]", params: { id: item.id } })
-              }
+      {Platform.OS === "web" ? (
+        <FlatList
+          data={rows}
+          keyExtractor={(row) => row.id}
+          ListHeaderComponent={
+            <View>
+              <CollectionProgress summary={summary} />
+              <FilterChips chips={tradeChips} value={tradeFilter} onChange={setTradeFilter} />
+            </View>
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing || status === "loading"}
+              tintColor={colors.accent}
+              onRefresh={() => {
+                setRefreshing(true);
+                setTimeout(() => setRefreshing(false), 600);
+              }}
             />
-          ) : null
-        }
-        ListEmptyComponent={
-          <View style={styles.centered}>
-            <AppText variant="subtitle">Your stash is empty</AppText>
-            <PrimaryButton title="Browse catalog" onPress={() => router.push("/(tabs)")} />
-          </View>
-        }
-      />
+          }
+          renderItem={({ item }) =>
+            item.card ? (
+              <CollectibleRow
+                item={item.card}
+                owned={item.owned}
+                tradeFlag={item.flag}
+                onPress={() =>
+                  router.push({ pathname: "/collectible/[id]", params: { id: item.id } })
+                }
+              />
+            ) : null
+          }
+          ListEmptyComponent={
+            <View style={styles.centered}>
+              <AppText variant="subtitle">Your stash is empty</AppText>
+              <PrimaryButton title="Browse catalog" onPress={() => router.push("/(tabs)")} />
+            </View>
+          }
+        />
+      ) : (
+        <FlashList
+          data={rows}
+          keyExtractor={(row) => row.id}
+          ListHeaderComponent={
+            <View>
+              <CollectionProgress summary={summary} />
+              <FilterChips chips={tradeChips} value={tradeFilter} onChange={setTradeFilter} />
+            </View>
+          }
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing || status === "loading"}
+              tintColor={colors.accent}
+              onRefresh={() => {
+                setRefreshing(true);
+                setTimeout(() => setRefreshing(false), 600);
+              }}
+            />
+          }
+          renderItem={({ item }) =>
+            item.card ? (
+              <CollectibleRow
+                item={item.card}
+                owned={item.owned}
+                tradeFlag={item.flag}
+                onPress={() =>
+                  router.push({ pathname: "/collectible/[id]", params: { id: item.id } })
+                }
+              />
+            ) : null
+          }
+          ListEmptyComponent={
+            <View style={styles.centered}>
+              <AppText variant="subtitle">Your stash is empty</AppText>
+              <PrimaryButton title="Browse catalog" onPress={() => router.push("/(tabs)")} />
+            </View>
+          }
+        />
+      )}
     </View>
   );
 }

@@ -1,7 +1,7 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { useMemo } from "react";
-import { RefreshControl, StyleSheet, View } from "react-native";
+import { FlatList, Platform, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrowseFilters } from "@/src/components/BrowseFilters";
 import { CollectibleRow } from "@/src/components/CollectibleRow";
@@ -59,43 +59,57 @@ export default function BrowseScreen() {
     [explorer, user, serverConfirmed],
   );
 
+  const renderItem = ({ item }: { item: (typeof explorer.collectibles)[number] }) => {
+    const skuIds = getSkuIdsForCollectible(item.id);
+    const owned = skuIds.reduce((sum, sku) => sum + (ownedBySkuId[sku] ?? 0), 0);
+    const flag =
+      skuIds.map((sku) => tradeFlagBySkuId[sku]).find((f) => f === "iso" || f === "uft") ?? null;
+    return (
+      <CollectibleRow
+        item={item}
+        owned={user ? owned : undefined}
+        tradeFlag={user ? flag : undefined}
+        onPress={() => router.push({ pathname: "/collectible/[id]", params: { id: item.id } })}
+      />
+    );
+  };
+
+  const listEmpty = (
+    <View style={styles.empty}>
+      <AppText variant="subtitle">No matches</AppText>
+      <AppText variant="caption">Try clearing filters or adjusting your search.</AppText>
+    </View>
+  );
+
+  const refreshControl = (
+    <RefreshControl
+      refreshing={collectionStatus === "loading" && Boolean(user)}
+      tintColor={colors.accent}
+      onRefresh={() => undefined}
+    />
+  );
+
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
-      <FlashList
-        data={explorer.collectibles}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={listHeader}
-        refreshControl={
-          <RefreshControl
-            refreshing={collectionStatus === "loading" && Boolean(user)}
-            tintColor={colors.accent}
-            onRefresh={() => undefined}
-          />
-        }
-        renderItem={({ item }) => {
-          const skuIds = getSkuIdsForCollectible(item.id);
-          const owned = skuIds.reduce((sum, sku) => sum + (ownedBySkuId[sku] ?? 0), 0);
-          const flag =
-            skuIds.map((sku) => tradeFlagBySkuId[sku]).find((f) => f === "iso" || f === "uft") ??
-            null;
-          return (
-            <CollectibleRow
-              item={item}
-              owned={user ? owned : undefined}
-              tradeFlag={user ? flag : undefined}
-              onPress={() =>
-                router.push({ pathname: "/collectible/[id]", params: { id: item.id } })
-              }
-            />
-          );
-        }}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <AppText variant="subtitle">No matches</AppText>
-            <AppText variant="caption">Try clearing filters or adjusting your search.</AppText>
-          </View>
-        }
-      />
+      {Platform.OS === "web" ? (
+        <FlatList
+          data={explorer.collectibles}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={listHeader}
+          refreshControl={refreshControl}
+          renderItem={renderItem}
+          ListEmptyComponent={listEmpty}
+        />
+      ) : (
+        <FlashList
+          data={explorer.collectibles}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={listHeader}
+          refreshControl={refreshControl}
+          renderItem={renderItem}
+          ListEmptyComponent={listEmpty}
+        />
+      )}
     </View>
   );
 }

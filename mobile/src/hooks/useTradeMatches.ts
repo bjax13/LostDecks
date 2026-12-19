@@ -4,8 +4,12 @@ import { httpsCallable } from "firebase/functions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { functions } from "../lib/firebase";
 import { DEFAULT_MATCH_PAGE_SIZE } from "../matches/constants";
+import {
+  getRefreshAvailableInSeconds,
+  MATCHES_CACHE_TTL_MS,
+} from "../matches/refreshCooldown";
 
-export const MATCHES_CACHE_TTL_MS = 30_000;
+export { MATCHES_CACHE_TTL_MS, getRefreshAvailableInSeconds };
 
 function normalizeMatchRows(rawMatches) {
   if (!Array.isArray(rawMatches)) return [];
@@ -55,11 +59,6 @@ async function writeMatchesCache(userId, payload, options = {}) {
   } catch {
     // ignore
   }
-}
-
-export function getRefreshAvailableInSeconds(cachedAtMs, nowMs) {
-  if (typeof cachedAtMs !== "number") return 0;
-  return Math.max(0, Math.ceil((MATCHES_CACHE_TTL_MS - (nowMs - cachedAtMs)) / 1000));
 }
 
 export function useTradeMatches(userId, { locationFilter = "off", ready = true } = {}) {

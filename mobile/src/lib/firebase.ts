@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { type FirebaseApp, getApp, getApps, initializeApp } from "firebase/app";
 import {
   type Auth,
+  browserLocalPersistence,
   connectAuthEmulator,
   getAuth,
   // @ts-expect-error RN persistence is exported for React Native targets
@@ -10,6 +11,7 @@ import {
 } from "firebase/auth";
 import { connectFirestoreEmulator, type Firestore, getFirestore } from "firebase/firestore";
 import { connectFunctionsEmulator, type Functions, getFunctions } from "firebase/functions";
+import { Platform } from "react-native";
 
 import { firebaseConfigIsComplete, resolveFirebaseConfig } from "./firebaseConfig";
 
@@ -40,12 +42,20 @@ let functions: Functions | null = null;
 
 if (hasFirebaseConfig) {
   app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-  try {
-    auth = initializeAuth(app, {
-      persistence: getReactNativePersistence(AsyncStorage),
-    });
-  } catch {
-    auth = getAuth(app);
+  if (Platform.OS === "web") {
+    try {
+      auth = initializeAuth(app, { persistence: browserLocalPersistence });
+    } catch {
+      auth = getAuth(app);
+    }
+  } else {
+    try {
+      auth = initializeAuth(app, {
+        persistence: getReactNativePersistence(AsyncStorage),
+      });
+    } catch {
+      auth = getAuth(app);
+    }
   }
   db = getFirestore(app);
   functions = getFunctions(app);
