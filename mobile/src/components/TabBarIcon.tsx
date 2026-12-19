@@ -1,5 +1,5 @@
 import { SymbolView } from "expo-symbols";
-import { Platform, type ColorValue, StyleSheet } from "react-native";
+import { type ColorValue, Platform, StyleSheet } from "react-native";
 import { AppText } from "./ui/AppText";
 
 const webGlyphs = {
@@ -14,7 +14,9 @@ type TabKey = keyof typeof webGlyphs;
 export function TabBarIcon({ name, color }: { name: TabKey; color: ColorValue }) {
   if (Platform.OS === "web") {
     return (
-      <AppText style={[styles.webIcon, color != null ? { color } : null]}>{webGlyphs[name]}</AppText>
+      <AppText style={[styles.webIcon, color != null ? { color } : null]}>
+        {webGlyphs[name]}
+      </AppText>
     );
   }
 
