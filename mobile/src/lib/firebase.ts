@@ -11,6 +11,8 @@ import {
 import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions, type Functions } from "firebase/functions";
 
+import { firebaseConfigIsComplete, resolveFirebaseConfig } from "./firebaseConfig";
+
 export type FirebasePublicConfig = {
   apiKey: string;
   authDomain: string;
@@ -25,17 +27,9 @@ function readEnv(key: string): string {
   return (process.env[key] ?? "").trim();
 }
 
-export const firebaseConfig: FirebasePublicConfig = {
-  apiKey: readEnv("EXPO_PUBLIC_FIREBASE_API_KEY"),
-  authDomain: readEnv("EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN"),
-  projectId: readEnv("EXPO_PUBLIC_FIREBASE_PROJECT_ID"),
-  storageBucket: readEnv("EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET"),
-  messagingSenderId: readEnv("EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID"),
-  appId: readEnv("EXPO_PUBLIC_FIREBASE_APP_ID"),
-  measurementId: readEnv("EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID"),
-};
+export const firebaseConfig: FirebasePublicConfig = resolveFirebaseConfig();
 
-export const hasFirebaseConfig = Object.values(firebaseConfig).every((value) => value.length > 0);
+export const hasFirebaseConfig = firebaseConfigIsComplete(firebaseConfig);
 
 const useEmulators = readEnv("EXPO_PUBLIC_USE_EMULATORS").toLowerCase() === "true";
 

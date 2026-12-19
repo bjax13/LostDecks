@@ -3,10 +3,9 @@ import { router } from "expo-router";
 import { useMemo } from "react";
 import { RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BrowseFilters } from "@/src/components/BrowseFilters";
 import { CollectibleRow } from "@/src/components/CollectibleRow";
-import { FilterChips } from "@/src/components/FilterChips";
 import { SearchField } from "@/src/components/SearchField";
-import { categoryLabels } from "@/src/collectibles/constants";
 import { getSkuIdsForCollectible } from "@/src/data/collectibles";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { useCollectiblesExplorer } from "@/src/hooks/useCollectiblesExplorer";
@@ -15,17 +14,11 @@ import { useUserCollection } from "@/src/hooks/useUserCollection";
 import { colors, spacing } from "@/src/theme/colors";
 import { AppText } from "@/src/components/ui/AppText";
 
-const categoryChips = [
-  { value: "all", label: "All" },
-  ...Object.entries(categoryLabels).map(([value, label]) => ({ value, label })),
-];
-
 export default function BrowseScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { entries, status: collectionStatus } = useUserCollection(user?.uid);
+  const { entries, status: collectionStatus, serverConfirmed } = useUserCollection(user?.uid);
   const { ownedBySkuId, tradeFlagBySkuId } = useOwnedBySku(entries);
-
   const explorer = useCollectiblesExplorer({ tradeFlagBySkuId });
 
   const listHeader = useMemo(
@@ -36,14 +29,33 @@ export default function BrowseScreen() {
           onChangeText={explorer.setSearchTerm}
           placeholder="Search collectibles"
         />
-        <FilterChips chips={categoryChips} value={explorer.categoryFilter} onChange={explorer.setCategoryFilter} />
-        <AppText variant="caption">
+        <BrowseFilters
+          categoryFilter={explorer.categoryFilter}
+          setCategoryFilter={explorer.setCategoryFilter}
+          storyFilter={explorer.storyFilter}
+          setStoryFilter={explorer.setStoryFilter}
+          stories={explorer.stories}
+          subCategoryDisabled={explorer.subCategoryDisabled}
+          rarityFilter={explorer.rarityFilter}
+          setRarityFilter={explorer.setRarityFilter}
+          rarityOptions={explorer.rarityOptions}
+          isPinSubCategory={explorer.isPinSubCategory}
+          tradeStatusFilter={explorer.tradeStatusFilter}
+          setTradeStatusFilter={explorer.setTradeStatusFilter}
+          sortField={explorer.sortField}
+          setSortField={explorer.setSortField}
+          sortDirection={explorer.sortDirection}
+          setSortDirection={explorer.setSortDirection}
+          onReset={explorer.resetFilters}
+        />
+        <AppText variant="caption" style={styles.meta}>
           {explorer.collectibles.length.toLocaleString()} of {explorer.totalCollectibles.toLocaleString()} items
           {user ? "" : " · sign in to track your stash"}
+          {user && !serverConfirmed ? " · offline cache" : ""}
         </AppText>
       </View>
     ),
-    [explorer, user],
+    [explorer, user, serverConfirmed],
   );
 
   return (
@@ -56,9 +68,7 @@ export default function BrowseScreen() {
           <RefreshControl
             refreshing={collectionStatus === "loading" && Boolean(user)}
             tintColor={colors.accent}
-            onRefresh={() => {
-              /* Firestore listener auto-updates */
-            }}
+            onRefresh={() => undefined}
           />
         }
         renderItem={({ item }) => {
@@ -66,18 +76,12 @@ export default function BrowseScreen() {
           const owned = skuIds.reduce((sum, sku) => sum + (ownedBySkuId[sku] ?? 0), 0);
           const flag =
             skuIds.map((sku) => tradeFlagBySkuId[sku]).find((f) => f === "iso" || f === "uft") ?? null;
-
           return (
             <CollectibleRow
               item={item}
               owned={user ? owned : undefined}
               tradeFlag={user ? flag : undefined}
-              onPress={() =>
-                router.push({
-                  pathname: "/collectible/[id]",
-                  params: { id: item.id },
-                })
-              }
+              onPress={() => router.push({ pathname: "/collectible/[id]", params: { id: item.id } })}
             />
           );
         }}
@@ -93,18 +97,8 @@ export default function BrowseScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    gap: spacing.xs,
-  },
-  empty: {
-    padding: spacing.xl,
-    alignItems: "center",
-    gap: spacing.sm,
-  },
+  screen: { flex: 1, backgroundColor: colors.background },
+  header: { paddingTop: spacing.sm, gap: spacing.xs },
+  meta: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
+  empty: { padding: spacing.xl, alignItems: "center", gap: spacing.sm },
 });

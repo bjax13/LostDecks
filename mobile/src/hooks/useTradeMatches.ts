@@ -1,162 +1,198 @@
+// @ts-nocheck — parity with web useTradeMatches; AsyncStorage instead of localStorage.
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { httpsCallable } from "firebase/functions";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { functions } from "../lib/firebase";
+import { DEFAULT_MATCH_PAGE_SIZE } from "../matches/constants";
 
 export const MATCHES_CACHE_TTL_MS = 30_000;
-export const DEFAULT_MATCH_PAGE_SIZE = 10;
 
-export type MatchPileItem = {
-  skuId: string;
-  owned: number;
-  extras: number;
-  tradeFlags?: ("iso" | "uft")[];
-};
-
-export type MatchLane = {
-  id: string;
-  theyCanSend: MatchPileItem[];
-  youCanSend: MatchPileItem[];
-};
-
-export type TradeMatchRow = {
-  userId: string;
-  displayName: string;
-  lanes: MatchLane[];
-};
-
-type FetchState = {
-  loading: boolean;
-  error: Error | null;
-  matches: TradeMatchRow[];
-  callerOptedOut: boolean;
-  refreshAvailableInSeconds: number;
-};
-
-function normalizeMatchRows(raw: unknown): TradeMatchRow[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
+function normalizeMatchRows(rawMatches) {
+  if (!Array.isArray(rawMatches)) return [];
+  return rawMatches
     .map((entry) => ({
       userId: typeof entry?.userId === "string" ? entry.userId : "",
       displayName:
         typeof entry?.displayName === "string" && entry.displayName.trim()
           ? entry.displayName.trim()
           : "Unknown collector",
+      contact: entry?.contact ?? {},
+      location: entry?.location ?? {},
       lanes: Array.isArray(entry?.lanes) ? entry.lanes : [],
     }))
     .filter((entry) => entry.userId && entry.lanes.length > 0);
 }
 
-function cacheKey(userId: string) {
-  return `shardstash:matches:${userId}`;
+function getMatchesCacheKey(userId, { pageSize = DEFAULT_MATCH_PAGE_SIZE, cursor = null, locationFilter = "off" } = {}) {
+  const normalizedCursor = typeof cursor === "string" && cursor.trim() ? cursor.trim() : "start";
+  return `shardstash:matches:${userId}:p${pageSize}:${normalizedCursor}:${locationFilter}`;
 }
 
-export function useTradeMatches(userId: string | null | undefined) {
+async function readMatchesCache(userId, options = {}) {
+  try {
+    const raw = await AsyncStorage.getItem(getMatchesCacheKey(userId, options));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.cachedAtMs) return null;
+    return {
+      ...parsed,
+      matches: normalizeMatchRows(parsed.matches),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function writeMatchesCache(userId, payload, options = {}) {
+  try {
+    await AsyncStorage.setItem(
+      getMatchesCacheKey(userId, options),
+      JSON.stringify({ ...payload, matches: payload.matches }),
+    );
+  } catch {
+    // ignore
+  }
+}
+
+function getRefreshAvailableInSeconds(cachedAtMs, nowMs) {
+  if (typeof cachedAtMs !== "number") return 0;
+  return Math.max(0, Math.ceil((MATCHES_CACHE_TTL_MS - (nowMs - cachedAtMs)) / 1000));
+}
+
+export function useTradeMatches(userId, { locationFilter = "off", ready = true } = {}) {
   const enabled = Boolean(userId && functions);
-  const [state, setState] = useState<FetchState>({
-    loading: enabled,
-    error: null,
-    matches: [],
-    callerOptedOut: false,
-    refreshAvailableInSeconds: 0,
-  });
-  const [cachedAtMs, setCachedAtMs] = useState<number | null>(null);
+  const pageSize = DEFAULT_MATCH_PAGE_SIZE;
+  const [loading, setLoading] = useState(enabled);
+  const [error, setError] = useState(null);
+  const [callerOptedOut, setCallerOptedOut] = useState(false);
+  const [matches, setMatches] = useState([]);
+  const [cachedAtMs, setCachedAtMs] = useState(null);
   const [refreshToken, setRefreshToken] = useState(0);
+  const [skipCache, setSkipCache] = useState(false);
+  const [cursor, setCursor] = useState(null);
+  const [cursorStack, setCursorStack] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [totalOnPage, setTotalOnPage] = useState(0);
 
   const fetchMatches = useMemo(() => {
     if (!functions) return null;
     return httpsCallable(functions, "getTradeMatches");
   }, []);
 
+  const refreshAvailableInSeconds = getRefreshAvailableInSeconds(cachedAtMs, Date.now());
+  const pageIndex = cursorStack.length + 1;
+  const canGoPrevious = cursorStack.length > 0;
+  const canGoNext = hasMore && Boolean(nextCursor);
+
   const reload = useCallback(() => {
-    if (!userId) return;
-    const remaining = cachedAtMs ? MATCHES_CACHE_TTL_MS - (Date.now() - cachedAtMs) : 0;
-    if (remaining > 0) return;
+    if (getRefreshAvailableInSeconds(cachedAtMs, Date.now()) > 0) return;
+    setSkipCache(true);
     setRefreshToken((v) => v + 1);
-  }, [cachedAtMs, userId]);
+  }, [cachedAtMs]);
+
+  const goToNextPage = useCallback(() => {
+    if (!hasMore || !nextCursor) return;
+    setCursorStack((stack) => [...stack, cursor]);
+    setCursor(nextCursor);
+  }, [cursor, hasMore, nextCursor]);
+
+  const goToPreviousPage = useCallback(() => {
+    if (cursorStack.length === 0) return;
+    const previousCursor = cursorStack[cursorStack.length - 1];
+    setCursorStack((stack) => stack.slice(0, -1));
+    setCursor(previousCursor);
+  }, [cursorStack]);
 
   useEffect(() => {
-    if (!enabled || !userId || !fetchMatches) {
-      setState({
-        loading: false,
-        error: null,
-        matches: [],
-        callerOptedOut: false,
-        refreshAvailableInSeconds: 0,
-      });
-      return undefined;
+    if (!enabled || !userId || !ready) {
+      setMatches([]);
+      setLoading(false);
+      return;
+    }
+    if (!fetchMatches) {
+      setError(new Error("Cloud Functions is not configured."));
+      setLoading(false);
+      return;
     }
 
     let cancelled = false;
+    setLoading(true);
+    setError(null);
 
-    async function run() {
-      if (!userId || !fetchMatches) return;
-      setState((prev) => ({ ...prev, loading: true, error: null }));
+    (async () => {
+      const now = Date.now();
+      const cached = await readMatchesCache(userId, { pageSize, cursor, locationFilter });
+      if (!skipCache && cached && now - cached.cachedAtMs < MATCHES_CACHE_TTL_MS) {
+        if (cancelled) return;
+        setCallerOptedOut(Boolean(cached.callerOptedOut));
+        setMatches(cached.matches);
+        setCachedAtMs(cached.cachedAtMs);
+        setNextCursor(cached.nextCursor ?? null);
+        setHasMore(Boolean(cached.hasMore));
+        setTotalOnPage(cached.totalOnPage ?? cached.matches.length);
+        setLoading(false);
+        setSkipCache(false);
+        return;
+      }
+
+      setSkipCache(false);
 
       try {
-        const cacheRaw = await AsyncStorage.getItem(cacheKey(userId));
-        if (cacheRaw) {
-          const parsed = JSON.parse(cacheRaw) as { cachedAtMs?: number; matches?: unknown; callerOptedOut?: boolean };
-          if (parsed.cachedAtMs && Date.now() - parsed.cachedAtMs < MATCHES_CACHE_TTL_MS) {
-            if (!cancelled) {
-              setCachedAtMs(parsed.cachedAtMs);
-              setState({
-                loading: false,
-                error: null,
-                matches: normalizeMatchRows(parsed.matches),
-                callerOptedOut: Boolean(parsed.callerOptedOut),
-                refreshAvailableInSeconds: Math.ceil(
-                  (MATCHES_CACHE_TTL_MS - (Date.now() - parsed.cachedAtMs)) / 1000,
-                ),
-              });
-            }
-            return;
-          }
-        }
-
-        const result = await fetchMatches({
-          pageSize: DEFAULT_MATCH_PAGE_SIZE,
-          locationFilter: "off",
-        });
-        const data = result.data as {
-          matches?: unknown;
-          callerOptedOut?: boolean;
-          cachedAtMs?: number;
+        const response = await fetchMatches({ pageSize, cursor, locationFilter });
+        const data = response?.data ?? {};
+        const payload = {
+          cachedAtMs: Date.now(),
+          callerOptedOut: Boolean(data.callerOptedOut),
+          matches: normalizeMatchRows(data.matches),
+          pageSize: data.pageSize ?? pageSize,
+          nextCursor: data.nextCursor ?? null,
+          hasMore: Boolean(data.hasMore),
+          totalOnPage: data.totalOnPage ?? normalizeMatchRows(data.matches).length,
         };
-        const now = data.cachedAtMs ?? Date.now();
-        const matches = normalizeMatchRows(data.matches);
-        await AsyncStorage.setItem(
-          cacheKey(userId),
-          JSON.stringify({ cachedAtMs: now, matches, callerOptedOut: Boolean(data.callerOptedOut) }),
-        );
-        if (!cancelled) {
-          setCachedAtMs(now);
-          setState({
-            loading: false,
-            error: null,
-            matches,
-            callerOptedOut: Boolean(data.callerOptedOut),
-            refreshAvailableInSeconds: Math.ceil(MATCHES_CACHE_TTL_MS / 1000),
-          });
-        }
+        if (cancelled) return;
+        setCallerOptedOut(payload.callerOptedOut);
+        setMatches(payload.matches);
+        setCachedAtMs(payload.cachedAtMs);
+        setNextCursor(payload.nextCursor);
+        setHasMore(payload.hasMore);
+        setTotalOnPage(payload.totalOnPage);
+        setLoading(false);
+        await writeMatchesCache(userId, payload, { pageSize, cursor, locationFilter });
       } catch (err) {
-        if (!cancelled) {
-          setState({
-            loading: false,
-            error: err as Error,
-            matches: [],
-            callerOptedOut: false,
-            refreshAvailableInSeconds: 0,
-          });
-        }
+        if (cancelled) return;
+        const rateLimited =
+          err?.code === "functions/resource-exhausted" || err?.code === "resource-exhausted";
+        setError(
+          new Error(
+            rateLimited
+              ? "You're refreshing too fast, try again in a few seconds"
+              : "Could not load matches right now.",
+          ),
+        );
+        setLoading(false);
       }
-    }
+    })();
 
-    void run();
     return () => {
       cancelled = true;
     };
-  }, [enabled, userId, fetchMatches, refreshToken]);
+  }, [enabled, userId, ready, fetchMatches, pageSize, cursor, locationFilter, refreshToken, skipCache]);
 
-  return { ...state, reload };
+  return {
+    loading,
+    error,
+    matches,
+    callerOptedOut,
+    refreshAvailableInSeconds,
+    reload,
+    goToNextPage,
+    goToPreviousPage,
+    canGoNext,
+    canGoPrevious,
+    pageIndex,
+    hasMore,
+    totalOnPage,
+    locationFilter,
+  };
 }

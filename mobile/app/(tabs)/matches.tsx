@@ -1,10 +1,26 @@
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  RefreshControl,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from "react-native";
+import { FilterChips } from "@/src/components/FilterChips";
+import { SearchField } from "@/src/components/SearchField";
+import { ErrorBanner } from "@/src/components/ErrorBanner";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { AppText } from "@/src/components/ui/AppText";
+import { SITE_NAME, SITE_URL } from "@/src/brand";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { getSkuRecord } from "@/src/data/collectibles";
+import { useMatchesExplorer } from "@/src/hooks/useMatchesExplorer";
 import { useTradeMatches } from "@/src/hooks/useTradeMatches";
+import { useUserPreferences } from "@/src/hooks/useUserPreferences";
+import { matchLaneLabels, LOCATION_FILTER_OPTIONS } from "@/src/matches/constants";
 import { colors, spacing } from "@/src/theme/colors";
 
 function formatSkuLabel(skuId: string) {
@@ -17,9 +33,20 @@ function formatSkuLabel(skuId: string) {
 
 export default function MatchesScreen() {
   const { user, loading: authLoading } = useAuth();
-  const { loading, error, matches, callerOptedOut, refreshAvailableInSeconds, reload } = useTradeMatches(
-    user?.uid,
-  );
+  const [locationFilter, setLocationFilter] = useState<(typeof LOCATION_FILTER_OPTIONS)[number]["value"]>("off");
+  const trade = useTradeMatches(user?.uid, { locationFilter, ready: Boolean(user) });
+  const explorer = useMatchesExplorer({ matches: trade.matches });
+  const { preferences } = useUserPreferences(user?.uid);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  const shareTradeList = async () => {
+    const shareId = preferences.publicShareId?.trim();
+    const url = shareId ? `${SITE_URL}/t/${shareId}` : SITE_URL;
+    const message = shareId
+      ? `My ${SITE_NAME} trade list: ${url}`
+      : `Browse my ${SITE_NAME} collection — open ${SITE_URL} and sign in to share a public trade link from Account.`;
+    await Share.share({ message, url });
+  };
 
   if (authLoading) {
     return (
@@ -32,79 +59,85 @@ export default function MatchesScreen() {
   if (!user) {
     return (
       <View style={styles.centered}>
-        <AppText variant="subtitle" style={styles.centerText}>
-          Sign in to view trade matches
-        </AppText>
-        <AppText variant="caption" style={styles.centerText}>
-          Matches use the same `getTradeMatches` Cloud Function as the web app.
-        </AppText>
+        <AppText variant="subtitle">Sign in to view trade matches</AppText>
         <PrimaryButton title="Sign in" onPress={() => router.push("/auth/login")} />
       </View>
     );
   }
+
+  const locationChips = LOCATION_FILTER_OPTIONS.map((o) => ({ value: o.value, label: o.label }));
 
   return (
     <ScrollView
       contentContainerStyle={styles.content}
       refreshControl={
         <RefreshControl
-          refreshing={loading}
-          onRefresh={reload}
+          refreshing={trade.loading}
+          onRefresh={trade.reload}
           tintColor={colors.accent}
-          enabled={refreshAvailableInSeconds <= 0}
+          enabled={trade.refreshAvailableInSeconds <= 0}
         />
       }
     >
-      {loading && matches.length === 0 ? (
-        <View style={styles.centeredInline}>
-          <ActivityIndicator color={colors.accent} />
-          <AppText variant="caption">Finding matches…</AppText>
-        </View>
+      <View style={styles.toolbar}>
+        <SearchField value={explorer.searchTerm} onChangeText={explorer.setSearchTerm} placeholder="Search collectors or SKUs" />
+        <FilterChips chips={locationChips} value={locationFilter} onChange={(v) => setLocationFilter(v as typeof locationFilter)} />
+        <FilterChips
+          chips={[
+            { value: "all", label: "All lanes" },
+            { value: "dun", label: "Dun" },
+            { value: "foil", label: "Foil" },
+            { value: "pins", label: "Pins" },
+          ]}
+          value={explorer.laneFilter}
+          onChange={explorer.setLaneFilter}
+        />
+        <PrimaryButton title="Share my trade list" variant="ghost" onPress={() => void shareTradeList()} />
+      </View>
+
+      {trade.error ? <ErrorBanner message={(trade.error as Error).message} /> : null}
+      {trade.callerOptedOut ? (
+        <AppText variant="body" style={styles.banner}>
+          Include me in Matches is off — enable it under Account.
+        </AppText>
       ) : null}
 
-      {error ? (
-        <View style={styles.banner}>
-          <AppText variant="label">Could not load matches</AppText>
-          <AppText variant="caption">{error.message}</AppText>
-        </View>
+      {trade.loading && explorer.matches.length === 0 ? (
+        <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} />
       ) : null}
 
-      {callerOptedOut ? (
-        <View style={styles.banner}>
-          <AppText variant="body">
-            You opted out of Matches on the web. Turn on &quot;Include me in Matches&quot; in Account settings
-            on shardstash.web.app to appear here.
-          </AppText>
-        </View>
+      {explorer.matches.length === 0 && !trade.loading ? (
+        <AppText variant="caption" style={styles.centerText}>
+          No matches on this page. Mark ISO/UFT items and add extras to your stash.
+        </AppText>
       ) : null}
 
-      {matches.length === 0 && !loading && !error ? (
-        <View style={styles.centeredInline}>
-          <AppText variant="subtitle">No matches yet</AppText>
-          <AppText variant="caption" style={styles.centerText}>
-            Mark items ISO or UFT and add extras to your stash. Matches refresh every 30 seconds.
-          </AppText>
-        </View>
-      ) : null}
+      <AppText variant="caption">
+        Page {trade.pageIndex} · {explorer.matches.length} of {explorer.totalListed} collectors (filtered)
+      </AppText>
 
-      {matches.map((match) => (
+      {explorer.matches.map((match) => (
         <View key={match.userId} style={styles.card}>
-          <AppText variant="subtitle">{match.displayName}</AppText>
-          {match.lanes.map((lane) => (
+          <Pressable onPress={() => setExpanded(expanded === match.userId ? null : match.userId)}>
+            <AppText variant="subtitle">
+              {match.displayName} {expanded === match.userId ? "▾" : "▸"}
+            </AppText>
+          </Pressable>
+          {(expanded === match.userId ? match.lanes : match.lanes.slice(0, 1)).map((lane: { id: string; theyCanSend: { skuId: string; extras: number }[]; youCanSend: { skuId: string; owned: number }[] }) => (
             <View key={lane.id} style={styles.lane}>
-              <AppText variant="label">Lane · {lane.id}</AppText>
+              <AppText variant="label">{matchLaneLabels[lane.id] ?? lane.id}</AppText>
               <AppText variant="caption">They can send you</AppText>
-              {lane.theyCanSend.map((item) => (
-                <AppText key={`they-${item.skuId}`} variant="body">
+              {lane.theyCanSend.map((item: { skuId: string; extras: number }) => (
+                <AppText key={`t-${item.skuId}`} variant="body">
                   · {formatSkuLabel(item.skuId)} ({item.extras} extra{item.extras === 1 ? "" : "s"})
                 </AppText>
               ))}
               <AppText variant="caption" style={{ marginTop: spacing.sm }}>
                 You can send them
               </AppText>
-              {lane.youCanSend.map((item) => (
-                <AppText key={`you-${item.skuId}`} variant="body">
-                  · {formatSkuLabel(item.skuId)} (you own {item.owned})
+              {lane.youCanSend.map((item: { skuId: string; owned: number }) => (
+                <AppText key={`y-${item.skuId}`} variant="body">
+                  · {formatSkuLabel(item.skuId)} (own {item.owned})
                 </AppText>
               ))}
             </View>
@@ -112,9 +145,13 @@ export default function MatchesScreen() {
         </View>
       ))}
 
-      {refreshAvailableInSeconds > 0 ? (
-        <AppText variant="caption" style={styles.cooldown}>
-          Refresh available in {refreshAvailableInSeconds}s
+      <View style={styles.pager}>
+        <PrimaryButton title="Previous" variant="ghost" disabled={!trade.canGoPrevious} onPress={trade.goToPreviousPage} />
+        <PrimaryButton title="Next" variant="ghost" disabled={!trade.canGoNext} onPress={trade.goToNextPage} />
+      </View>
+      {trade.refreshAvailableInSeconds > 0 ? (
+        <AppText variant="caption" style={styles.centerText}>
+          Refresh in {trade.refreshAvailableInSeconds}s
         </AppText>
       ) : null}
     </ScrollView>
@@ -122,25 +159,9 @@ export default function MatchesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.md,
-    gap: spacing.md,
-    paddingBottom: spacing.xl,
-  },
-  centered: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.lg,
-    gap: spacing.md,
-    backgroundColor: colors.background,
-  },
-  centeredInline: {
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.lg,
-  },
-  centerText: { textAlign: "center" },
+  content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.lg, gap: spacing.md },
+  toolbar: { gap: spacing.sm },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
@@ -149,18 +170,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
   },
-  lane: {
-    marginTop: spacing.sm,
-    gap: 4,
-  },
-  banner: {
-    backgroundColor: colors.warningBg,
-    padding: spacing.md,
-    borderRadius: 10,
-    gap: spacing.xs,
-  },
-  cooldown: {
-    textAlign: "center",
-    marginTop: spacing.sm,
-  },
+  lane: { gap: 4, marginTop: spacing.xs },
+  banner: { backgroundColor: colors.warningBg, padding: spacing.md, borderRadius: 8 },
+  centerText: { textAlign: "center" },
+  pager: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
 });

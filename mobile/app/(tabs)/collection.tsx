@@ -1,61 +1,57 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { useMemo } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, RefreshControl, StyleSheet, View } from "react-native";
+import { CollectionProgress } from "@/src/components/CollectionProgress";
 import { CollectibleRow } from "@/src/components/CollectibleRow";
+import { ErrorBanner } from "@/src/components/ErrorBanner";
+import { FilterChips } from "@/src/components/FilterChips";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
+import { summarizeRawCollectionEntries, decorateCollectionEntries } from "@/src/collectibles/collectionSummary";
 import { useAuth } from "@/src/contexts/AuthContext";
-import { getCollectibleRecord, getSkuRecord } from "@/src/data/collectibles";
-import { resolveCollectionEntrySkuId } from "@/src/lib/collectionEntrySku";
-import { normalizeTradeFlag } from "@/src/lib/tradeFlag";
-import { useOwnedBySku } from "@/src/hooks/useOwnedBySku";
+import { getCollectibleRecord } from "@/src/data/collectibles";
+import { entryMatchesTradeStatus } from "@/src/lib/tradeFlag";
 import { useUserCollection } from "@/src/hooks/useUserCollection";
 import { colors, spacing } from "@/src/theme/colors";
 import { AppText } from "@/src/components/ui/AppText";
-import type { CollectionEntry } from "@/src/types/collection";
+import { useState } from "react";
 
-type StashRow = {
-  entry: CollectionEntry;
-  collectibleId: string;
-  owned: number;
-  tradeFlag: string | null;
-};
-
-function buildStashRows(entries: CollectionEntry[]): StashRow[] {
-  const byCollectible = new Map<string, StashRow>();
-
-  for (const entry of entries) {
-    const skuId = resolveCollectionEntrySkuId(entry);
-    if (!skuId) continue;
-    const sku = getSkuRecord(skuId);
-    const collectible = sku?.card ?? getCollectibleRecord(entry.cardId ?? skuId);
-    const collectibleId = collectible?.id ?? entry.cardId ?? skuId;
-    const existing = byCollectible.get(collectibleId);
-    const owned = entry.quantity ?? 0;
-    const flag = normalizeTradeFlag(entry.tradeFlag);
-    if (!existing) {
-      byCollectible.set(collectibleId, {
-        entry,
-        collectibleId,
-        owned,
-        tradeFlag: flag,
-      });
-    } else {
-      existing.owned += owned;
-      if (flag === "iso") existing.tradeFlag = "iso";
-      else if (flag && !existing.tradeFlag) existing.tradeFlag = flag;
-    }
-  }
-
-  return Array.from(byCollectible.values()).sort((a, b) => a.collectibleId.localeCompare(b.collectibleId));
-}
+const tradeChips = [
+  { value: "all", label: "All" },
+  { value: "iso", label: "ISO" },
+  { value: "uft", label: "UFT" },
+  { value: "flagged", label: "Flagged" },
+];
 
 export default function CollectionScreen() {
   const { user, loading: authLoading } = useAuth();
-  const { entries, status, error } = useUserCollection(user?.uid);
-  const { tradeFlagBySkuId } = useOwnedBySku(entries);
+  const { entries, status, error, serverConfirmed } = useUserCollection(user?.uid);
+  const [tradeFilter, setTradeFilter] = useState("all");
+  const [refreshing, setRefreshing] = useState(false);
 
-  const rows = useMemo(() => buildStashRows(entries), [entries]);
+  const decorated = useMemo(() => decorateCollectionEntries(entries), [entries]);
+  const summary = useMemo(() => summarizeRawCollectionEntries(entries), [entries]);
+
+  const rows = useMemo(() => {
+    const filtered = decorated.filter((entry: { tradeFlag?: string | null }) =>
+      entryMatchesTradeStatus(entry.tradeFlag, tradeFilter),
+    );
+    const byCollectible = new Map();
+    for (const entry of filtered) {
+      const card = getCollectibleRecord(entry.cardId ?? "");
+      const id = card?.id ?? entry.cardId;
+      if (!id) continue;
+      const existing = byCollectible.get(id);
+      if (!existing) {
+        byCollectible.set(id, { id, owned: entry.quantity, flag: entry.tradeFlag, card });
+      } else {
+        existing.owned += entry.quantity;
+        if (entry.tradeFlag === "iso") existing.flag = "iso";
+        else if (entry.tradeFlag && !existing.flag) existing.flag = entry.tradeFlag;
+      }
+    }
+    return [...byCollectible.values()].sort((a, b) => a.id.localeCompare(b.id));
+  }, [decorated, tradeFilter]);
 
   if (authLoading) {
     return (
@@ -71,63 +67,51 @@ export default function CollectionScreen() {
         <AppText variant="subtitle" style={styles.centerText}>
           Sign in to manage your stash
         </AppText>
-        <AppText variant="caption" style={styles.centerText}>
-          Browse the catalog as a guest, then sign in to sync with the same Firestore collection as the web app.
-        </AppText>
         <PrimaryButton title="Sign in" onPress={() => router.push("/auth/login")} />
-      </View>
-    );
-  }
-
-  if (status === "loading") {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color={colors.accent} />
-        <AppText variant="caption">Loading your collection…</AppText>
-      </View>
-    );
-  }
-
-  if (status === "error") {
-    return (
-      <View style={styles.centered}>
-        <AppText variant="subtitle">Could not load collection</AppText>
-        <AppText variant="caption">{error?.message ?? "Unknown error"}</AppText>
       </View>
     );
   }
 
   return (
     <View style={styles.screen}>
+      {status === "error" ? <ErrorBanner message={error?.message ?? "Could not load collection"} /> : null}
+      {!serverConfirmed && status === "ready" ? (
+        <AppText variant="caption" style={styles.offline}>
+          Showing cached data — connect to sync with the server.
+        </AppText>
+      ) : null}
       <FlashList
         data={rows}
-        keyExtractor={(row) => row.collectibleId}
+        keyExtractor={(row) => row.id}
         ListHeaderComponent={
-          <View style={styles.header}>
-            <AppText variant="caption">{rows.length.toLocaleString()} items in your stash</AppText>
+          <View>
+            <CollectionProgress summary={summary} />
+            <FilterChips chips={tradeChips} value={tradeFilter} onChange={setTradeFilter} />
           </View>
         }
-        renderItem={({ item }) => {
-          const collectible = getCollectibleRecord(item.collectibleId);
-          if (!collectible) return null;
-          return (
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing || status === "loading"}
+            tintColor={colors.accent}
+            onRefresh={() => {
+              setRefreshing(true);
+              setTimeout(() => setRefreshing(false), 600);
+            }}
+          />
+        }
+        renderItem={({ item }) =>
+          item.card ? (
             <CollectibleRow
-              item={collectible}
+              item={item.card}
               owned={item.owned}
-              tradeFlag={item.tradeFlag ?? tradeFlagBySkuId[item.collectibleId]}
-              onPress={() =>
-                router.push({
-                  pathname: "/collectible/[id]",
-                  params: { id: item.collectibleId },
-                })
-              }
+              tradeFlag={item.flag}
+              onPress={() => router.push({ pathname: "/collectible/[id]", params: { id: item.id } })}
             />
-          );
-        }}
+          ) : null
+        }
         ListEmptyComponent={
           <View style={styles.centered}>
             <AppText variant="subtitle">Your stash is empty</AppText>
-            <AppText variant="caption">Browse collectibles and tap + on an item to add it.</AppText>
             <PrimaryButton title="Browse catalog" onPress={() => router.push("/(tabs)")} />
           </View>
         }
@@ -138,14 +122,13 @@ export default function CollectionScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { padding: spacing.md },
   centered: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: spacing.lg,
     gap: spacing.md,
-    backgroundColor: colors.background,
   },
   centerText: { textAlign: "center" },
+  offline: { textAlign: "center", padding: spacing.sm, color: colors.warningFg },
 });

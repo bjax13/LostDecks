@@ -1,44 +1,35 @@
 # ShardStash Mobile (Expo)
 
-iOS-first React Native companion for [ShardStash](https://shardstash.web.app/), sharing the same Firebase project, Firestore `collections` schema, and `getTradeMatches` Cloud Function as the Vite web app in `frontend/`.
+iOS-first React Native companion for [ShardStash](https://shardstash.web.app/), sharing Firebase Auth, Firestore `collections`, `userPreferences`, and the `getTradeMatches` Cloud Function with the web app.
 
-## Stack
+## Zero-config Firebase (development)
 
-- Expo SDK 58 + Expo Router (file-based tabs + stack)
-- TypeScript
-- Firebase JS SDK with **AsyncStorage** auth persistence (no `GoogleService-Info.plist` required for email/password)
-- `@shopify/flash-list` for catalog and stash lists
-- Pin photos loaded from production Hosting (`/pin-images/…` on `shardstash.web.app`)
+`mobile/src/config/firebase.public.json` ships the **public** Web SDK config for project `storydeck-16` (sourced from Hosting `__/firebase/init.json`, with `authDomain` set to `shardstash.web.app`). `npx expo start` works without a `.env` file.
+
+Override any value with `EXPO_PUBLIC_FIREBASE_*` in `mobile/.env` (see `.env.example`). Emulator mode: `EXPO_PUBLIC_USE_EMULATORS=true`.
+
+## Catalog sync
+
+Catalog JSON is copied from `frontend/src/storyData/`. After web catalog changes:
+
+```bash
+cd mobile && npm run sync-catalog
+```
+
+Commit updated files under `mobile/src/storyData/` when the script reports changes.
 
 ## Setup
 
 ```bash
 cd mobile
 npm install
-cp .env.example .env
-# Fill EXPO_PUBLIC_FIREBASE_* from Firebase console (Web app config) or copy from frontend/.env with EXPO_PUBLIC_ prefix
 ```
-
-For the **Firebase Emulator Suite** (optional), set `EXPO_PUBLIC_USE_EMULATORS=true` and the host/port variables in `.env` to match `frontend/.env.emulator.example`.
 
 ## Run (macOS / iOS Simulator)
 
 ```bash
-cd mobile
-npx expo start
-# Press `i` for iOS Simulator, or scan QR with Expo Go
-```
-
-Development build (closer to production, native modules):
-
-```bash
-npx expo run:ios
-```
-
-Android (cross-platform):
-
-```bash
-npx expo run:android
+npx expo start        # press i for Simulator, or Expo Go
+npx expo run:ios      # dev client build
 ```
 
 ## Verify (CI / Linux)
@@ -46,51 +37,42 @@ npx expo run:android
 ```bash
 cd mobile
 npm run typecheck
-npm run lint          # alias of typecheck
-npm test
-npm run export:ios    # Metro iOS bundle — must complete without resolution errors
+npm test                 # 15 tests — unit + component (Jest + RNTL stack)
+npm run doctor           # expo-doctor (20/20)
+npm run export:ios       # Metro iOS bundle smoke test
+npm run sync-catalog     # ensure storyData matches frontend
 ```
 
-## Features in this port
+From repo root: `cd frontend && npm test -- --run` (web regression).
 
-| Area | Status |
+## Features
+
+| Area | Mobile |
 |------|--------|
-| Browse / search / category filters | Catalog index + filters |
-| Item detail | Quantities, ISO / UFT flags |
-| Stash (collection) | Live Firestore `collections` listener |
-| Matches | `getTradeMatches` callable + 30s AsyncStorage cache |
-| Auth | Email/password; guest browse |
-| Account | Session + Firebase config status |
+| Browse | Search, category/series/rarity/trade filters, sort + direction |
+| Stash | Progress bars (stories/heralds/pins), ISO/UFT counts, trade filter |
+| Item detail | Optimistic qty + ISO/UFT with haptics, rollback error banner |
+| Matches | Pagination, location filter, lane/search/sort explorer, native share sheet |
+| Account | Display name, matching opt-in, password reset, web links |
 
-Not yet in the native app (use web or a follow-up): admin, AI photo import, bulk tools, PostHog, App Check, full match location filters, public trade list URLs, Google/Apple native sign-in.
+**Still web-first:** match lanes/keep/contact/location editors, admin, AI import, bulk tools, PostHog, App Check, native Google/Apple sign-in.
 
-## Native sign-in (later)
+## macOS / TestFlight checklist
 
-Email/password works out of the box. For **Google** or **Apple** on device:
+- [ ] `npx expo run:ios` — sign in, stash qty, ISO/UFT sync with web
+- [ ] Matches with Account “Include me in Matches” enabled
+- [ ] Share trade list (`Share` uses `/t/{publicShareId}` when set on web)
+- [ ] EAS Build + production env if overriding Firebase
+- [ ] App Store privacy (Firebase Auth / Firestore)
 
-1. Add iOS bundle id `app.shardstash.mobile` in Firebase + Apple Developer.
-2. Download `GoogleService-Info.plist` and configure URL schemes / `expo-auth-session` (or `@react-native-google-signin/google-signin`).
-3. Enable Apple Sign In capability and Firebase Apple provider.
-
-## TestFlight / App Store checklist (macOS follow-up)
-
-- [ ] `npx expo run:ios` on Apple Silicon Mac
-- [ ] Sign in against production Firebase with a test account
-- [ ] Add/remove stash items; confirm web app sees the same Firestore rows
-- [ ] Open Matches when opted in on web Account settings
-- [ ] EAS Build: `eas build --platform ios` with production env secrets
-- [ ] App Store privacy nutrition labels (Firebase Auth / Firestore)
-
-## Repo layout
+## Layout
 
 ```
 mobile/
   app/                 Expo Router screens
-  src/
-    data/              Catalog (bundled JSON from web `storyData`)
-    hooks/             Firestore + explorer hooks
-    services/          Collection mutations (same shapes as web)
-    lib/               Firebase, trade flags, SKU helpers
+  scripts/sync-catalog.mjs
+  src/config/          firebase.public.json
+  src/collectibles/    filters, collection summary / progress
+  src/collection/      optimistic overlay helpers
+  src/hooks/           Firestore, matches, preferences, collection actions
 ```
-
-Web app in `frontend/` is unchanged by this package; run web CI from the repo root as before.

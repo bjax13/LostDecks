@@ -29,6 +29,7 @@ type AuthContextValue = {
   register: (email: string, password: string, profile?: { displayName?: string }) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  updateDisplayName: (displayName: string) => Promise<void>;
   clearError: () => void;
 };
 
@@ -143,6 +144,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
   }, [clearError]);
 
+  const updateDisplayName = useCallback(async (displayName: string) => {
+    if (!auth?.currentUser) {
+      throw new Error("Sign in to update your profile.");
+    }
+    clearError();
+    const trimmed = displayName.trim();
+    if (!trimmed) throw new Error("Display name cannot be empty.");
+    await updateProfile(auth.currentUser, { displayName: trimmed });
+  }, [clearError]);
+
   const resetPassword = useCallback(
     async (email: string) => {
       if (!auth) {
@@ -173,9 +184,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       resetPassword,
+      updateDisplayName,
       clearError,
     }),
-    [user, loading, isAdmin, adminLoading, error, login, register, logout, resetPassword, clearError],
+    [user, loading, isAdmin, adminLoading, error, login, register, logout, resetPassword, updateDisplayName, clearError],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
