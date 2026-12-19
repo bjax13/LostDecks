@@ -1,0 +1,25 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "exclude": [
+    "components/EditScreenInfo.tsx",
+    "components/ExternalLink.tsx",
+    "components/StyledText.tsx",
+    "components/Themed.tsx",
+    "**/*.test.ts",
+    "**/*.test.tsx"
+  ]
+}

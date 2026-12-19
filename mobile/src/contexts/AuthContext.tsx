@@ -1,0 +1,190 @@
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+  updateProfile,
+  type User,
+} from "firebase/auth";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { auth, hasFirebaseConfig } from "../lib/firebase";
+
+type AuthContextValue = {
+  user: User | null;
+  loading: boolean;
+  isAdmin: boolean;
+  adminLoading: boolean;
+  error: Error | null;
+  hasFirebaseConfig: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (email: string, password: string, profile?: { displayName?: string }) => Promise<void>;
+  logout: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  clearError: () => void;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+
+  useEffect(() => {
+    if (!auth) {
+      setUser(null);
+      setIsAdmin(false);
+      setAdminLoading(false);
+      setLoading(false);
+      return undefined;
+    }
+
+    let request = 0;
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      const current = ++request;
+      setUser(firebaseUser);
+      setLoading(false);
+
+      if (!firebaseUser?.getIdTokenResult) {
+        setIsAdmin(false);
+        setAdminLoading(false);
+        return;
+      }
+
+      setAdminLoading(true);
+      firebaseUser
+        .getIdTokenResult(true)
+        .then((result) => {
+          if (current !== request) return;
+          setIsAdmin(result?.claims?.admin === true);
+        })
+        .catch((err) => {
+          console.error("Failed to read admin claim", err);
+          if (current !== request) return;
+          setIsAdmin(false);
+        })
+        .finally(() => {
+          if (current !== request) return;
+          setAdminLoading(false);
+        });
+    });
+
+    return () => {
+      request += 1;
+      unsubscribe();
+    };
+  }, []);
+
+  const handleError = useCallback((err: Error) => {
+    console.error("Firebase auth error", err);
+    setError(err);
+  }, []);
+
+  const clearError = useCallback(() => setError(null), []);
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      if (!auth) {
+        const err = new Error(
+          "Authentication is not configured. Set EXPO_PUBLIC_FIREBASE_* in mobile/.env.",
+        );
+        handleError(err);
+        throw err;
+      }
+      clearError();
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        handleError(err as Error);
+        throw err;
+      }
+    },
+    [clearError, handleError],
+  );
+
+  const register = useCallback(
+    async (email: string, password: string, profile: { displayName?: string } = {}) => {
+      if (!auth) {
+        const err = new Error(
+          "Authentication is not configured. Set EXPO_PUBLIC_FIREBASE_* in mobile/.env.",
+        );
+        handleError(err);
+        throw err;
+      }
+      clearError();
+      try {
+        const credential = await createUserWithEmailAndPassword(auth, email, password);
+        const displayName = profile.displayName?.trim();
+        if (displayName) {
+          await updateProfile(credential.user, { displayName });
+        }
+      } catch (err) {
+        handleError(err as Error);
+        throw err;
+      }
+    },
+    [clearError, handleError],
+  );
+
+  const logout = useCallback(async () => {
+    if (!auth) return;
+    clearError();
+    await signOut(auth);
+  }, [clearError]);
+
+  const resetPassword = useCallback(
+    async (email: string) => {
+      if (!auth) {
+        const err = new Error("Authentication is not configured.");
+        handleError(err);
+        throw err;
+      }
+      clearError();
+      try {
+        await sendPasswordResetEmail(auth, email);
+      } catch (err) {
+        handleError(err as Error);
+        throw err;
+      }
+    },
+    [clearError, handleError],
+  );
+
+  const value = useMemo(
+    () => ({
+      user,
+      loading,
+      isAdmin,
+      adminLoading,
+      error,
+      hasFirebaseConfig,
+      login,
+      register,
+      logout,
+      resetPassword,
+      clearError,
+    }),
+    [user, loading, isAdmin, adminLoading, error, login, register, logout, resetPassword, clearError],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) {
+    throw new Error("useAuth must be used within AuthProvider");
+  }
+  return ctx;
+}

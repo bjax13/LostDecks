@@ -1,0 +1,70 @@
+import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { useEffect, useRef, useState } from "react";
+import { db } from "../lib/firebase";
+import type { CollectionEntry, UserCollectionStatus } from "../types/collection";
+
+function createInitialState(ownerUid: string | null | undefined) {
+  if (!ownerUid) {
+    return { entries: [] as CollectionEntry[], status: "idle" as UserCollectionStatus, error: null as Error | null, serverConfirmed: false };
+  }
+  return { entries: [] as CollectionEntry[], status: "loading" as UserCollectionStatus, error: null as Error | null, serverConfirmed: false };
+}
+
+export function useUserCollection(ownerUid: string | null | undefined) {
+  const subscribedOwnerUidRef = useRef<string | null>(null);
+  const [{ entries, status, error, serverConfirmed }, setState] = useState(() =>
+    createInitialState(ownerUid),
+  );
+
+  useEffect(() => {
+    if (!ownerUid || !db) {
+      subscribedOwnerUidRef.current = null;
+      setState({ entries: [], status: "idle", error: null, serverConfirmed: false });
+      return undefined;
+    }
+
+    const ownerChanged = subscribedOwnerUidRef.current !== ownerUid;
+    subscribedOwnerUidRef.current = ownerUid;
+
+    if (ownerChanged) {
+      setState({ entries: [], status: "loading", error: null, serverConfirmed: false });
+    }
+
+    const collectionRef = collection(db, "collections");
+    const collectionQuery = query(collectionRef, where("ownerUid", "==", ownerUid));
+
+    const unsubscribe = onSnapshot(
+      collectionQuery,
+      { includeMetadataChanges: true },
+      (snapshot) => {
+        const nextEntries = snapshot.docs.map(
+          (docSnap) =>
+            ({
+              ...docSnap.data(),
+              id: docSnap.id,
+            }) as CollectionEntry,
+        );
+        const fromServer = snapshot.metadata?.fromCache === false;
+        setState((previous) => ({
+          entries: nextEntries,
+          status: "ready",
+          error: null,
+          serverConfirmed: fromServer ? true : previous.serverConfirmed,
+        }));
+      },
+      (err) => {
+        console.error("Failed to load collection entries", err);
+        setState((previous) => ({
+          entries: previous.entries,
+          status: "error",
+          error: err as Error,
+          serverConfirmed: previous.serverConfirmed,
+        }));
+      },
+    );
+
+    return () => unsubscribe();
+  }, [ownerUid]);
+
+  return { entries, status, error, serverConfirmed };
+}
