@@ -6,13 +6,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrowseFilters } from "@/src/components/BrowseFilters";
 import { CollectibleRow } from "@/src/components/CollectibleRow";
 import { SearchField } from "@/src/components/SearchField";
-import { getSkuIdsForCollectible } from "@/src/data/collectibles";
+import { AppText } from "@/src/components/ui/AppText";
 import { useAuth } from "@/src/contexts/AuthContext";
+import { getSkuIdsForCollectible } from "@/src/data/collectibles";
 import { useCollectiblesExplorer } from "@/src/hooks/useCollectiblesExplorer";
 import { useOwnedBySku } from "@/src/hooks/useOwnedBySku";
 import { useUserCollection } from "@/src/hooks/useUserCollection";
 import { colors, spacing } from "@/src/theme/colors";
-import { AppText } from "@/src/components/ui/AppText";
 
 export default function BrowseScreen() {
   const insets = useSafeAreaInsets();
@@ -49,7 +49,8 @@ export default function BrowseScreen() {
           onReset={explorer.resetFilters}
         />
         <AppText variant="caption" style={styles.meta}>
-          {explorer.collectibles.length.toLocaleString()} of {explorer.totalCollectibles.toLocaleString()} items
+          {explorer.collectibles.length.toLocaleString()} of{" "}
+          {explorer.totalCollectibles.toLocaleString()} items
           {user ? "" : " · sign in to track your stash"}
           {user && !serverConfirmed ? " · offline cache" : ""}
         </AppText>
@@ -75,13 +76,16 @@ export default function BrowseScreen() {
           const skuIds = getSkuIdsForCollectible(item.id);
           const owned = skuIds.reduce((sum, sku) => sum + (ownedBySkuId[sku] ?? 0), 0);
           const flag =
-            skuIds.map((sku) => tradeFlagBySkuId[sku]).find((f) => f === "iso" || f === "uft") ?? null;
+            skuIds.map((sku) => tradeFlagBySkuId[sku]).find((f) => f === "iso" || f === "uft") ??
+            null;
           return (
             <CollectibleRow
               item={item}
               owned={user ? owned : undefined}
               tradeFlag={user ? flag : undefined}
-              onPress={() => router.push({ pathname: "/collectible/[id]", params: { id: item.id } })}
+              onPress={() =>
+                router.push({ pathname: "/collectible/[id]", params: { id: item.id } })
+              }
             />
           );
         }}

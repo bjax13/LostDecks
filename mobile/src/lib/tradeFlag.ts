@@ -40,7 +40,9 @@ export function entryMatchesTradeStatus(flag, filter) {
   return true;
 }
 
-export function buildTradeFlagBySkuId(entries: Array<{ skuId?: string; tradeFlag?: unknown }> | null | undefined): Record<string, "iso" | "uft"> {
+export function buildTradeFlagBySkuId(
+  entries: Array<{ skuId?: string; tradeFlag?: unknown }> | null | undefined,
+): Record<string, "iso" | "uft"> {
   const flags: Record<string, "iso" | "uft"> = {};
   if (!Array.isArray(entries)) return flags;
   for (const entry of entries) {

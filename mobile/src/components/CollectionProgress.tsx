@@ -3,7 +3,17 @@ import { datasetMeta } from "../data/collectibles";
 import { colors, spacing } from "../theme/colors";
 import { AppText } from "./ui/AppText";
 
-function ProgressRow({ label, owned, total, percent }: { label: string; owned: number; total: number; percent: number }) {
+function ProgressRow({
+  label,
+  owned,
+  total,
+  percent,
+}: {
+  label: string;
+  owned: number;
+  total: number;
+  percent: number;
+}) {
   return (
     <View style={styles.row}>
       <View style={styles.rowHeader}>
@@ -19,7 +29,13 @@ function ProgressRow({ label, owned, total, percent }: { label: string; owned: n
   );
 }
 
-export function CollectionProgress({ summary }: { summary: ReturnType<typeof import("../collectibles/collectionSummary").summarizeRawCollectionEntries> }) {
+export function CollectionProgress({
+  summary,
+}: {
+  summary: ReturnType<
+    typeof import("../collectibles/collectionSummary").summarizeRawCollectionEntries
+  >;
+}) {
   if (!summary) return null;
 
   const overallPct = Math.round(summary.completionRate * 100);
@@ -28,8 +44,8 @@ export function CollectionProgress({ summary }: { summary: ReturnType<typeof imp
     <View style={styles.card}>
       <AppText variant="subtitle">Collection progress</AppText>
       <AppText variant="caption">
-        {summary.uniqueCardCount} unique cards · {summary.uniquePinCount} pins · {summary.totalQuantity} total copies ·{" "}
-        {summary.isoCount} ISO · {summary.uftCount} UFT
+        {summary.uniqueCardCount} unique cards · {summary.uniquePinCount} pins ·{" "}
+        {summary.totalQuantity} total copies · {summary.isoCount} ISO · {summary.uftCount} UFT
       </AppText>
       <ProgressRow
         label="Overall card completion"
@@ -38,16 +54,34 @@ export function CollectionProgress({ summary }: { summary: ReturnType<typeof imp
         percent={overallPct}
       />
       {summary.progressBreakdowns.pins.map((item) => (
-        <ProgressRow key={item.key} label={item.label} owned={item.owned} total={item.total} percent={item.percent} />
+        <ProgressRow
+          key={item.key}
+          label={item.label}
+          owned={item.owned}
+          total={item.total}
+          percent={item.percent}
+        />
       ))}
       {summary.progressBreakdowns.heralds.map((item) => (
-        <ProgressRow key={item.key} label={item.label} owned={item.owned} total={item.total} percent={item.percent} />
+        <ProgressRow
+          key={item.key}
+          label={item.label}
+          owned={item.owned}
+          total={item.total}
+          percent={item.percent}
+        />
       ))}
       {summary.progressBreakdowns.stories.slice(0, 3).map((story) => (
         <View key={story.code} style={styles.storyBlock}>
           <AppText variant="label">{story.title}</AppText>
           {story.items.slice(0, 2).map((item) => (
-            <ProgressRow key={item.key} label={item.label} owned={item.owned} total={item.total} percent={item.percent} />
+            <ProgressRow
+              key={item.key}
+              label={item.label}
+              owned={item.owned}
+              total={item.total}
+              percent={item.percent}
+            />
           ))}
         </View>
       ))}

@@ -19,7 +19,9 @@ export function PinThumbnail({
   const hue = pinImageHue(pinSetCode(pinId));
 
   return (
-    <View style={[styles.wrap, { width: size, height: size, backgroundColor: `hsl(${hue}, 35%, 22%)` }]}>
+    <View
+      style={[styles.wrap, { width: size, height: size, backgroundColor: `hsl(${hue}, 35%, 22%)` }]}
+    >
       {uri ? (
         <Image source={{ uri }} style={styles.image} contentFit="cover" transition={200} />
       ) : (

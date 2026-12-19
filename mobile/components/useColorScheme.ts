@@ -1,6 +1,6 @@
-import { useColorScheme as useColorSchemeCore } from 'react-native';
+import { useColorScheme as useColorSchemeCore } from "react-native";
 
 export const useColorScheme = () => {
   const coreScheme = useColorSchemeCore();
-  return coreScheme === 'dark' ? 'dark' : 'light';
+  return coreScheme === "dark" ? "dark" : "light";
 };

@@ -4,17 +4,17 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
-  updateProfile,
   type User,
+  updateProfile,
 } from "firebase/auth";
 import {
   createContext,
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
   useMemo,
   useState,
-  type ReactNode,
 } from "react";
 import { auth, hasFirebaseConfig } from "../lib/firebase";
 
@@ -144,15 +144,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
   }, [clearError]);
 
-  const updateDisplayName = useCallback(async (displayName: string) => {
-    if (!auth?.currentUser) {
-      throw new Error("Sign in to update your profile.");
-    }
-    clearError();
-    const trimmed = displayName.trim();
-    if (!trimmed) throw new Error("Display name cannot be empty.");
-    await updateProfile(auth.currentUser, { displayName: trimmed });
-  }, [clearError]);
+  const updateDisplayName = useCallback(
+    async (displayName: string) => {
+      if (!auth?.currentUser) {
+        throw new Error("Sign in to update your profile.");
+      }
+      clearError();
+      const trimmed = displayName.trim();
+      if (!trimmed) throw new Error("Display name cannot be empty.");
+      await updateProfile(auth.currentUser, { displayName: trimmed });
+    },
+    [clearError],
+  );
 
   const resetPassword = useCallback(
     async (email: string) => {
@@ -187,7 +190,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       updateDisplayName,
       clearError,
     }),
-    [user, loading, isAdmin, adminLoading, error, login, register, logout, resetPassword, updateDisplayName, clearError],
+    [
+      user,
+      loading,
+      isAdmin,
+      adminLoading,
+      error,
+      login,
+      register,
+      logout,
+      resetPassword,
+      updateDisplayName,
+      clearError,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

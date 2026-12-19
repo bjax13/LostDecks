@@ -1,15 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
+import { type FirebaseApp, getApp, getApps, initializeApp } from "firebase/app";
 import {
+  type Auth,
   connectAuthEmulator,
   getAuth,
-  initializeAuth,
-  type Auth,
   // @ts-expect-error RN persistence is exported for React Native targets
   getReactNativePersistence,
+  initializeAuth,
 } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
-import { connectFunctionsEmulator, getFunctions, type Functions } from "firebase/functions";
+import { connectFirestoreEmulator, type Firestore, getFirestore } from "firebase/firestore";
+import { connectFunctionsEmulator, type Functions, getFunctions } from "firebase/functions";
 
 import { firebaseConfigIsComplete, resolveFirebaseConfig } from "./firebaseConfig";
 

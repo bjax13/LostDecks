@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, StyleSheet, type PressableProps } from "react-native";
+import { ActivityIndicator, Pressable, type PressableProps, StyleSheet } from "react-native";
 import { colors, spacing } from "../../theme/colors";
 import { AppText } from "./AppText";
 
@@ -7,7 +7,11 @@ export function PrimaryButton({
   loading,
   variant = "primary",
   ...props
-}: PressableProps & { title: string; loading?: boolean; variant?: "primary" | "ghost" | "danger" }) {
+}: PressableProps & {
+  title: string;
+  loading?: boolean;
+  variant?: "primary" | "ghost" | "danger";
+}) {
   return (
     <Pressable
       accessibilityRole="button"

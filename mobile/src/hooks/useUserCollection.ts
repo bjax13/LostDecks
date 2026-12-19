@@ -5,9 +5,19 @@ import type { CollectionEntry, UserCollectionStatus } from "../types/collection"
 
 function createInitialState(ownerUid: string | null | undefined) {
   if (!ownerUid) {
-    return { entries: [] as CollectionEntry[], status: "idle" as UserCollectionStatus, error: null as Error | null, serverConfirmed: false };
+    return {
+      entries: [] as CollectionEntry[],
+      status: "idle" as UserCollectionStatus,
+      error: null as Error | null,
+      serverConfirmed: false,
+    };
   }
-  return { entries: [] as CollectionEntry[], status: "loading" as UserCollectionStatus, error: null as Error | null, serverConfirmed: false };
+  return {
+    entries: [] as CollectionEntry[],
+    status: "loading" as UserCollectionStatus,
+    error: null as Error | null,
+    serverConfirmed: false,
+  };
 }
 
 export function useUserCollection(ownerUid: string | null | undefined) {

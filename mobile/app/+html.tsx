@@ -1,5 +1,5 @@
-import { ScrollViewStyleReset } from 'expo-router/html';
-import type { ReactNode } from 'react';
+import { ScrollViewStyleReset } from "expo-router/html";
+import type { ReactNode } from "react";
 
 // This file is web-only and used to configure the root HTML for every
 // web page during static rendering.
@@ -20,6 +20,7 @@ export default function Root({ children }: { children: ReactNode }) {
         <ScrollViewStyleReset />
 
         {/* Using raw CSS styles as an escape-hatch to ensure the background color never flickers in dark-mode. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: required by Expo web HTML shell */}
         <style dangerouslySetInnerHTML={{ __html: responsiveBackground }} />
         {/* Add any additional <head> elements that you want globally available on web... */}
       </head>

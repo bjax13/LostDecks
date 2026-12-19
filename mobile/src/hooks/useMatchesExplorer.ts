@@ -18,7 +18,8 @@ function cardMatchesSearch(card, term, skuId) {
   if (!card) return false;
   if (typeof card.searchTokens === "string" && card.searchTokens.includes(term)) return true;
   if (typeof card.id === "string" && card.id.toLowerCase().includes(term)) return true;
-  if (typeof card.displayName === "string" && card.displayName.toLowerCase().includes(term)) return true;
+  if (typeof card.displayName === "string" && card.displayName.toLowerCase().includes(term))
+    return true;
   return false;
 }
 
@@ -86,7 +87,8 @@ export function useMatchesExplorer({ matches = [] } = {}) {
         const filteredLanes = term
           ? lanes.filter(
               (lane) =>
-                counterparty.displayName.toLowerCase().includes(term) || laneMatchesSearch(lane, term),
+                counterparty.displayName.toLowerCase().includes(term) ||
+                laneMatchesSearch(lane, term),
             )
           : lanes;
         if (filteredLanes.length === 0) return null;

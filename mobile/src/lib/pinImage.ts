@@ -13,7 +13,10 @@ export function pinImageVersion(image: unknown): number {
 
 export function pinImageUrl(pinId: string, size: number, version: unknown): string | null {
   const resolved = pinImageVersion(version);
-  if (!PIN_ID_RE.test(pinId) || !PIN_IMAGE_SIZES.includes(size as (typeof PIN_IMAGE_SIZES)[number])) {
+  if (
+    !PIN_ID_RE.test(pinId) ||
+    !PIN_IMAGE_SIZES.includes(size as (typeof PIN_IMAGE_SIZES)[number])
+  ) {
     return null;
   }
   if (resolved <= 0) return null;

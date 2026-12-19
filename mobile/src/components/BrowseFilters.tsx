@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { sortOptionsForView, categoryLabels } from "../collectibles/constants";
+import { categoryLabels, sortOptionsForView } from "../collectibles/constants";
 import { colors, spacing } from "../theme/colors";
 import { FilterChips } from "./FilterChips";
 import { AppText } from "./ui/AppText";
@@ -11,7 +11,10 @@ const tradeChips = [
   { value: "flagged", label: "Flagged" },
 ];
 
-const rarityExtra = [{ value: "all", label: "Any rarity" }, { value: "none", label: "No rarity" }];
+const rarityExtra = [
+  { value: "all", label: "Any rarity" },
+  { value: "none", label: "No rarity" },
+];
 
 type Props = {
   categoryFilter: string;
@@ -44,23 +47,32 @@ export function BrowseFilters(props: Props) {
     ...props.stories.map((s) => ({ value: s.code, label: s.title })),
   ];
 
-  const rarityChips = [
-    ...rarityExtra,
-    ...props.rarityOptions.map((r) => ({ value: r, label: r })),
-  ];
+  const rarityChips = [...rarityExtra, ...props.rarityOptions.map((r) => ({ value: r, label: r }))];
 
   const sortOptions = sortOptionsForView(props.categoryFilter);
 
   return (
     <View style={styles.wrap}>
-      <FilterChips chips={categoryChips} value={props.categoryFilter} onChange={props.setCategoryFilter} />
+      <FilterChips
+        chips={categoryChips}
+        value={props.categoryFilter}
+        onChange={props.setCategoryFilter}
+      />
       {!props.subCategoryDisabled ? (
         <FilterChips chips={storyChips} value={props.storyFilter} onChange={props.setStoryFilter} />
       ) : null}
       {!props.isPinSubCategory ? (
-        <FilterChips chips={rarityChips} value={props.rarityFilter} onChange={props.setRarityFilter} />
+        <FilterChips
+          chips={rarityChips}
+          value={props.rarityFilter}
+          onChange={props.setRarityFilter}
+        />
       ) : null}
-      <FilterChips chips={tradeChips} value={props.tradeStatusFilter} onChange={props.setTradeStatusFilter} />
+      <FilterChips
+        chips={tradeChips}
+        value={props.tradeStatusFilter}
+        onChange={props.setTradeStatusFilter}
+      />
       <View style={styles.sortRow}>
         <AppText variant="caption">Sort</AppText>
         <View style={styles.sortChips}>

@@ -9,10 +9,10 @@ import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { getCollectibleRecord, resolveSkuId } from "@/src/data/collectibles";
-import { pinImageUrl } from "@/src/lib/pinImage";
-import { TRADE_FLAG_ISO, TRADE_FLAG_UFT } from "@/src/lib/tradeFlag";
 import { useCollectionActions } from "@/src/hooks/useCollectionActions";
 import { useUserCollection } from "@/src/hooks/useUserCollection";
+import { pinImageUrl } from "@/src/lib/pinImage";
+import { TRADE_FLAG_ISO, TRADE_FLAG_UFT } from "@/src/lib/tradeFlag";
 import { colors, spacing } from "@/src/theme/colors";
 
 export default function CollectibleDetailScreen() {
@@ -45,7 +45,12 @@ export default function CollectibleDetailScreen() {
       {heroUri ? (
         <Image source={{ uri: heroUri }} style={styles.hero} contentFit="cover" transition={200} />
       ) : isPin ? (
-        <PinThumbnail pinId={collectible.id} name={collectible.displayName} imageVersion={collectible.image} size={160} />
+        <PinThumbnail
+          pinId={collectible.id}
+          name={collectible.displayName}
+          imageVersion={collectible.image}
+          size={160}
+        />
       ) : null}
 
       <AppText variant="title">{collectible.displayName}</AppText>

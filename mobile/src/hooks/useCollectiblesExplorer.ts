@@ -18,7 +18,10 @@ function pinSeriesMatches(collectible: CollectibleRecord, seriesFilter: string) 
   return series === seriesFilter;
 }
 
-function collectibleTradeFlags(collectible: CollectibleRecord, tradeFlagBySkuId: Record<string, string | null | undefined>) {
+function collectibleTradeFlags(
+  collectible: CollectibleRecord,
+  tradeFlagBySkuId: Record<string, string | null | undefined>,
+) {
   const finishes = collectible?.finishes ?? [];
   const skuIds = finishes.length
     ? finishes.map((finish) => resolveSkuId(collectible as never, finish as never))

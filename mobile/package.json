@@ -54,7 +54,10 @@
   "private": true,
   "expo": {
     "install": {
-      "exclude": ["jest", "@types/jest"]
+      "exclude": [
+        "jest",
+        "@types/jest"
+      ]
     }
   }
 }

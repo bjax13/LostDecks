@@ -2,25 +2,25 @@ import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
-  RefreshControl,
   Pressable,
+  RefreshControl,
   ScrollView,
   Share,
   StyleSheet,
   View,
 } from "react-native";
+import { SITE_NAME, SITE_URL } from "@/src/brand";
+import { ErrorBanner } from "@/src/components/ErrorBanner";
 import { FilterChips } from "@/src/components/FilterChips";
 import { SearchField } from "@/src/components/SearchField";
-import { ErrorBanner } from "@/src/components/ErrorBanner";
-import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { AppText } from "@/src/components/ui/AppText";
-import { SITE_NAME, SITE_URL } from "@/src/brand";
+import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { getSkuRecord } from "@/src/data/collectibles";
 import { useMatchesExplorer } from "@/src/hooks/useMatchesExplorer";
 import { useTradeMatches } from "@/src/hooks/useTradeMatches";
 import { useUserPreferences } from "@/src/hooks/useUserPreferences";
-import { matchLaneLabels, LOCATION_FILTER_OPTIONS } from "@/src/matches/constants";
+import { LOCATION_FILTER_OPTIONS, matchLaneLabels } from "@/src/matches/constants";
 import { colors, spacing } from "@/src/theme/colors";
 
 function formatSkuLabel(skuId: string) {
@@ -33,7 +33,8 @@ function formatSkuLabel(skuId: string) {
 
 export default function MatchesScreen() {
   const { user, loading: authLoading } = useAuth();
-  const [locationFilter, setLocationFilter] = useState<(typeof LOCATION_FILTER_OPTIONS)[number]["value"]>("off");
+  const [locationFilter, setLocationFilter] =
+    useState<(typeof LOCATION_FILTER_OPTIONS)[number]["value"]>("off");
   const trade = useTradeMatches(user?.uid, { locationFilter, ready: Boolean(user) });
   const explorer = useMatchesExplorer({ matches: trade.matches });
   const { preferences } = useUserPreferences(user?.uid);
@@ -80,8 +81,16 @@ export default function MatchesScreen() {
       }
     >
       <View style={styles.toolbar}>
-        <SearchField value={explorer.searchTerm} onChangeText={explorer.setSearchTerm} placeholder="Search collectors or SKUs" />
-        <FilterChips chips={locationChips} value={locationFilter} onChange={(v) => setLocationFilter(v as typeof locationFilter)} />
+        <SearchField
+          value={explorer.searchTerm}
+          onChangeText={explorer.setSearchTerm}
+          placeholder="Search collectors or SKUs"
+        />
+        <FilterChips
+          chips={locationChips}
+          value={locationFilter}
+          onChange={(v) => setLocationFilter(v as typeof locationFilter)}
+        />
         <FilterChips
           chips={[
             { value: "all", label: "All lanes" },
@@ -92,7 +101,11 @@ export default function MatchesScreen() {
           value={explorer.laneFilter}
           onChange={explorer.setLaneFilter}
         />
-        <PrimaryButton title="Share my trade list" variant="ghost" onPress={() => void shareTradeList()} />
+        <PrimaryButton
+          title="Share my trade list"
+          variant="ghost"
+          onPress={() => void shareTradeList()}
+        />
       </View>
 
       {trade.error ? <ErrorBanner message={(trade.error as Error).message} /> : null}
@@ -113,7 +126,8 @@ export default function MatchesScreen() {
       ) : null}
 
       <AppText variant="caption">
-        Page {trade.pageIndex} · {explorer.matches.length} of {explorer.totalListed} collectors (filtered)
+        Page {trade.pageIndex} · {explorer.matches.length} of {explorer.totalListed} collectors
+        (filtered)
       </AppText>
 
       {explorer.matches.map((match) => (
@@ -123,31 +137,48 @@ export default function MatchesScreen() {
               {match.displayName} {expanded === match.userId ? "▾" : "▸"}
             </AppText>
           </Pressable>
-          {(expanded === match.userId ? match.lanes : match.lanes.slice(0, 1)).map((lane: { id: string; theyCanSend: { skuId: string; extras: number }[]; youCanSend: { skuId: string; owned: number }[] }) => (
-            <View key={lane.id} style={styles.lane}>
-              <AppText variant="label">{matchLaneLabels[lane.id] ?? lane.id}</AppText>
-              <AppText variant="caption">They can send you</AppText>
-              {lane.theyCanSend.map((item: { skuId: string; extras: number }) => (
-                <AppText key={`t-${item.skuId}`} variant="body">
-                  · {formatSkuLabel(item.skuId)} ({item.extras} extra{item.extras === 1 ? "" : "s"})
+          {(expanded === match.userId ? match.lanes : match.lanes.slice(0, 1)).map(
+            (lane: {
+              id: string;
+              theyCanSend: { skuId: string; extras: number }[];
+              youCanSend: { skuId: string; owned: number }[];
+            }) => (
+              <View key={lane.id} style={styles.lane}>
+                <AppText variant="label">{matchLaneLabels[lane.id] ?? lane.id}</AppText>
+                <AppText variant="caption">They can send you</AppText>
+                {lane.theyCanSend.map((item: { skuId: string; extras: number }) => (
+                  <AppText key={`t-${item.skuId}`} variant="body">
+                    · {formatSkuLabel(item.skuId)} ({item.extras} extra
+                    {item.extras === 1 ? "" : "s"})
+                  </AppText>
+                ))}
+                <AppText variant="caption" style={{ marginTop: spacing.sm }}>
+                  You can send them
                 </AppText>
-              ))}
-              <AppText variant="caption" style={{ marginTop: spacing.sm }}>
-                You can send them
-              </AppText>
-              {lane.youCanSend.map((item: { skuId: string; owned: number }) => (
-                <AppText key={`y-${item.skuId}`} variant="body">
-                  · {formatSkuLabel(item.skuId)} (own {item.owned})
-                </AppText>
-              ))}
-            </View>
-          ))}
+                {lane.youCanSend.map((item: { skuId: string; owned: number }) => (
+                  <AppText key={`y-${item.skuId}`} variant="body">
+                    · {formatSkuLabel(item.skuId)} (own {item.owned})
+                  </AppText>
+                ))}
+              </View>
+            ),
+          )}
         </View>
       ))}
 
       <View style={styles.pager}>
-        <PrimaryButton title="Previous" variant="ghost" disabled={!trade.canGoPrevious} onPress={trade.goToPreviousPage} />
-        <PrimaryButton title="Next" variant="ghost" disabled={!trade.canGoNext} onPress={trade.goToNextPage} />
+        <PrimaryButton
+          title="Previous"
+          variant="ghost"
+          disabled={!trade.canGoPrevious}
+          onPress={trade.goToPreviousPage}
+        />
+        <PrimaryButton
+          title="Next"
+          variant="ghost"
+          disabled={!trade.canGoNext}
+          onPress={trade.goToNextPage}
+        />
       </View>
       {trade.refreshAvailableInSeconds > 0 ? (
         <AppText variant="caption" style={styles.centerText}>
@@ -160,7 +191,13 @@ export default function MatchesScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
-  centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: spacing.lg, gap: spacing.md },
+  centered: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
   toolbar: { gap: spacing.sm },
   card: {
     backgroundColor: colors.surface,

@@ -1,8 +1,5 @@
 import { useMemo } from "react";
-import {
-  ownedQuantityFromEntry,
-  resolveCollectionEntrySkuId,
-} from "../lib/collectionEntrySku";
+import { ownedQuantityFromEntry, resolveCollectionEntrySkuId } from "../lib/collectionEntrySku";
 import { buildTradeFlagBySkuId } from "../lib/tradeFlag";
 import type { CollectionEntry } from "../types/collection";
 

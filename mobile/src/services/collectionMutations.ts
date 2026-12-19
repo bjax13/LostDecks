@@ -1,16 +1,16 @@
+import type { User } from "firebase/auth";
 import {
   addDoc,
   collection,
   deleteDoc,
   deleteField,
-  doc,
+  type doc,
   getDocs,
   query,
   serverTimestamp,
   updateDoc,
   where,
 } from "firebase/firestore";
-import type { User } from "firebase/auth";
 import { isRetiredPinId, resolveSkuId } from "../data/collectibles";
 import { MAX_COLLECTION_QUANTITY } from "../lib/collectionLimits";
 import { db } from "../lib/firebase";
@@ -95,12 +95,18 @@ async function deleteExtraDocs(existingDocs: { ref: unknown }[]) {
 }
 
 async function deleteAllDocs(existingDocs: { ref: unknown }[]) {
-  await Promise.all(existingDocs.map((docSnap) => deleteDoc(docSnap.ref as ReturnType<typeof doc>)));
+  await Promise.all(
+    existingDocs.map((docSnap) => deleteDoc(docSnap.ref as ReturnType<typeof doc>)),
+  );
 }
 
 export async function addToCollection(
   user: User,
-  { card, finish = null, quantity = 1 }: { card: CollectibleRecord; finish?: string | null; quantity?: number },
+  {
+    card,
+    finish = null,
+    quantity = 1,
+  }: { card: CollectibleRecord; finish?: string | null; quantity?: number },
 ) {
   requireAuth(user);
   const { skuId } = resolveTargetSku(card, finish);
@@ -112,7 +118,9 @@ export async function addToCollection(
 
   if (existingDocs.length === 0) {
     if (addQuantity > MAX_COLLECTION_QUANTITY) {
-      throw new Error(`Quantity cannot exceed ${MAX_COLLECTION_QUANTITY} for a single collection entry.`);
+      throw new Error(
+        `Quantity cannot exceed ${MAX_COLLECTION_QUANTITY} for a single collection entry.`,
+      );
     }
     const payload = {
       ownerUid: user.uid,
@@ -127,7 +135,9 @@ export async function addToCollection(
   const keeper = existingDocs[0];
   const nextQuantity = sumQuantities(existingDocs) + addQuantity;
   if (nextQuantity > MAX_COLLECTION_QUANTITY) {
-    throw new Error(`Quantity cannot exceed ${MAX_COLLECTION_QUANTITY} for a single collection entry.`);
+    throw new Error(
+      `Quantity cannot exceed ${MAX_COLLECTION_QUANTITY} for a single collection entry.`,
+    );
   }
   await updateDoc(keeper.ref, { quantity: nextQuantity, updatedAt: serverTimestamp() });
   await deleteExtraDocs(existingDocs);
@@ -157,7 +167,10 @@ export async function decrementFromCollection(
   }
 
   const keeper = existingDocs[0];
-  const updatePayload: Record<string, unknown> = { quantity: nextQuantity, updatedAt: serverTimestamp() };
+  const updatePayload: Record<string, unknown> = {
+    quantity: nextQuantity,
+    updatedAt: serverTimestamp(),
+  };
   if (tradeFlag) {
     updatePayload.tradeFlag = tradeFlag;
   } else if (readGroupTradeFlag(existingDocs)) {
@@ -165,12 +178,23 @@ export async function decrementFromCollection(
   }
   await updateDoc(keeper.ref, updatePayload);
   await deleteExtraDocs(existingDocs);
-  return { ownerUid: user.uid, skuId, quantity: nextQuantity, tradeFlag, deleted: false, clearedUft };
+  return {
+    ownerUid: user.uid,
+    skuId,
+    quantity: nextQuantity,
+    tradeFlag,
+    deleted: false,
+    clearedUft,
+  };
 }
 
 export async function setCollectionTradeFlag(
   user: User,
-  { card, finish = null, tradeFlag = null }: { card: CollectibleRecord; finish?: string | null; tradeFlag?: string | null },
+  {
+    card,
+    finish = null,
+    tradeFlag = null,
+  }: { card: CollectibleRecord; finish?: string | null; tradeFlag?: string | null },
 ) {
   requireAuth(user);
   const { skuId } = resolveTargetSku(card, finish);

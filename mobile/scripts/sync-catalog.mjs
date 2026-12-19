@@ -4,7 +4,7 @@
  * Exits non-zero if files differ after copy (run before release).
  */
 import { createHash } from "node:crypto";
-import { copyFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 

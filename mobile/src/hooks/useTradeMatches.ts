@@ -23,7 +23,10 @@ function normalizeMatchRows(rawMatches) {
     .filter((entry) => entry.userId && entry.lanes.length > 0);
 }
 
-function getMatchesCacheKey(userId, { pageSize = DEFAULT_MATCH_PAGE_SIZE, cursor = null, locationFilter = "off" } = {}) {
+function getMatchesCacheKey(
+  userId,
+  { pageSize = DEFAULT_MATCH_PAGE_SIZE, cursor = null, locationFilter = "off" } = {},
+) {
   const normalizedCursor = typeof cursor === "string" && cursor.trim() ? cursor.trim() : "start";
   return `shardstash:matches:${userId}:p${pageSize}:${normalizedCursor}:${locationFilter}`;
 }
@@ -104,6 +107,7 @@ export function useTradeMatches(userId, { locationFilter = "off", ready = true }
     setCursor(previousCursor);
   }, [cursorStack]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshToken and cursor/page/filter intentionally refetch matches
   useEffect(() => {
     if (!enabled || !userId || !ready) {
       setMatches([]);
@@ -177,7 +181,17 @@ export function useTradeMatches(userId, { locationFilter = "off", ready = true }
     return () => {
       cancelled = true;
     };
-  }, [enabled, userId, ready, fetchMatches, pageSize, cursor, locationFilter, refreshToken, skipCache]);
+  }, [
+    enabled,
+    userId,
+    ready,
+    fetchMatches,
+    pageSize,
+    cursor,
+    locationFilter,
+    refreshToken,
+    skipCache,
+  ]);
 
   return {
     loading,

@@ -1,20 +1,22 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, StyleSheet, View } from "react-native";
-import { CollectionProgress } from "@/src/components/CollectionProgress";
+import {
+  decorateCollectionEntries,
+  summarizeRawCollectionEntries,
+} from "@/src/collectibles/collectionSummary";
 import { CollectibleRow } from "@/src/components/CollectibleRow";
+import { CollectionProgress } from "@/src/components/CollectionProgress";
 import { ErrorBanner } from "@/src/components/ErrorBanner";
 import { FilterChips } from "@/src/components/FilterChips";
+import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
-import { summarizeRawCollectionEntries, decorateCollectionEntries } from "@/src/collectibles/collectionSummary";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { getCollectibleRecord } from "@/src/data/collectibles";
-import { entryMatchesTradeStatus } from "@/src/lib/tradeFlag";
 import { useUserCollection } from "@/src/hooks/useUserCollection";
+import { entryMatchesTradeStatus } from "@/src/lib/tradeFlag";
 import { colors, spacing } from "@/src/theme/colors";
-import { AppText } from "@/src/components/ui/AppText";
-import { useState } from "react";
 
 const tradeChips = [
   { value: "all", label: "All" },
@@ -74,7 +76,9 @@ export default function CollectionScreen() {
 
   return (
     <View style={styles.screen}>
-      {status === "error" ? <ErrorBanner message={error?.message ?? "Could not load collection"} /> : null}
+      {status === "error" ? (
+        <ErrorBanner message={error?.message ?? "Could not load collection"} />
+      ) : null}
       {!serverConfirmed && status === "ready" ? (
         <AppText variant="caption" style={styles.offline}>
           Showing cached data — connect to sync with the server.
@@ -105,7 +109,9 @@ export default function CollectionScreen() {
               item={item.card}
               owned={item.owned}
               tradeFlag={item.flag}
-              onPress={() => router.push({ pathname: "/collectible/[id]", params: { id: item.id } })}
+              onPress={() =>
+                router.push({ pathname: "/collectible/[id]", params: { id: item.id } })
+              }
             />
           ) : null
         }

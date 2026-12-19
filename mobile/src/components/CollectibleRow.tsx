@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import type { CollectibleRecord } from "../types/collectible";
 import { colors, spacing } from "../theme/colors";
+import type { CollectibleRecord } from "../types/collectible";
 import { PinThumbnail } from "./PinThumbnail";
 import { AppText } from "./ui/AppText";
 

@@ -40,7 +40,10 @@ export default function LoginScreen() {
     setBusy(true);
     try {
       await resetPassword(email.trim());
-      Alert.alert("Reset password", getAuthErrorMessage(null, { operation: "reset" }) || "Check your email.");
+      Alert.alert(
+        "Reset password",
+        getAuthErrorMessage(null, { operation: "reset" }) || "Check your email.",
+      );
     } catch (err) {
       Alert.alert("Reset password", getAuthErrorMessage(err as Error, { operation: "reset" }));
     } finally {
@@ -81,7 +84,11 @@ export default function LoginScreen() {
           value={password}
           onChangeText={setPassword}
         />
-        {error ? <AppText variant="caption" style={styles.error}>{getAuthErrorMessage(error)}</AppText> : null}
+        {error ? (
+          <AppText variant="caption" style={styles.error}>
+            {getAuthErrorMessage(error)}
+          </AppText>
+        ) : null}
         <PrimaryButton
           title={mode === "login" ? "Sign in" : "Create account"}
           loading={busy}

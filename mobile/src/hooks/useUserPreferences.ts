@@ -7,7 +7,11 @@ import {
 } from "../lib/userPreferences";
 
 export function useUserPreferences(userId: string | null | undefined) {
-  const [preferences, setPreferences] = useState({ ...DEFAULT_USER_PREFERENCES, matchLanes: { ...DEFAULT_USER_PREFERENCES.matchLanes }, matchKeep: { ...DEFAULT_USER_PREFERENCES.matchKeep } });
+  const [preferences, setPreferences] = useState({
+    ...DEFAULT_USER_PREFERENCES,
+    matchLanes: { ...DEFAULT_USER_PREFERENCES.matchLanes },
+    matchKeep: { ...DEFAULT_USER_PREFERENCES.matchKeep },
+  });
   const [loading, setLoading] = useState(Boolean(userId));
   const [error, setError] = useState<Error | null>(null);
   const [saving, setSaving] = useState(false);

@@ -1,7 +1,7 @@
-import { SymbolView } from "expo-symbols";
 import { Tabs } from "expo-router";
-import { colors } from "@/src/theme/colors";
+import { SymbolView } from "expo-symbols";
 import { SITE_NAME } from "@/src/brand";
+import { colors } from "@/src/theme/colors";
 
 export default function TabLayout() {
   return (

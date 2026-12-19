@@ -11,18 +11,24 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { SITE_NAME, SITE_URL } from "@/src/brand";
 import { ErrorBanner } from "@/src/components/ErrorBanner";
 import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
-import { SITE_NAME, SITE_URL } from "@/src/brand";
 import { useAuth } from "@/src/contexts/AuthContext";
-import { hasFirebaseConfig } from "@/src/lib/firebase";
 import { useUserPreferences } from "@/src/hooks/useUserPreferences";
+import { hasFirebaseConfig } from "@/src/lib/firebase";
 import { colors, spacing } from "@/src/theme/colors";
 
 export default function AccountScreen() {
   const { user, loading, logout, resetPassword, updateDisplayName } = useAuth();
-  const { preferences, loading: prefsLoading, error: prefsError, saving, save } = useUserPreferences(user?.uid);
+  const {
+    preferences,
+    loading: prefsLoading,
+    error: prefsError,
+    saving,
+    save,
+  } = useUserPreferences(user?.uid);
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [profileError, setProfileError] = useState<string | null>(null);
   const [matchingOptOut, setMatchingOptOut] = useState<boolean>(preferences.matchingOptOut);
@@ -61,7 +67,9 @@ export default function AccountScreen() {
         <AppText variant="caption">{SITE_URL}</AppText>
 
         {prefsError ? <ErrorBanner message={prefsError.message} /> : null}
-        {profileError ? <ErrorBanner message={profileError} onDismiss={() => setProfileError(null)} /> : null}
+        {profileError ? (
+          <ErrorBanner message={profileError} onDismiss={() => setProfileError(null)} />
+        ) : null}
 
         <View style={styles.card}>
           <AppText variant="label">Session</AppText>
@@ -77,7 +85,11 @@ export default function AccountScreen() {
                 placeholder="Display name"
                 placeholderTextColor={colors.textSubtle}
               />
-              <PrimaryButton title="Save display name" loading={saving} onPress={() => void onSaveDisplayName()} />
+              <PrimaryButton
+                title="Save display name"
+                loading={saving}
+                onPress={() => void onSaveDisplayName()}
+              />
               <PrimaryButton title="Sign out" variant="ghost" onPress={() => void logout()} />
               <PrimaryButton
                 title="Reset password email"
@@ -106,26 +118,36 @@ export default function AccountScreen() {
               </View>
             )}
             <AppText variant="caption">
-              Same Firestore `userPreferences` document as the web Account page. Lane, keep, contact, and location
-              settings can still be edited on {SITE_URL}/account.
+              Same Firestore `userPreferences` document as the web Account page. Lane, keep,
+              contact, and location settings can still be edited on {SITE_URL}/account.
             </AppText>
           </View>
         ) : null}
 
         <View style={styles.card}>
           <AppText variant="label">Firebase</AppText>
-          <AppText variant="body">{hasFirebaseConfig ? "Configured (env overrides or bundled public config)" : "Missing config"}</AppText>
+          <AppText variant="body">
+            {hasFirebaseConfig
+              ? "Configured (env overrides or bundled public config)"
+              : "Missing config"}
+          </AppText>
         </View>
 
         <View style={styles.card}>
           <AppText variant="label">About & feedback</AppText>
-          <PrimaryButton title="Open website" variant="ghost" onPress={() => void Linking.openURL(SITE_URL)} />
+          <PrimaryButton
+            title="Open website"
+            variant="ghost"
+            onPress={() => void Linking.openURL(SITE_URL)}
+          />
           <PrimaryButton
             title="Privacy & terms"
             variant="ghost"
             onPress={() => void Linking.openURL(`${SITE_URL}/privacy`)}
           />
-          <AppText variant="caption">Feedback FAB and PostHog surveys are web-only for now.</AppText>
+          <AppText variant="caption">
+            Feedback FAB and PostHog surveys are web-only for now.
+          </AppText>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

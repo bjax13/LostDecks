@@ -1,24 +1,20 @@
 import * as Haptics from "expo-haptics";
+import type { User } from "firebase/auth";
 import { useCallback, useState } from "react";
 import type { CollectionOverlay } from "../collection/optimistic";
-import { snapshotOwned } from "../collection/optimistic";
-import type { CollectibleRecord } from "../types/collectible";
-import type { TradeFlag } from "../types/trade";
-import type { User } from "firebase/auth";
+import { mergeOverlayIntoOwned, snapshotOwned } from "../collection/optimistic";
 import { resolveSkuId } from "../data/collectibles";
 import {
   addToCollection,
   decrementFromCollection,
   setCollectionTradeFlag,
 } from "../services/collectionMutations";
-import { useOwnedBySku } from "./useOwnedBySku";
+import type { CollectibleRecord } from "../types/collectible";
 import type { CollectionEntry } from "../types/collection";
-import { mergeOverlayIntoOwned } from "../collection/optimistic";
+import type { TradeFlag } from "../types/trade";
+import { useOwnedBySku } from "./useOwnedBySku";
 
-export function useCollectionActions(
-  user: User | null | undefined,
-  entries: CollectionEntry[],
-) {
+export function useCollectionActions(user: User | null | undefined, entries: CollectionEntry[]) {
   const server = useOwnedBySku(entries);
   const [overlay, setOverlay] = useState<CollectionOverlay>({});
   const [errorBanner, setErrorBanner] = useState<string | null>(null);

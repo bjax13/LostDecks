@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { collectionProgressTargets, datasetMeta, getSkuRecord } from "../data/collectibles";
-import { resolveCollectionEntrySkuId, ownedQuantityFromEntry } from "../lib/collectionEntrySku";
+import { ownedQuantityFromEntry, resolveCollectionEntrySkuId } from "../lib/collectionEntrySku";
 import { normalizeTradeFlag } from "../lib/tradeFlag";
 import { categoryLabels } from "./constants";
 
@@ -23,7 +23,9 @@ export function decorateCollectionEntries(entries) {
         collectibleType: cardInfo?.collectibleType ?? null,
         displayName: cardInfo?.displayName ?? skuId,
         category: cardInfo?.category ?? null,
-        categoryLabel: cardInfo?.category ? (categoryLabels[cardInfo.category] ?? cardInfo.category) : "—",
+        categoryLabel: cardInfo?.category
+          ? (categoryLabels[cardInfo.category] ?? cardInfo.category)
+          : "—",
         storyTitle: cardInfo?.storyTitle ?? null,
         storyCode: cardInfo?.story ?? null,
         tradeFlag: normalizeTradeFlag(entry.tradeFlag),
@@ -69,8 +71,10 @@ export function buildCollectionSummary(decoratedEntries) {
     if (entry.cardId && !isPin) uniqueCardIds.add(entry.cardId);
     if (entry.cardId && isPin) uniquePinIds.add(entry.cardId);
     if (entry.skuId) uniqueSkuIds.add(entry.skuId);
-    if (entry.finish) finishCounts[entry.finish] = (finishCounts[entry.finish] ?? 0) + entry.quantity;
-    if (entry.category) categoryCounts[entry.category] = (categoryCounts[entry.category] ?? 0) + entry.quantity;
+    if (entry.finish)
+      finishCounts[entry.finish] = (finishCounts[entry.finish] ?? 0) + entry.quantity;
+    if (entry.category)
+      categoryCounts[entry.category] = (categoryCounts[entry.category] ?? 0) + entry.quantity;
 
     const normalizedFinish = entry.finish ? entry.finish.toUpperCase() : null;
     const storySet = entry.storyCode ? storyProgress[entry.storyCode] : null;
@@ -79,11 +83,15 @@ export function buildCollectionSummary(decoratedEntries) {
     if (isPin && finishIdentifier) pinProgress.skus.add(finishIdentifier);
     else if (entry.category === "story" && storySet) {
       if (entry.cardId) storySet.storyCards.add(entry.cardId);
-      if (normalizedFinish === "DUN" && finishIdentifier) storySet.storyDunSkus.add(finishIdentifier);
-      else if (normalizedFinish === "FOIL" && finishIdentifier) storySet.storyFoilSkus.add(finishIdentifier);
+      if (normalizedFinish === "DUN" && finishIdentifier)
+        storySet.storyDunSkus.add(finishIdentifier);
+      else if (normalizedFinish === "FOIL" && finishIdentifier)
+        storySet.storyFoilSkus.add(finishIdentifier);
     } else if (entry.category === "nonsense" && storySet) {
-      if (normalizedFinish === "DUN" && finishIdentifier) storySet.nonsenseDunSkus.add(finishIdentifier);
-      else if (normalizedFinish === "FOIL" && finishIdentifier) storySet.nonsenseFoilSkus.add(finishIdentifier);
+      if (normalizedFinish === "DUN" && finishIdentifier)
+        storySet.nonsenseDunSkus.add(finishIdentifier);
+      else if (normalizedFinish === "FOIL" && finishIdentifier)
+        storySet.nonsenseFoilSkus.add(finishIdentifier);
     } else if (entry.category === "herald" && normalizedFinish && finishIdentifier) {
       if (normalizedFinish === "DUN") heraldProgress.dunSkus.add(finishIdentifier);
       else if (normalizedFinish === "FOIL") heraldProgress.foilSkus.add(finishIdentifier);
@@ -104,19 +112,47 @@ export function buildCollectionSummary(decoratedEntries) {
     const owned = storyProgress[story.code];
     const totals = story.totals;
     const items = [
-      { key: "storyCards", label: "Story cards", ...mapBreakdown(owned.storyCards, totals.storyCards) },
-      { key: "storyDunSkus", label: "Dun finish", ...mapBreakdown(owned.storyDunSkus, totals.storyDunSkus) },
-      { key: "storyFoilSkus", label: "Foil finish", ...mapBreakdown(owned.storyFoilSkus, totals.storyFoilSkus) },
-      { key: "nonsenseDunSkus", label: "Nonsense", ...mapBreakdown(owned.nonsenseDunSkus, totals.nonsenseDunSkus) },
-      { key: "nonsenseFoilSkus", label: "Nonsense foil", ...mapBreakdown(owned.nonsenseFoilSkus, totals.nonsenseFoilSkus) },
+      {
+        key: "storyCards",
+        label: "Story cards",
+        ...mapBreakdown(owned.storyCards, totals.storyCards),
+      },
+      {
+        key: "storyDunSkus",
+        label: "Dun finish",
+        ...mapBreakdown(owned.storyDunSkus, totals.storyDunSkus),
+      },
+      {
+        key: "storyFoilSkus",
+        label: "Foil finish",
+        ...mapBreakdown(owned.storyFoilSkus, totals.storyFoilSkus),
+      },
+      {
+        key: "nonsenseDunSkus",
+        label: "Nonsense",
+        ...mapBreakdown(owned.nonsenseDunSkus, totals.nonsenseDunSkus),
+      },
+      {
+        key: "nonsenseFoilSkus",
+        label: "Nonsense foil",
+        ...mapBreakdown(owned.nonsenseFoilSkus, totals.nonsenseFoilSkus),
+      },
     ];
     return { code: story.code, title: story.title, items };
   });
 
   const heraldTotals = collectionProgressTargets.heralds.totals ?? { dunSkus: 0, foilSkus: 0 };
   const heraldBreakdown = [
-    { key: "dunSkus", label: "Herald dun", ...mapBreakdown(heraldProgress.dunSkus, heraldTotals.dunSkus) },
-    { key: "foilSkus", label: "Herald foil", ...mapBreakdown(heraldProgress.foilSkus, heraldTotals.foilSkus) },
+    {
+      key: "dunSkus",
+      label: "Herald dun",
+      ...mapBreakdown(heraldProgress.dunSkus, heraldTotals.dunSkus),
+    },
+    {
+      key: "foilSkus",
+      label: "Herald foil",
+      ...mapBreakdown(heraldProgress.foilSkus, heraldTotals.foilSkus),
+    },
   ];
 
   const pinTotals = collectionProgressTargets.pins?.totals ?? { skus: 0 };
