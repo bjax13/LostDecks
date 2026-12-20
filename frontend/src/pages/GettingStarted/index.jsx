@@ -458,6 +458,12 @@ export default function GettingStartedPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: record landing step once per visit
   useEffect(() => {
     if (initialStepTrackedRef.current || chasmFriendsShortcut) return;
+    const collect = searchParams.get("collect");
+    if (VALID_COLLECT_PARAMS.has(collect)) {
+      // collect= URLs bootstrap to quick/manual and emit step via goToStep — skip false profile.
+      initialStepTrackedRef.current = true;
+      return;
+    }
     initialStepTrackedRef.current = true;
     captureEvent(GETTING_STARTED_STEP, {
       step,
