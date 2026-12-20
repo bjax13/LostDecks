@@ -7,7 +7,8 @@ const {
   isTrackedEnvFile,
 } = require("./check-repo-secrets-hygiene");
 
-const SAMPLE_KEY = "AIzaSyAbCdEfGhIjKlMnOpQrStUvWxYz0123456";
+// Built at runtime so the hygiene scanner does not flag this tracked test file.
+const SAMPLE_KEY = ["AIza", "SyAbCdEfGhIjKlMnOpQrStUvWxYz0123456"].join("");
 
 test("findFirebaseApiKeys detects a raw Firebase API key", () => {
   assert.deepEqual(findFirebaseApiKeys(`key=${SAMPLE_KEY}`), [SAMPLE_KEY]);
