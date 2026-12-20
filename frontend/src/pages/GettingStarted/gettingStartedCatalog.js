@@ -1,4 +1,19 @@
-import { datasetSkus, datasetStories, getCollectibleRecord } from "../../data/collectibles";
+import {
+  datasetSkus,
+  datasetStories,
+  getCollectibleRecord,
+  pinDatasetMeta,
+} from "../../data/collectibles";
+import { groupCollectionEntriesBySku } from "../Collection/utils/bulkImport.js";
+import {
+  ownedQuantityFromEntry,
+  resolveCollectionEntrySkuId,
+} from "../Collection/utils/collectionEntrySku.js";
+
+export {
+  ownedQuantityFromEntry,
+  resolveCollectionEntrySkuId,
+} from "../Collection/utils/collectionEntrySku.js";
 
 export const DEFAULT_MANUAL_QUANTITY = 0;
 
@@ -41,6 +56,9 @@ const SECTION_DEFINITIONS = [
 ];
 
 const storyOrder = new Map(datasetStories.map((story, index) => [story.title, index]));
+const pinSeriesOrder = new Map(
+  (pinDatasetMeta.series ?? []).map((seriesLabel, index) => [seriesLabel, index]),
+);
 
 function compareCards(a, b) {
   if (a.card.number !== b.card.number) {
@@ -49,7 +67,13 @@ function compareCards(a, b) {
   return a.card.displayName.localeCompare(b.card.displayName);
 }
 
-function compareGroups(a, b) {
+function compareGroups(a, b, sectionId) {
+  if (sectionId === "pins") {
+    const rankA = pinSeriesOrder.get(a.label) ?? Number.MAX_SAFE_INTEGER;
+    const rankB = pinSeriesOrder.get(b.label) ?? Number.MAX_SAFE_INTEGER;
+    if (rankA !== rankB) return rankA - rankB;
+    return a.label.localeCompare(b.label);
+  }
   const rankA = storyOrder.get(a.label) ?? Number.MAX_SAFE_INTEGER;
   const rankB = storyOrder.get(b.label) ?? Number.MAX_SAFE_INTEGER;
   if (rankA !== rankB) return rankA - rankB;
@@ -84,7 +108,7 @@ function buildGettingStartedTree() {
         label,
         skus: skus.sort(compareCards),
       }))
-      .sort(compareGroups);
+      .sort((a, b) => compareGroups(a, b, section.id));
 
     return { id: section.id, label: section.label, children };
   });
@@ -111,6 +135,16 @@ export function filterGettingStartedTree(tree = gettingStartedTree, collectibleT
     return tree.filter((section) => section.id !== "pins");
   }
   return tree;
+}
+
+/** Pin review limited to the ChasmFriends series already in the catalog tree. */
+export function filterChasmFriendsTree(tree = gettingStartedTree) {
+  return filterGettingStartedTree(tree, COLLECTIBLE_TYPE_PINS)
+    .map((section) => ({
+      ...section,
+      children: section.children.filter((group) => group.label === "ChasmFriends"),
+    }))
+    .filter((section) => section.children.length > 0);
 }
 
 export function includesPins(collectibleType) {
@@ -140,7 +174,7 @@ function isPinSku(sku) {
 }
 
 export function formatSkuNumberLabel(sku) {
-  // Pins are identified by name (Shreadad, etc.), not catalog numbers.
+  // Pins are identified by name (Shredhead, etc.), not catalog numbers.
   if (isPinSku(sku)) {
     return sku.label || sku.card?.displayName || sku.card?.name || "Pin";
   }
@@ -162,6 +196,9 @@ export function getSkuVariantLabel(sku, groupSkus = null) {
 /** Target column counts for the condensed SKU grid (wide / narrow viewports). */
 export const CONDENSED_SKU_COLUMNS = 5;
 export const CONDENSED_SKU_COLUMNS_NARROW = 2;
+/** Pin names are long, so the review grid uses fewer columns and one row on a phone. */
+export const CONDENSED_PIN_COLUMNS = 4;
+export const CONDENSED_PIN_COLUMNS_NARROW = 1;
 
 /**
  * Row/column CSS variables for a column-major condensed SKU grid.
@@ -215,7 +252,11 @@ export function getSkuFinishLabel(sku) {
 
 export function formatReviewGroupLabel(group, section) {
   if (section.id === "pins") {
-    // Section header is generic ("Pin Collections"); group keeps the product name.
+    // Section header is generic ("Pin Collections"); series names that already say
+    // "Pin"/"Pins" stay as-is (e.g. Character Pin Series 1), others get " Pins".
+    if (/\bpin/i.test(group.label)) {
+      return group.label;
+    }
     return `${group.label} Pins`;
   }
   return `${group.label} ${section.label}`;
@@ -371,15 +412,16 @@ function inferGroupCoverageFromQuantities(group, quantities) {
 
 /**
  * Build coverage + per-SKU quantity map from saved collection entries (for visual bulk editor).
- * @param {Array<{ skuId?: string, quantity?: number }>} [entries]
+ * @param {Array<{ skuId?: string, cardId?: string, finish?: string, quantity?: number }>} [entries]
  * @param {typeof gettingStartedTree} [tree]
  */
 export function deriveReviewStateFromEntries(entries = [], tree = gettingStartedTree) {
   const qtyBySku = new Map();
   for (const entry of entries) {
-    if (!entry?.skuId) continue;
-    const parsed = Number(entry.quantity);
-    qtyBySku.set(entry.skuId, Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : 0);
+    const skuKey = resolveCollectionEntrySkuId(entry);
+    if (!skuKey) continue;
+    const quantity = ownedQuantityFromEntry(entry);
+    qtyBySku.set(skuKey, (qtyBySku.get(skuKey) ?? 0) + quantity);
   }
 
   const quantities = {};
@@ -388,13 +430,66 @@ export function deriveReviewStateFromEntries(entries = [], tree = gettingStarted
   for (const section of tree) {
     for (const group of section.children) {
       for (const sku of group.skus) {
-        quantities[sku.skuId] = String(qtyBySku.get(sku.skuId) ?? 0);
+        const skuKey = String(sku.skuId).trim().toUpperCase();
+        quantities[sku.skuId] = String(qtyBySku.get(skuKey) ?? 0);
       }
       coverage[group.id] = inferGroupCoverageFromQuantities(group, quantities);
     }
   }
 
   return { coverage, quantities };
+}
+
+/**
+ * Merge Firestore-derived review state into the current UI, preserving groups the
+ * collector scoped or explicitly set to None this session.
+ */
+export function mergeReviewStateFromEntries(
+  entries,
+  tree,
+  currentCoverage,
+  currentQuantities,
+  preservedGroupIds = new Set(),
+) {
+  const seeded = deriveReviewStateFromEntries(entries, tree);
+  const coverage = { ...currentCoverage };
+  const quantities = { ...currentQuantities };
+
+  for (const section of tree) {
+    for (const group of section.children) {
+      if (preservedGroupIds.has(group.id)) {
+        continue;
+      }
+      coverage[group.id] = seeded.coverage[group.id];
+      for (const sku of group.skus) {
+        quantities[sku.skuId] = seeded.quantities[sku.skuId];
+      }
+    }
+  }
+
+  return { coverage, quantities };
+}
+
+/** True when coverage/quantities match what Firestore entries imply for this review tree. */
+export function isManualReviewSyncedWithEntries(entries, tree, coverage, quantities) {
+  const expected = deriveReviewStateFromEntries(entries ?? [], tree);
+
+  for (const section of tree) {
+    for (const group of section.children) {
+      if (coverage[group.id] !== expected.coverage[group.id]) {
+        return false;
+      }
+      for (const sku of group.skus) {
+        const now = String(quantities[sku.skuId] ?? "0");
+        const want = String(expected.quantities[sku.skuId] ?? "0");
+        if (now !== want) {
+          return false;
+        }
+      }
+    }
+  }
+
+  return true;
 }
 
 export function buildCollectionRows(
@@ -413,4 +508,150 @@ export function buildCollectionRows(
       }));
     }),
   );
+}
+
+/**
+ * Visual bulk editor save rows: only SKUs whose effective quantity changed since the modal opened.
+ * Untouched rows are omitted so a stale open-time seed cannot delete or zero live collection docs.
+ */
+export function buildSessionChangedCollectionRows(
+  coverage,
+  quantities,
+  sessionBaseline,
+  tree = gettingStartedTree,
+  defaultQuantity = DEFAULT_MANUAL_QUANTITY,
+) {
+  const baseCoverage = sessionBaseline?.coverage ?? {};
+  const baseQuantities = sessionBaseline?.quantities ?? {};
+
+  return buildCollectionRows(coverage, quantities, defaultQuantity, tree).filter((row) => {
+    const group = findReviewGroupForSku(row.skuId, tree);
+    if (!group) {
+      return false;
+    }
+    const statusNow = coverage[group.id];
+    const statusBase = baseCoverage[group.id];
+    const qtyNow = resolveSkuQuantity(row.skuId, statusNow, quantities, defaultQuantity);
+    const qtyBase = resolveSkuQuantity(row.skuId, statusBase, baseQuantities, defaultQuantity);
+    return qtyNow !== qtyBase;
+  });
+}
+
+function findReviewGroupForSku(skuId, tree = gettingStartedTree) {
+  const skuKey = String(skuId).trim().toUpperCase();
+  for (const section of tree) {
+    for (const group of section.children) {
+      if (group.skus.some((sku) => String(sku.skuId).trim().toUpperCase() === skuKey)) {
+        return group;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Getting Started save rows: only net-new or higher quantities. Never emits zero or lower
+ * quantities, so applyBulkCollectionUpdate cannot delete or zero existing collection docs.
+ */
+export function buildGettingStartedNonDestructiveSaveRows(
+  coverage,
+  quantities,
+  tree,
+  existingEntries = [],
+) {
+  const ownedBySku = groupCollectionEntriesBySku(existingEntries);
+  const rows = buildCollectionRows(coverage, quantities, DEFAULT_MANUAL_QUANTITY, tree);
+
+  return rows.filter((row) => {
+    const quantity = Number(row.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      return false;
+    }
+    const skuKey = String(row.skuId).trim().toUpperCase();
+    const owned = ownedBySku.get(skuKey)?.quantity ?? 0;
+    return quantity > owned;
+  });
+}
+
+/** Signed-in owner with collection hook status === 'ready' (independent of review UI hydration). */
+export function isCollectionConfirmedLoadedForOwner({ ownerUid, collectionReady }) {
+  return Boolean(ownerUid && collectionReady);
+}
+
+/**
+ * Manual review save: non-destructive adds, plus zero rows only for groups the user
+ * explicitly set to None once collection is confirmed loaded (resolved SKUs with owned qty > 0).
+ */
+export function buildGettingStartedManualReviewSaveRows(
+  coverage,
+  quantities,
+  tree,
+  existingEntries = [],
+  { explicitZeroGroupIds = new Set(), collectionConfirmedLoaded = false } = {},
+) {
+  const rows = buildGettingStartedNonDestructiveSaveRows(
+    coverage,
+    quantities,
+    tree,
+    existingEntries,
+  );
+
+  if (!collectionConfirmedLoaded || explicitZeroGroupIds.size === 0) {
+    return rows;
+  }
+
+  const ownedBySku = groupCollectionEntriesBySku(existingEntries);
+  const candidates = buildCollectionRows(coverage, quantities, DEFAULT_MANUAL_QUANTITY, tree);
+  const rowBySku = new Map(rows.map((row) => [String(row.skuId).trim().toUpperCase(), row]));
+
+  for (const row of candidates) {
+    const quantity = Number(row.quantity);
+    if (!Number.isFinite(quantity) || quantity !== 0) {
+      continue;
+    }
+    const group = findReviewGroupForSku(row.skuId, tree);
+    if (!group || !explicitZeroGroupIds.has(group.id)) {
+      continue;
+    }
+    const skuKey = String(row.skuId).trim().toUpperCase();
+    const owned = ownedBySku.get(skuKey)?.quantity ?? 0;
+    if (owned <= 0) {
+      continue;
+    }
+    if (!rowBySku.has(skuKey)) {
+      rowBySku.set(skuKey, row);
+    }
+  }
+
+  return [...rowBySku.values()];
+}
+
+/** @deprecated Use buildGettingStartedNonDestructiveSaveRows for Getting Started saves. */
+export function buildGettingStartedSaveRows(
+  coverage,
+  quantities,
+  tree,
+  { explicitZeroGroupIds = new Set(), sessionScopedGroupIds = new Set() } = {},
+) {
+  const rows = buildCollectionRows(coverage, quantities, DEFAULT_MANUAL_QUANTITY, tree);
+
+  return rows.filter((row) => {
+    const quantity = Number(row.quantity);
+    if (Number.isFinite(quantity) && quantity > 0) {
+      return true;
+    }
+
+    const skuId = row.skuId;
+
+    const group = findReviewGroupForSku(skuId, tree);
+    if (!group) {
+      return false;
+    }
+
+    if (explicitZeroGroupIds.has(group.id) || sessionScopedGroupIds.has(group.id)) {
+      return true;
+    }
+
+    return false;
+  });
 }

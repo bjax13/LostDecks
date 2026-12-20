@@ -1,9 +1,18 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { BULK_IMPORT_APPLIED, ISO_UFT_COPIED } from "../../../analytics/events.js";
+import { captureEvent } from "../../../analytics/posthog.js";
+import { useAuth } from "../../../contexts/AuthContext.jsx";
+import { useTradeShare } from "../../../hooks/useTradeShare.js";
+import {
+  DEFAULT_MATCH_KEEP_BY_LANE,
+  subscribeUserPreferences,
+} from "../../../lib/userPreferences.js";
 import {
   applyBulkCollectionUpdate,
   createStoryDeckCollectionCsv,
   parseBulkCollectionCsv,
 } from "../utils/bulkImport";
+import AiPhotoImportPanel from "./AiPhotoImportPanel.jsx";
 import IsoUftPostModal from "./IsoUftPostModal.jsx";
 import VisualBulkCollectionEditorModal from "./VisualBulkCollectionEditorModal.jsx";
 
@@ -64,10 +73,59 @@ function downloadCsv(filename, csv) {
 }
 
 export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
+  const { user } = useAuth();
   const [processing, setProcessing] = useState(false);
   const [report, setReport] = useState(null);
   const [issues, setIssues] = useState([]);
   const [error, setError] = useState(null);
+  const [matchKeep, setMatchKeep] = useState(() => ({ ...DEFAULT_MATCH_KEEP_BY_LANE }));
+  const [publicShareId, setPublicShareId] = useState("");
+  const [discordHandle, setDiscordHandle] = useState("");
+  const [matchRegion, setMatchRegion] = useState("");
+
+  useEffect(() => {
+    if (!ownerUid) {
+      setMatchKeep({ ...DEFAULT_MATCH_KEEP_BY_LANE });
+      setPublicShareId("");
+      setDiscordHandle("");
+      setMatchRegion("");
+      return undefined;
+    }
+    return subscribeUserPreferences(ownerUid, (prefs) => {
+      setMatchKeep(prefs.matchKeep);
+      setPublicShareId(prefs.publicShareId || "");
+      setDiscordHandle(prefs.discordHandle || "");
+      setMatchRegion(prefs.matchRegion || "");
+    });
+  }, [ownerUid]);
+
+  const existingEntries = useMemo(() => entries ?? [], [entries]);
+
+  const shareDisplayName = useMemo(() => {
+    const fromProfile = typeof user?.displayName === "string" ? user.displayName.trim() : "";
+    if (fromProfile) {
+      return fromProfile;
+    }
+    const emailLocal = typeof user?.email === "string" ? user.email.split("@")[0]?.trim() : "";
+    return emailLocal || "Collector";
+  }, [user?.displayName, user?.email]);
+
+  const {
+    busy: shareBusy,
+    error: shareError,
+    enableShare,
+    refreshShare,
+    revokeShare,
+  } = useTradeShare({
+    userId: ownerUid,
+    entries: existingEntries,
+    matchKeep,
+    displayName: shareDisplayName,
+    discordHandle,
+    region: matchRegion,
+    publicShareId,
+  });
+
   const [lastFileName, setLastFileName] = useState("");
   const [postStatus, setPostStatus] = useState(null);
   const [postError, setPostError] = useState(null);
@@ -75,8 +133,6 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
   const [isVisualEditorOpen, setIsVisualEditorOpen] = useState(false);
   const [visualEditorSession, setVisualEditorSession] = useState(0);
   const [visualReport, setVisualReport] = useState(null);
-
-  const existingEntries = useMemo(() => entries ?? [], [entries]);
 
   const handleDownloadCsv = (mode, filename) => {
     if (!ownerUid || processing) {
@@ -118,6 +174,11 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
         existingEntries,
       });
 
+      captureEvent(BULK_IMPORT_APPLIED, {
+        created: result.created ?? 0,
+        updated: result.updated ?? 0,
+        deleted: result.deleted ?? 0,
+      });
       setReport(result);
       setIssues(result.issues ?? []);
     } catch (err) {
@@ -141,7 +202,12 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
     setIsPostModalOpen(true);
   };
 
-  const handlePostCopied = ({ skippedEntries }) => {
+  const handlePostCopied = ({ skippedEntries, format, includeLink }) => {
+    captureEvent(ISO_UFT_COPIED, {
+      skippedEntries: skippedEntries ?? 0,
+      format,
+      includeLink,
+    });
     setPostStatus(
       skippedEntries > 0
         ? `Copied ISO/UFT post. ${skippedEntries} entries without a valid SKU were skipped.`
@@ -151,6 +217,17 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
 
   const handlePostCopyError = () => {
     setPostError("Unable to copy the post. Please try again.");
+  };
+
+  const handleEnablePublicShare = () => enableShare();
+
+  const handleRevokePublicShare = () => revokeShare();
+
+  const handleRefreshPublicShare = async () => {
+    if (!publicShareId) {
+      return;
+    }
+    await refreshShare();
   };
 
   const handleOpenVisualEditor = () => {
@@ -227,6 +304,12 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
         </div>
       </div>
 
+      <AiPhotoImportPanel
+        ownerUid={ownerUid}
+        existingEntries={existingEntries}
+        disabled={disabled || processing}
+      />
+
       <div className="collection-bulk__panel collection-bulk__panel--visual">
         <h3 className="collection-bulk__panel-title">Visual editor</h3>
         <p className="collection-bulk__panel-description">
@@ -292,6 +375,13 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
         entries={existingEntries}
         onCopied={handlePostCopied}
         onCopyError={handlePostCopyError}
+        matchKeep={matchKeep}
+        shareId={publicShareId || null}
+        shareBusy={shareBusy}
+        shareError={shareError}
+        onEnablePublicShare={handleEnablePublicShare}
+        onRevokePublicShare={handleRevokePublicShare}
+        onRefreshPublicShare={handleRefreshPublicShare}
       />
       <VisualBulkCollectionEditorModal
         isOpen={isVisualEditorOpen}

@@ -20,6 +20,7 @@ vi.mock("firebase/firestore", () => ({
   query: (...args) => mockQuery(...args),
   serverTimestamp: () => mockServerTimestamp(),
   updateDoc: (...args) => mockUpdateDoc(...args),
+  deleteField: () => ({ _type: "deleteField" }),
   where: (...args) => mockWhere(...args),
 }));
 
@@ -32,6 +33,11 @@ vi.mock("../../../contexts/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
 }));
 
+const mockCaptureEvent = vi.fn();
+vi.mock("../../../analytics/posthog.js", () => ({
+  captureEvent: (...args) => mockCaptureEvent(...args),
+}));
+
 const mockResolveSkuId = vi.fn((card, finish) => {
   if (!card?.id) return null;
   if (card.collectibleType === "pin" || card.category === "pin") return card.id;
@@ -40,6 +46,7 @@ const mockResolveSkuId = vi.fn((card, finish) => {
 });
 vi.mock("../../../data/collectibles", () => ({
   resolveSkuId: (...args) => mockResolveSkuId(...args),
+  isRetiredPinId: (skuId) => skuId === "PIN-CPS4-03",
 }));
 
 const { useCollectionQuantityMutations } = await import("./useCollectionQuantityMutations.js");
@@ -82,7 +89,19 @@ describe("useCollectionQuantityMutations", () => {
   });
 
   describe("addToCollection", () => {
-    it("creates a new entry when none exists", async () => {
+    it("refuses to add a retired pin", async () => {
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await expect(
+        result.current.addToCollection({
+          card: { id: "PIN-CPS4-03", collectibleType: "pin", category: "pin" },
+          quantity: 1,
+        }),
+      ).rejects.toThrow("This pin is no longer listed.");
+      expect(mockAddDoc).not.toHaveBeenCalled();
+    });
+
+    it("creates a new entry and captures item_added", async () => {
       const { result } = renderHook(() => useCollectionQuantityMutations());
 
       let payload;
@@ -103,6 +122,36 @@ describe("useCollectionQuantityMutations", () => {
         }),
       );
       expect(payload.quantity).toBe(2);
+      expect(mockCaptureEvent).toHaveBeenCalledWith("item_added", {
+        skuId: "LT24-ELS-01-DUN",
+        quantity: 2,
+        source: "collectibles",
+      });
+    });
+
+    it("increments an existing entry and captures the added quantity", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "existing-1", data: { quantity: 3 } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await act(async () => {
+        await result.current.addToCollection({
+          card,
+          finish: "DUN",
+          quantity: 1,
+        });
+      });
+
+      expect(mockUpdateDoc).toHaveBeenCalledWith(
+        { id: "existing-1" },
+        expect.objectContaining({ quantity: 4 }),
+      );
+      expect(mockCaptureEvent).toHaveBeenCalledWith("item_added", {
+        skuId: "LT24-ELS-01-DUN",
+        quantity: 1,
+        source: "collectibles",
+      });
     });
 
     it("throws a user-facing error when next quantity would exceed 999", async () => {
@@ -178,6 +227,58 @@ describe("useCollectionQuantityMutations", () => {
         expect.objectContaining({
           quantity: 0,
           deleted: true,
+        }),
+      );
+    });
+
+    it("keeps an ISO flag when quantity reaches zero", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "existing-1", data: { quantity: 1, tradeFlag: "iso" } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      let payload;
+      await act(async () => {
+        payload = await result.current.decrementFromCollection({
+          card,
+          finish: "DUN",
+          quantity: 1,
+          deleteWhenZero: true,
+        });
+      });
+
+      expect(mockDeleteDoc).not.toHaveBeenCalled();
+      expect(mockUpdateDoc).toHaveBeenCalledWith(
+        { id: "existing-1" },
+        expect.objectContaining({ quantity: 0, tradeFlag: "iso" }),
+      );
+      expect(payload.deleted).toBe(false);
+      expect(payload.tradeFlag).toBe("iso");
+    });
+
+    it("clears UFT and deletes the doc when quantity reaches zero", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "existing-1", data: { quantity: 1, tradeFlag: "uft" } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      let payload;
+      await act(async () => {
+        payload = await result.current.decrementFromCollection({
+          card,
+          finish: "DUN",
+          quantity: 1,
+          deleteWhenZero: false,
+        });
+      });
+
+      expect(mockDeleteDoc).toHaveBeenCalledWith({ id: "existing-1" });
+      expect(payload).toEqual(
+        expect.objectContaining({
+          quantity: 0,
+          deleted: true,
+          clearedUft: true,
+          tradeFlag: null,
         }),
       );
     });
@@ -314,6 +415,80 @@ describe("useCollectionQuantityMutations", () => {
       expect(mockDoc).toHaveBeenCalledWith({ type: "mock-firestore" }, "collections", "zero-1");
       expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
       expect(payload.deleted).toBe(1);
+    });
+
+    it("leaves zero-quantity docs that still have a trade flag", async () => {
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      let payload;
+      await act(async () => {
+        payload = await result.current.purgeZeroQuantityEntries([
+          {
+            id: "iso-zero",
+            ownerUid: "user-123",
+            quantity: 0,
+            skuId: "LT24-ELS-01-FOIL",
+            tradeFlag: "iso",
+          },
+          { id: "plain-zero", ownerUid: "user-123", quantity: 0, skuId: "LT24-ELS-01-DUN" },
+        ]);
+      });
+
+      expect(mockDeleteDoc).toHaveBeenCalledTimes(1);
+      expect(payload.deleted).toBe(1);
+    });
+  });
+
+  describe("setCollectionTradeFlag", () => {
+    it("creates a quantity 0 doc when marking ISO on an unowned finish", async () => {
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      let payload;
+      await act(async () => {
+        payload = await result.current.setCollectionTradeFlag({
+          card,
+          finish: "FOIL",
+          tradeFlag: "iso",
+        });
+      });
+
+      expect(mockAddDoc).toHaveBeenCalledWith(
+        "collections-ref",
+        expect.objectContaining({
+          skuId: "LT24-ELS-01-FOIL",
+          quantity: 0,
+          tradeFlag: "iso",
+        }),
+      );
+      expect(payload.tradeFlag).toBe("iso");
+    });
+
+    it("deletes a quantity 0 doc when the flag is cleared", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "iso-zero", data: { quantity: 0, tradeFlag: "iso" } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      let payload;
+      await act(async () => {
+        payload = await result.current.removeFromCollection({ card, finish: "DUN" });
+      });
+
+      expect(payload.deleted).toBe(true);
+
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "iso-zero", data: { quantity: 0, tradeFlag: "iso" } }]),
+      );
+      await act(async () => {
+        payload = await result.current.setCollectionTradeFlag({
+          card,
+          finish: "DUN",
+          tradeFlag: null,
+        });
+      });
+
+      expect(mockDeleteDoc).toHaveBeenCalledWith({ id: "iso-zero" });
+      expect(payload.deleted).toBe(true);
     });
   });
 

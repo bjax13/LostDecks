@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { sortOptions } from "../constants.js";
+import { sortOptions, sortOptionsForView } from "../constants.js";
 import CollectiblesToolbar from "./CollectiblesToolbar.jsx";
 
 const stories = [
@@ -51,15 +51,21 @@ describe("CollectiblesToolbar", () => {
       const input = screen.getByLabelText("Search");
       expect(input).toHaveAttribute("id", "collectible-search");
       expect(input).toHaveAttribute("type", "search");
-      expect(input).toHaveAttribute("placeholder", "Search by ID, story, or variant");
+      expect(input).toHaveAttribute("placeholder", "Search by ID, story, series, or variant");
     });
 
     it("renders filter controls with correct ids for accessibility", () => {
       renderToolbar();
       expect(screen.getByLabelText("Category")).toHaveAttribute("id", "category-filter");
-      expect(screen.getByLabelText("Story")).toHaveAttribute("id", "story-filter");
+      expect(screen.getByLabelText("Sub Category")).toHaveAttribute("id", "story-filter");
       expect(screen.getByLabelText("Rarity")).toHaveAttribute("id", "rarity-filter");
       expect(screen.getByLabelText("Sort by")).toHaveAttribute("id", "sort-by");
+    });
+
+    it("hides the trade status filter when showTradeStatus is false", () => {
+      renderToolbar({ showTradeStatus: false });
+      expect(screen.queryByLabelText("Trade status")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Category")).toBeInTheDocument();
     });
 
     it("renders sort direction button with descriptive aria-label", () => {
@@ -145,29 +151,59 @@ describe("CollectiblesToolbar", () => {
     });
   });
 
-  describe("story filter", () => {
-    it("renders dynamic story options plus static ones", () => {
+  describe("sub category filter", () => {
+    it("renders dynamic story options plus Heralds only when Category is All", () => {
       renderToolbar();
-      const select = screen.getByLabelText("Story");
+      const select = screen.getByLabelText("Sub Category");
       const options = within(select).getAllByRole("option");
 
       expect(options).toHaveLength(stories.length + 2);
-      expect(options[0]).toHaveTextContent("All stories");
+      expect(options[0]).toHaveTextContent("All sub categories");
       expect(options[1]).toHaveTextContent("Red Riding Hood");
       expect(options[2]).toHaveTextContent("Snow White");
       expect(options[options.length - 1]).toHaveTextContent("Heralds only");
     });
 
+    it("omits Heralds only when Category is Story cards", () => {
+      renderToolbar({ categoryFilter: "story" });
+      const select = screen.getByLabelText("Sub Category");
+      const options = within(select).getAllByRole("option");
+
+      expect(options.map((o) => o.textContent)).toEqual([
+        "All sub categories",
+        "Red Riding Hood",
+        "Snow White",
+      ]);
+    });
+
+    it("renders pin series options without Heralds when Category is Pins", () => {
+      const pinSeries = [
+        { code: "ChasmFriends", title: "ChasmFriends" },
+        { code: "Character Pin Series 1", title: "Character Pin Series 1" },
+      ];
+      renderToolbar({ categoryFilter: "pin", stories: pinSeries });
+      const select = screen.getByLabelText("Sub Category");
+      const options = within(select).getAllByRole("option");
+
+      expect(options.map((o) => o.value)).toEqual([
+        "all",
+        "ChasmFriends",
+        "Character Pin Series 1",
+      ]);
+      expect(options[0]).toHaveTextContent("All series");
+      expect(options.map((o) => o.textContent)).not.toContain("Heralds only");
+    });
+
     it("reflects the current story filter", () => {
       renderToolbar({ storyFilter: "snow" });
-      expect(screen.getByLabelText("Story")).toHaveValue("snow");
+      expect(screen.getByLabelText("Sub Category")).toHaveValue("snow");
     });
 
     it("calls onStoryChange when selection changes", async () => {
       const user = userEvent.setup();
       const props = renderToolbar();
 
-      await user.selectOptions(screen.getByLabelText("Story"), "red");
+      await user.selectOptions(screen.getByLabelText("Sub Category"), "red");
       expect(props.onStoryChange).toHaveBeenCalledWith("red");
     });
 
@@ -175,13 +211,33 @@ describe("CollectiblesToolbar", () => {
       const user = userEvent.setup();
       const props = renderToolbar();
 
-      await user.selectOptions(screen.getByLabelText("Story"), "heralds");
+      await user.selectOptions(screen.getByLabelText("Sub Category"), "heralds");
       expect(props.onStoryChange).toHaveBeenCalledWith("heralds");
     });
 
     it("reflects heralds filter when selected", () => {
       renderToolbar({ storyFilter: "heralds" });
-      expect(screen.getByLabelText("Story")).toHaveValue("heralds");
+      expect(screen.getByLabelText("Sub Category")).toHaveValue("heralds");
+    });
+
+    it("calls onStoryChange for a pin series option", async () => {
+      const user = userEvent.setup();
+      const pinSeries = [{ code: "ChasmFriends", title: "ChasmFriends" }];
+      const props = renderToolbar({ categoryFilter: "pin", stories: pinSeries });
+
+      await user.selectOptions(screen.getByLabelText("Sub Category"), "ChasmFriends");
+      expect(props.onStoryChange).toHaveBeenCalledWith("ChasmFriends");
+    });
+
+    it("shows disabled Sub Category as NA when Category is Heralds", () => {
+      renderToolbar({ categoryFilter: "herald", storyFilter: "red" });
+      const select = screen.getByLabelText("Sub Category");
+      expect(select).toBeDisabled();
+      expect(select).toHaveValue("na");
+      const options = within(select).getAllByRole("option");
+      expect(options).toHaveLength(1);
+      expect(options[0]).toHaveTextContent("NA");
+      expect(options[0]).toHaveValue("na");
     });
   });
 
@@ -221,6 +277,13 @@ describe("CollectiblesToolbar", () => {
       renderToolbar({ rarityFilter: "none" });
       expect(screen.getByLabelText("Rarity")).toHaveValue("none");
     });
+
+    it("hides the rarity filter when pins are the category in view", () => {
+      const { container } = renderToolbar({ categoryFilter: "pin", rarityFilter: "Rare" });
+      expect(screen.queryByLabelText("Rarity")).not.toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "All rarities" })).not.toBeInTheDocument();
+      expect(container.querySelector(".filter-control--placeholder")).toBeInTheDocument();
+    });
   });
 
   describe("sort controls", () => {
@@ -236,6 +299,26 @@ describe("CollectiblesToolbar", () => {
     it("reflects the current sort field", () => {
       renderToolbar({ sortField: "rarity" });
       expect(screen.getByLabelText("Sort by")).toHaveValue("rarity");
+    });
+
+    it("uses pin sort labels and drops rarity when pins are the category in view", () => {
+      renderToolbar({ categoryFilter: "pin", sortField: "story" });
+      const select = screen.getByLabelText("Sort by");
+      const options = within(select).getAllByRole("option");
+      const pinSorts = sortOptionsForView("pin");
+
+      expect(options.map((option) => option.value)).toEqual(pinSorts.map((option) => option.value));
+      expect(options.map((option) => option.textContent)).toEqual(
+        pinSorts.map((option) => option.label),
+      );
+      expect(select).toHaveValue("story");
+      expect(options.map((option) => option.textContent)).not.toContain("Card Number");
+      expect(options.map((option) => option.textContent)).not.toContain("Rarity");
+    });
+
+    it("falls back when a card-only sort is selected in the pin view", () => {
+      renderToolbar({ categoryFilter: "pin", sortField: "rarity" });
+      expect(screen.getByLabelText("Sort by")).toHaveValue("grouped");
     });
 
     it("calls onSortFieldChange when selection changes", async () => {
@@ -322,7 +405,8 @@ describe("CollectiblesToolbar", () => {
     it("renders with empty stories and rarityOptions", () => {
       renderToolbar({ stories: [], rarityOptions: [] });
 
-      const storyOptions = within(screen.getByLabelText("Story")).getAllByRole("option");
+      const storyOptions = within(screen.getByLabelText("Sub Category")).getAllByRole("option");
+      // All sub categories + Heralds only when Category is All
       expect(storyOptions).toHaveLength(2);
 
       const rarityOpts = within(screen.getByLabelText("Rarity")).getAllByRole("option");
@@ -372,7 +456,7 @@ describe("CollectiblesToolbar", () => {
       await user.selectOptions(screen.getByLabelText("Category"), "story");
       expect(callbacks.onCategoryChange).toHaveBeenCalledWith("story");
 
-      await user.selectOptions(screen.getByLabelText("Story"), "red");
+      await user.selectOptions(screen.getByLabelText("Sub Category"), "red");
       expect(callbacks.onStoryChange).toHaveBeenCalledWith("red");
 
       await user.selectOptions(screen.getByLabelText("Rarity"), "Common");

@@ -3,89 +3,124 @@ import { useEffect, useState } from "react";
 import { getSkuIdsForCollectible } from "../../../data/collectibles";
 import { db } from "../../../lib/firebase";
 
-const initialState = {
+/** @typedef {'idle' | 'loading' | 'ready' | 'error'} CollectibleCollectionStatus */
+
+const idleState = {
   entry: null,
-  loading: true,
+  entries: [],
+  status: /** @type {CollectibleCollectionStatus} */ ("idle"),
   error: null,
 };
 
+/**
+ * @param {{
+ *   entry?: object | null,
+ *   entries?: object[],
+ *   status?: CollectibleCollectionStatus,
+ *   error?: unknown,
+ * }} [options]
+ */
+function createState({ entry = null, entries = [], status = "idle", error = null } = {}) {
+  return { entry, entries, status, error };
+}
+
+/** @internal Visible to tests */
+export function willSubscribeToCollection(ownerUid, collectibleId, skuId) {
+  if (!ownerUid || (!collectibleId && !skuId)) {
+    return false;
+  }
+  if (skuId) {
+    return true;
+  }
+  if (collectibleId) {
+    return getSkuIdsForCollectible(collectibleId).length > 0;
+  }
+  return false;
+}
+
+function createInitialCollectionEntryState(ownerUid, collectibleId, skuId) {
+  if (willSubscribeToCollection(ownerUid, collectibleId, skuId)) {
+    return createState({ status: "loading" });
+  }
+  return createState(idleState);
+}
+
+function queryForSkuIds(collectionRef, ownerUid, skuIds) {
+  if (skuIds.length === 1) {
+    return query(collectionRef, where("ownerUid", "==", ownerUid), where("skuId", "==", skuIds[0]));
+  }
+  return query(collectionRef, where("ownerUid", "==", ownerUid), where("skuId", "in", skuIds));
+}
+
 export function useCollectibleCollectionEntry(ownerUid, collectibleId, skuId) {
-  const [entry, setEntry] = useState(initialState.entry);
-  const [loading, setLoading] = useState(initialState.loading);
-  const [error, setError] = useState(initialState.error);
+  const [state, setState] = useState(() =>
+    createInitialCollectionEntryState(ownerUid, collectibleId, skuId),
+  );
 
   useEffect(() => {
     if (!ownerUid || (!collectibleId && !skuId)) {
-      setEntry(null);
-      setLoading(false);
-      setError(null);
+      setState(createState(idleState));
       return undefined;
     }
 
-    setLoading(true);
-    setError(null);
+    setState(createState({ status: "loading" }));
 
     const collectionRef = collection(db, "collections");
 
     let collectionQuery;
+    const finishSkuIds = collectibleId ? getSkuIdsForCollectible(collectibleId) : [];
 
-    if (skuId) {
+    if (collectibleId && finishSkuIds.length > 0) {
+      collectionQuery = queryForSkuIds(collectionRef, ownerUid, finishSkuIds);
+    } else if (skuId) {
       collectionQuery = query(
         collectionRef,
         where("ownerUid", "==", ownerUid),
         where("skuId", "==", skuId),
       );
     } else if (collectibleId) {
-      const skuIds = getSkuIdsForCollectible(collectibleId);
-      if (skuIds.length === 0) {
-        setEntry(null);
-        setLoading(false);
-        return undefined;
-      }
-      if (skuIds.length === 1) {
-        collectionQuery = query(
-          collectionRef,
-          where("ownerUid", "==", ownerUid),
-          where("skuId", "==", skuIds[0]),
-        );
-      } else {
-        collectionQuery = query(
-          collectionRef,
-          where("ownerUid", "==", ownerUid),
-          where("skuId", "in", skuIds),
-        );
-      }
+      setState(createState(idleState));
+      return undefined;
     } else {
-      setEntry(null);
-      setLoading(false);
+      setState(createState(idleState));
       return undefined;
     }
 
     const unsubscribe = onSnapshot(
       collectionQuery,
       (snapshot) => {
-        let matchedEntry = null;
         /** @type {Array<{ id: string, skuId?: string, quantity?: number }>} */
         const docs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const matchedEntry = skuId
+          ? (docs.find((e) => e.skuId === skuId) ?? docs[0] ?? null)
+          : (docs[0] ?? null);
 
-        if (skuId) {
-          matchedEntry = docs.find((e) => e.skuId === skuId) ?? docs[0] ?? null;
-        } else {
-          matchedEntry = docs[0] ?? null;
-        }
-
-        setEntry(matchedEntry);
-        setLoading(false);
+        setState({
+          entries: docs,
+          entry: matchedEntry,
+          status: "ready",
+          error: null,
+        });
       },
       (err) => {
         console.error("Failed to load collection entry", err);
-        setError(err);
-        setLoading(false);
+        setState({
+          entry: null,
+          entries: [],
+          status: "error",
+          error: err,
+        });
       },
     );
 
     return () => unsubscribe();
   }, [ownerUid, collectibleId, skuId]);
 
-  return { entry, loading, error };
+  return {
+    entry: state.entry,
+    entries: state.entries,
+    status: state.status,
+    loading: state.status === "loading",
+    error: state.error,
+  };
 }

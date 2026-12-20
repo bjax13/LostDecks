@@ -1,10 +1,17 @@
-import pinDataset from "../storyData/chasmfriends-pins.json";
+import pinDataset from "../storyData/pins-catalog.json";
 import dataset from "../storyData/storydeck-lt24-with-skus.json";
 
 const storyTitleByCode = dataset.stories.reduce((acc, story) => {
   acc[story.code] = story.title;
   return acc;
 }, {});
+
+const retiredPins = Array.isArray(pinDataset.retired) ? pinDataset.retired : [];
+const retiredSkuRecords = retiredPins.map((pin) => ({
+  skuId: pin.id,
+  cardId: pin.id,
+  finish: null,
+}));
 
 const allRawSkus = [...dataset.skus, ...pinDataset.skus];
 
@@ -135,20 +142,43 @@ function formatNonsenseCard(card) {
 function formatPinCollectible(pin) {
   const seriesTitle = pin.series ?? "Pins";
   const displayName = pin.name;
+  const catalogName = pin.catalogName ?? pinDataset.meta.setName;
+  const country = pin.country ?? null;
+  const release = pin.release ?? null;
+  const notes = pin.notes ?? null;
   return {
     id: pin.id,
     collectibleType: "pin",
-    setName: pinDataset.meta.setName,
+    setName: catalogName,
+    catalog: pin.catalog ?? null,
+    catalogName,
     category: "pin",
     story: null,
     storyTitle: seriesTitle,
+    series: seriesTitle,
     number: pin.number ?? null,
     rarity: null,
     binder: null,
     displayName,
     detail: pin.detail ?? "Enamel pin",
+    country,
+    release,
+    notes,
+    sourceName: pin.sourceName ?? null,
+    ...(Number.isInteger(pin.image) && pin.image > 0 ? { image: pin.image } : {}),
+    ...(typeof pin.storeUrl === "string" &&
+    (pin.storeMatch === "exact" || pin.storeMatch === "bundle")
+      ? { storeUrl: pin.storeUrl, storeMatch: pin.storeMatch }
+      : {}),
+    ...(typeof pin.archiveUrl === "string" &&
+    (pin.archiveMatch === "exact" || pin.archiveMatch === "bundle")
+      ? { archiveUrl: pin.archiveUrl, archiveMatch: pin.archiveMatch }
+      : {}),
     finishes: toFinishList(pin.id),
-    searchTokens: [pin.id, displayName, seriesTitle, "pin"].join(" ").toLowerCase(),
+    searchTokens: [pin.id, displayName, seriesTitle, catalogName, country, release, "pin"]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase(),
   };
 }
 
@@ -163,6 +193,17 @@ const collectiblesById = collectibleRecords.reduce((acc, rec) => {
   acc[rec.id] = rec;
   return acc;
 }, {});
+
+for (const pin of retiredPins) {
+  collectiblesById[pin.id] = formatPinCollectible(pin);
+}
+
+for (const sku of retiredSkuRecords) {
+  if (!skuIdsByCollectibleId[sku.cardId]) {
+    skuIdsByCollectibleId[sku.cardId] = [];
+  }
+  skuIdsByCollectibleId[sku.cardId].push(sku.skuId);
+}
 
 const storyProgressSets = dataset.stories.reduce((acc, story) => {
   acc[story.code] = {
@@ -249,11 +290,30 @@ const skusById = allRawSkus.reduce((acc, sku) => {
   return acc;
 }, {});
 
+for (const sku of retiredSkuRecords) {
+  skusById[sku.skuId] = {
+    skuId: sku.skuId,
+    cardId: sku.cardId,
+    finish: null,
+  };
+}
+
+export const retiredPinIds = new Set(retiredPins.map((pin) => pin.id));
+
+export function isRetiredPinId(id) {
+  return typeof id === "string" && retiredPinIds.has(id);
+}
+
 const storiesByCode = { ...storyTitleByCode };
 
 export const datasetMeta = dataset.meta;
 export const pinDatasetMeta = pinDataset.meta;
 export const datasetStories = dataset.stories;
+/** Pin series as toolbar options ({ code, title }); code === series label for filtering. */
+export const pinSeriesOptions = (pinDataset.meta.series ?? []).map((series) => ({
+  code: series,
+  title: series,
+}));
 export const datasetSkus = allRawSkus;
 export const collectiblesIndex = collectibleRecords;
 export const collectionProgressTargets = {

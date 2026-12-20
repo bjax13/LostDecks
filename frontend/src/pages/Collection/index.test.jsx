@@ -1,7 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { datasetMeta } from "../../data/collectibles";
+import { isDoubledCollectibleDetailPath } from "../../lib/collectibleDetailPath";
 import { TestMemoryRouter } from "../../test/router.jsx";
 import {
   CollectionSummary,
@@ -65,10 +67,15 @@ vi.mock("../../lib/firebase", () => ({
   db: {},
 }));
 
+function Pathname() {
+  return <div data-testid="pathname">{useLocation().pathname}</div>;
+}
+
 function renderCollectionPage() {
   return render(
     <TestMemoryRouter initialEntries={["/collection"]}>
       <CollectionPage />
+      <Pathname />
     </TestMemoryRouter>,
   );
 }
@@ -76,7 +83,7 @@ function renderCollectionPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   mockUseAuth.mockReturnValue({ user: { uid: "test-user" }, loading: false });
-  mockUseUserCollection.mockReturnValue({ entries: [], loading: false, error: null });
+  mockUseUserCollection.mockReturnValue({ entries: [], status: "ready", error: null });
   mutationsState.addToCollection = vi.fn().mockResolvedValue({
     skuId: "LT24-ELS-01-DUN",
     quantity: 2,
@@ -346,7 +353,7 @@ describe("CollectionSummary", () => {
     expect(within(region).getByText("Categories")).toBeInTheDocument();
   });
 
-  it("renders the ChasmFriends Pins subset heading when pin progress is present", () => {
+  it("renders the Pins subset heading when pin progress is present", () => {
     const summary = {
       uniqueCardCount: 0,
       uniqueSkuCount: 1,
@@ -370,7 +377,7 @@ describe("CollectionSummary", () => {
     };
 
     render(<CollectionSummary summary={summary} />);
-    expect(screen.getByRole("heading", { name: "ChasmFriends Pins" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Pins" })).toBeInTheDocument();
     expect(screen.getByText("Pins owned")).toBeInTheDocument();
   });
 
@@ -450,6 +457,40 @@ describe("CollectionTable", () => {
     detail: null,
   };
 
+  it("shows a details link and does not repeat the id when the SKU matches the card", async () => {
+    const user = userEvent.setup({ delay: null });
+    const entry = {
+      ...baseEntry,
+      id: "pin-row",
+      displayName: "Howlerina",
+      cardId: "PIN-CF-02",
+      skuId: "PIN-CF-02",
+      categoryLabel: "Pin",
+    };
+    render(
+      <TestMemoryRouter initialEntries={["/collection"]}>
+        <CollectionTable entries={[entry]} />
+        <Pathname />
+      </TestMemoryRouter>,
+    );
+
+    const row = screen.getByText("Howlerina").closest("tr");
+    const detailsLink = within(row).getByRole("link", { name: "View details for Howlerina" });
+    expect(detailsLink).toHaveTextContent("details ›");
+    expect(detailsLink).toHaveAttribute("href", "/collectibles/PIN-CF-02");
+    expect(isDoubledCollectibleDetailPath(detailsLink.getAttribute("href"))).toBe(false);
+    expect(detailsLink.closest(".collection-table__actions")).toBeNull();
+    expect(row.querySelector("td:last-child")).toContainElement(detailsLink);
+
+    await user.click(row);
+    expect(mockNavigate).toHaveBeenCalledWith("/collectibles/PIN-CF-02");
+
+    mockNavigate.mockClear();
+    await user.click(detailsLink);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByTestId("pathname")).toHaveTextContent("/collectibles/PIN-CF-02");
+  });
+
   it("navigates to the card route when only cardId is set", async () => {
     const user = userEvent.setup({ delay: null });
     render(
@@ -470,6 +511,36 @@ describe("CollectionTable", () => {
     expect(row).toBeTruthy();
     await user.click(row);
     expect(mockNavigate).toHaveBeenCalledWith("/collectibles/LT24-ELS-01");
+  });
+
+  it("hides quantity controls and row navigation when readOnly", async () => {
+    const user = userEvent.setup({ delay: null });
+    const onIncrement = vi.fn();
+    const entry = {
+      ...baseEntry,
+      id: "r-readonly",
+      cardId: "LT24-ELS-01",
+      skuId: "LT24-ELS-01-DUN",
+      finish: "DUN",
+      quantity: 2,
+    };
+
+    render(
+      <TestMemoryRouter initialEntries={["/admin/someone"]}>
+        <CollectionTable entries={[entry]} onIncrement={onIncrement} readOnly />
+      </TestMemoryRouter>,
+    );
+
+    expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Increase quantity/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Decrease quantity/i })).not.toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+
+    const row = screen.getByText("Row Card").closest("tr");
+    expect(row).not.toHaveClass("collection-table__row--clickable");
+    await user.click(row);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(onIncrement).not.toHaveBeenCalled();
   });
 
   it("invokes row action callbacks and does not navigate", async () => {
@@ -570,7 +641,7 @@ describe("CollectionPage (integration)", () => {
   });
 
   it("shows loading state while the collection hook reports loading", () => {
-    mockUseUserCollection.mockReturnValue({ entries: [], loading: true, error: null });
+    mockUseUserCollection.mockReturnValue({ entries: [], status: "loading", error: null });
     renderCollectionPage();
     const loadingMessage = screen.getByText("Fetching your collectibles…");
     const backup = screen.getByRole("region", { name: "Download my collection" });
@@ -603,7 +674,7 @@ describe("CollectionPage (integration)", () => {
   it("shows error message when the collection hook reports an error", () => {
     mockUseUserCollection.mockReturnValue({
       entries: [],
-      loading: false,
+      status: "error",
       error: new Error("Network down"),
     });
     renderCollectionPage();
@@ -614,7 +685,7 @@ describe("CollectionPage (integration)", () => {
   it("uses a generic error hint when the error has no message", () => {
     mockUseUserCollection.mockReturnValue({
       entries: [],
-      loading: false,
+      status: "error",
       error: {},
     });
     renderCollectionPage();
@@ -675,7 +746,7 @@ describe("CollectionPage (integration)", () => {
           quantity: 0,
         },
       ],
-      loading: false,
+      status: "ready",
       error: null,
     });
 
@@ -699,12 +770,47 @@ describe("CollectionPage (integration)", () => {
 
     await user.click(elsRow);
     expect(mockNavigate).toHaveBeenCalledWith("/collectibles/LT24-ELS-01/LT24-ELS-01-DUN");
+    expect(within(elsRow).getByRole("link", { name: /View details for/ })).toHaveAttribute(
+      "href",
+      "/collectibles/LT24-ELS-01/LT24-ELS-01-DUN",
+    );
 
     const unknownRow = screen.getAllByText("UNKNOWN-SKU-XYZ")[0].closest("tr");
     expect(unknownRow).toBeTruthy();
     mockNavigate.mockClear();
     await user.click(unknownRow);
     expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it("builds catalog detail hrefs without repeating a pin id", async () => {
+    const user = userEvent.setup({ delay: null });
+    mockUseUserCollection.mockReturnValue({
+      entries: [
+        { id: "pin", skuId: "PIN-CF-02", quantity: 1 },
+        { id: "card", skuId: "LT24-ELS-01-DUN", quantity: 1 },
+      ],
+      status: "ready",
+      error: null,
+    });
+    renderCollectionPage();
+
+    const hrefs = [...document.querySelectorAll("a")]
+      .map((anchor) => anchor.getAttribute("href"))
+      .filter((href) => href?.startsWith("/collectibles/"));
+    expect(hrefs).toEqual(
+      expect.arrayContaining([
+        "/collectibles/PIN-CF-02",
+        "/collectibles/LT24-ELS-01/LT24-ELS-01-DUN",
+      ]),
+    );
+    expect(hrefs.filter((href) => isDoubledCollectibleDetailPath(href))).toEqual([]);
+
+    const pinLink = screen.getByRole("link", { name: "View details for Howlerina" });
+    expect(pinLink.closest(".collection-table__actions")).toBeNull();
+    mockNavigate.mockClear();
+    await user.click(pinLink);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(screen.getByTestId("pathname")).toHaveTextContent("/collectibles/PIN-CF-02");
   });
 
   it("does not navigate when the click originates inside an interactive element", async () => {
@@ -717,7 +823,7 @@ describe("CollectionPage (integration)", () => {
           quantity: 1,
         },
       ],
-      loading: false,
+      status: "ready",
       error: null,
     });
 
@@ -744,7 +850,7 @@ describe("CollectionPage (integration)", () => {
           quantity: 2,
         },
       ],
-      loading: false,
+      status: "ready",
       error: null,
     });
 
@@ -783,7 +889,7 @@ describe("CollectionPage (integration)", () => {
           quantity: 0,
         },
       ],
-      loading: false,
+      status: "ready",
       error: null,
     });
 
@@ -802,7 +908,7 @@ describe("CollectionPage (integration)", () => {
     datasetMeta.totalUniqueCards = 0;
     mockUseUserCollection.mockReturnValue({
       entries: [{ id: "e1", skuId: "LT24-ELS-01-DUN", quantity: 1 }],
-      loading: false,
+      status: "ready",
       error: null,
     });
 

@@ -25,7 +25,8 @@ function countOwnedFoilSkus(decoratedEntries) {
 export function useHomeCollectionStats() {
   const { user } = useAuth();
   const ownerUid = user?.uid ?? null;
-  const { entries, loading, error } = useUserCollection(ownerUid);
+  const { entries, status, error } = useUserCollection(ownerUid);
+  const loading = status === "loading";
   const isSignedIn = Boolean(ownerUid);
 
   const dateFormatter = useMemo(
@@ -49,6 +50,8 @@ export function useHomeCollectionStats() {
       isSignedIn && catalogTotal > 0 ? Math.max(0, catalogTotal - summary.uniqueCardCount) : null;
     const extras = isSignedIn ? Math.max(0, summary.totalQuantity - summary.uniqueSkuCount) : null;
 
+    const hasTrackedItems = isSignedIn && summary.uniqueSkuCount > 0;
+
     return {
       catalogTotal,
       foilCatalogTotal,
@@ -59,6 +62,7 @@ export function useHomeCollectionStats() {
       missingItems,
       extras,
       isSignedIn,
+      hasTrackedItems,
     };
   }, [decoratedEntries, isSignedIn, summary]);
 

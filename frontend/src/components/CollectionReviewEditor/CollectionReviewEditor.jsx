@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { MAX_COLLECTION_QUANTITY } from "../../lib/collectionLimits";
 import {
   COLLECTIBLE_TYPE_PINS,
+  CONDENSED_PIN_COLUMNS,
+  CONDENSED_PIN_COLUMNS_NARROW,
   formatReviewGroupLabel,
   formatSkuNumberLabel,
   formatSkuQuantityAriaLabel,
@@ -144,7 +146,12 @@ const CondensedSkuCell = function CondensedSkuCell({
     // biome-ignore lint/a11y/useSemanticElements: quantity cell is a composite control, not a form fieldset
     <div className={cellClassName} role="group" aria-label={`${quantityLabel}, ${quantity}`}>
       <span className="getting-started__sku-condensed-label">
-        <span className="getting-started__sku-condensed-short">{shortLabel} :</span>
+        <span
+          className="getting-started__sku-condensed-short"
+          title={usesNameLabel ? shortLabel : undefined}
+        >
+          {shortLabel} :
+        </span>
         {hasVariantLine ? (
           <span className="getting-started__sku-condensed-variant">{variantLabel}</span>
         ) : null}
@@ -178,7 +185,7 @@ const CondensedSkuCell = function CondensedSkuCell({
   );
 };
 
-function NoneCoverageConfirmModal({ groupTitle, isOpen, onConfirm, onCancel }) {
+function NoneCoverageConfirmModal({ groupTitle, itemNoun = "cards", isOpen, onConfirm, onCancel }) {
   const dialogRef = useRef(null);
 
   useEffect(() => {
@@ -210,7 +217,7 @@ function NoneCoverageConfirmModal({ groupTitle, isOpen, onConfirm, onCancel }) {
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
-        <h2 id="collection-review-none-confirm-title">Set all cards to zero?</h2>
+        <h2 id="collection-review-none-confirm-title">Set all {itemNoun} to zero?</h2>
         <p>
           This will clear quantities for <strong>{groupTitle}</strong>. Are you sure you want to set
           this group to None?
@@ -346,7 +353,11 @@ export default function CollectionReviewEditor({
                             <div
                               className="getting-started__tree-children getting-started__sku-list"
                               role="group"
-                              style={getCondensedSkuListStyle(group.skus.length)}
+                              style={getCondensedSkuListStyle(
+                                group.skus.length,
+                                section.id === "pins" ? CONDENSED_PIN_COLUMNS : undefined,
+                                section.id === "pins" ? CONDENSED_PIN_COLUMNS_NARROW : undefined,
+                              )}
                             >
                               {group.skus.map((sku) => {
                                 const numberLabel = formatSkuNumberLabel(sku);
@@ -423,6 +434,7 @@ export default function CollectionReviewEditor({
       )}
       <NoneCoverageConfirmModal
         groupTitle={editor.noneConfirmRequest?.groupTitle ?? ""}
+        itemNoun={collectibleType === COLLECTIBLE_TYPE_PINS ? "pins" : "cards"}
         isOpen={editor.noneConfirmRequest !== null}
         onConfirm={editor.confirmNoneCoverage}
         onCancel={editor.cancelNoneCoverage}
