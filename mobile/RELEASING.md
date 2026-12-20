@@ -4,11 +4,11 @@ This guide covers shipping the Expo app in `mobile/` to **TestFlight / internal 
 
 ## One-time accounts
 
-| Requirement | Cost | Notes |
-|-------------|------|--------|
-| [Apple Developer Program](https://developer.apple.com/programs/) | $99/year | Needed for iOS App Store and TestFlight |
-| [Google Play Console](https://play.google.com/console/) | $25 one-time | New **personal** developer accounts must complete a **closed testing** track with at least **12 testers** for **14 days** before production release (Google policy; plan accordingly) |
-| [Expo](https://expo.dev/signup) | Free tier available | Org/team optional |
+| Requirement                                                      | Cost                | Notes                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Apple Developer Program](https://developer.apple.com/programs/) | $99/year            | Needed for iOS App Store and TestFlight                                                                                                                                               |
+| [Google Play Console](https://play.google.com/console/)          | $25 one-time        | New **personal** developer accounts must complete a **closed testing** track with at least **12 testers** for **14 days** before production release (Google policy; plan accordingly) |
+| [Expo](https://expo.dev/signup)                                  | Free tier available | Org/team optional                                                                                                                                                                     |
 
 ## One-time project setup (per machine / repo clone)
 
@@ -82,11 +82,11 @@ The workflow runs `npm run typecheck` and `npm test` in `mobile/` before `eas bu
 
 ## Profiles (`mobile/eas.json`)
 
-| Profile | Purpose |
-|---------|---------|
-| `development` | Dev client, internal distribution |
-| `preview` | Internal / TestFlight-style testing, update channel `preview` |
-| `production` | Store releases, `autoIncrement` build numbers, channel `production` |
+| Profile       | Purpose                                                             |
+| ------------- | ------------------------------------------------------------------- |
+| `development` | Dev client, internal distribution                                   |
+| `preview`     | Internal / TestFlight-style testing, update channel `preview`       |
+| `production`  | Store releases, `autoIncrement` build numbers, channel `production` |
 
 `cli.appVersionSource` is `remote` so EAS manages store version/build numbers consistently with `expo-doctor`.
 

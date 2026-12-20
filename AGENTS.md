@@ -8,13 +8,13 @@ ShardStash is a single-product Vite + React 18 SPA (`frontend/`) backed by Fireb
 
 ### Repository layout
 
-| Path | Role |
-|------|------|
-| `frontend/` | Vite + React app; run dev server and frontend tests here |
-| `frontend/public/pin-images/README.md` | How to add pin photos (WebP sizes, `scripts/data/pin-images.json`, `npm run generate:pins-catalog`) |
-| `functions/` | Cloud Functions (`firebase-functions` + `firebase-admin`); emulator loads this code |
-| `firebase.json`, `.firebaserc` | Hosting target `shardstash` (`frontend/dist` → https://shardstash.web.app), emulators, Firestore, Functions; default Firebase project `storydeck-16` |
-| `firestore.rules`, `firestore.indexes.json` | Firestore security rules and composite indexes |
+| Path                                        | Role                                                                                                                                                 |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/`                                 | Vite + React app; run dev server and frontend tests here                                                                                             |
+| `frontend/public/pin-images/README.md`      | How to add pin photos (WebP sizes, `scripts/data/pin-images.json`, `npm run generate:pins-catalog`)                                                  |
+| `functions/`                                | Cloud Functions (`firebase-functions` + `firebase-admin`); emulator loads this code                                                                  |
+| `firebase.json`, `.firebaserc`              | Hosting target `shardstash` (`frontend/dist` → https://shardstash.web.app), emulators, Firestore, Functions; default Firebase project `storydeck-16` |
+| `firestore.rules`, `firestore.indexes.json` | Firestore security rules and composite indexes                                                                                                       |
 
 ### Setup
 
@@ -94,11 +94,11 @@ Credentials: `functions/seed.local.json` (gitignored) or fallback `functions/see
 
 ### Production deployment
 
-1. **Firebase console (one-time per project)**  
-   - Enable **Authentication** providers you ship (see `frontend/README.md`).  
-   - Production Hosting is the named site `shardstash` at https://shardstash.web.app. Deploy scripts try to add Auth authorized domains `shardstash.web.app` and `shardstash.firebaseapp.com` via the Identity Toolkit API using `GOOGLE_APPLICATION_CREDENTIALS`.  
-   - If that step fails (missing token or 403), add the domains by hand: Firebase console → project `storydeck-16` → Authentication → Settings → Authorized domains → Add domain. Google sign-in on the new host will fail until those domains are listed. Grant the GitHub Actions service account **Identity Toolkit Admin** (`roles/identitytoolkit.admin`) or **Editor** if you want CI to update them.  
-   - Google's account chooser "continue to" host comes from `authDomain`. Production injects `shardstash.web.app`. If Google sign-in then fails with `redirect_uri_mismatch`, add these on the Firebase-created OAuth 2.0 **Web client** (Google Cloud Console → project `storydeck-16` → APIs & Services → Credentials): Authorized JavaScript origins `https://shardstash.web.app`; Authorized redirect URIs `https://shardstash.web.app/__/auth/handler`. Do not rename the GCP/Firebase project id.  
+1. **Firebase console (one-time per project)**
+   - Enable **Authentication** providers you ship (see `frontend/README.md`).
+   - Production Hosting is the named site `shardstash` at https://shardstash.web.app. Deploy scripts try to add Auth authorized domains `shardstash.web.app` and `shardstash.firebaseapp.com` via the Identity Toolkit API using `GOOGLE_APPLICATION_CREDENTIALS`.
+   - If that step fails (missing token or 403), add the domains by hand: Firebase console → project `storydeck-16` → Authentication → Settings → Authorized domains → Add domain. Google sign-in on the new host will fail until those domains are listed. Grant the GitHub Actions service account **Identity Toolkit Admin** (`roles/identitytoolkit.admin`) or **Editor** if you want CI to update them.
+   - Google's account chooser "continue to" host comes from `authDomain`. Production injects `shardstash.web.app`. If Google sign-in then fails with `redirect_uri_mismatch`, add these on the Firebase-created OAuth 2.0 **Web client** (Google Cloud Console → project `storydeck-16` → APIs & Services → Credentials): Authorized JavaScript origins `https://shardstash.web.app`; Authorized redirect URIs `https://shardstash.web.app/__/auth/handler`. Do not rename the GCP/Firebase project id.
    - Open **Hosting** in the console if you have not used Hosting before. The default site `storydeck-16` (`https://storydeck-16.web.app`) is left in place and may go stale; new releases go only to `shardstash`.
 
 2. **GitHub Actions (optional automation)**  
@@ -108,12 +108,12 @@ Credentials: `functions/seed.local.json` (gitignored) or fallback `functions/see
 
    Configure these **repository secrets**:
 
-   | Secret | Purpose |
-   |--------|---------|
+   | Secret                          | Purpose                                                                                                                                                                                                                                                                                                                         |
+   | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
    | `FIREBASE_SERVICE_ACCOUNT_JSON` | Full JSON for a service account that can deploy Hosting, Firestore rules/indexes, and Cloud Functions (Firebase recommends a dedicated CI account with the right IAM roles). Site create needs `firebasehosting.sites.create`. Authorized-domain updates need `firebaseauth.configs.update` (Identity Toolkit Admin or Editor). |
-   | `VITE_POSTHOG_KEY` | PostHog project API key (`phc_…`). Required for Hosting deploys. The deploy exits before upload when it is missing. |
-   | `VITE_POSTHOG_HOST` | PostHog ingest host (optional; default `https://us.i.posthog.com` when the key is set). |
-   | `VITE_POSTHOG_SURVEY_ID` | PostHog survey id for the in-app **Submit feedback** FAB (`posthog.displaySurvey`). Required for Hosting deploys. Set after creating the survey in PostHog (see below). |
+   | `VITE_POSTHOG_KEY`              | PostHog project API key (`phc_…`). Required for Hosting deploys. The deploy exits before upload when it is missing.                                                                                                                                                                                                             |
+   | `VITE_POSTHOG_HOST`             | PostHog ingest host (optional; default `https://us.i.posthog.com` when the key is set).                                                                                                                                                                                                                                         |
+   | `VITE_POSTHOG_SURVEY_ID`        | PostHog survey id for the in-app **Submit feedback** FAB (`posthog.displaySurvey`). Required for Hosting deploys. Set after creating the survey in PostHog (see below).                                                                                                                                                         |
 
    Both workflows use the safe repo scripts (`npm run deploy:firebase` / `npm run deploy:hosting`), which fetch Firebase Web SDK config (`apps:sdkconfig`) from project `storydeck-16` at deploy time. `VITE_FIREBASE_*` repo secrets are no longer required.
 
