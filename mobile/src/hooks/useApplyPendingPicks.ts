@@ -1,5 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { BULK_IMPORT_APPLIED } from "../analytics/events";
+import { captureEvent } from "../analytics/posthog";
 import { applyBulkCollectionUpdate } from "../collection/bulkImport";
 import { useAuth } from "../contexts/AuthContext";
 import { clearPendingPicks, loadPendingPicks, mergePickRows } from "../lib/pendingPicks";
@@ -43,11 +45,16 @@ export function useApplyPendingPicks() {
         try {
           const rows = mergePickRows(pending.quantities, entriesSnapshot);
           if (rows.length > 0) {
-            await applyBulkCollectionUpdate({
+            const result = await applyBulkCollectionUpdate({
               ownerUid: user.uid,
               rows,
               existingEntries: entriesSnapshot,
               allowPins: true,
+            });
+            captureEvent(BULK_IMPORT_APPLIED, {
+              created: result.created ?? 0,
+              updated: result.updated ?? 0,
+              deleted: result.deleted ?? 0,
             });
           }
           await clearPendingPicks();

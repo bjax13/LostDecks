@@ -17,6 +17,8 @@ import {
   useState,
 } from "react";
 import { Platform } from "react-native";
+import { captureLoginCompleted, captureSignupCompleted } from "../analytics/authCompletion";
+import { resetPostHogUser, syncPostHogUser } from "../analytics/posthog";
 import { auth, hasFirebaseConfig } from "../lib/firebase";
 
 const AUTH_WEB_HANG_MS = 8_000;
@@ -98,6 +100,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    void syncPostHogUser(user);
+  }, [user]);
+
   const handleError = useCallback((err: Error) => {
     console.error("Firebase auth error", err);
     setError(err);
@@ -116,7 +122,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       clearError();
       try {
-        await signInWithEmailAndPassword(auth, email, password);
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        await captureLoginCompleted(credential.user, "password");
       } catch (err) {
         handleError(err as Error);
         throw err;
@@ -137,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearError();
       try {
         const credential = await createUserWithEmailAndPassword(auth, email, password);
+        await captureSignupCompleted(credential.user, "password");
         const displayName = profile.displayName?.trim();
         if (displayName) {
           await updateProfile(credential.user, { displayName });
@@ -153,6 +161,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!auth) return;
     clearError();
     await signOut(auth);
+    await resetPostHogUser();
   }, [clearError]);
 
   const updateDisplayName = useCallback(

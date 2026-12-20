@@ -6,6 +6,8 @@ import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "react-native-reanimated";
+import { PostHogScreenviews } from "@/src/analytics/PostHogScreenviews";
+import { initPostHog } from "@/src/analytics/posthog";
 import { PendingPicksApplier } from "@/src/components/PendingPicksApplier";
 import { AuthProvider } from "@/src/contexts/AuthContext";
 import { colors } from "@/src/theme/colors";
@@ -16,6 +18,7 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   useEffect(() => {
+    initPostHog();
     void SplashScreen.hideAsync();
     if (Platform.OS === "web" && typeof document !== "undefined") {
       document.documentElement.style.backgroundColor = colors.background;
@@ -27,6 +30,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
       <SafeAreaProvider>
         <AuthProvider>
+          <PostHogScreenviews />
           <StatusBar style="light" />
           <PendingPicksApplier />
           <Stack

@@ -40,7 +40,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 Keep implementation details out of the map. Name only user paths, stable handles, required state, commands, and observable proof.
 
-## Features
+## Features (web SPA — Vite `frontend/`)
 
 - [Home](./home.md) covers the landing page, primary nav, catalog tiles, and getting-started CTAs.
 - [Collectibles](./collectibles.md) covers catalog search, filters, grid/table, and collectible detail.
@@ -48,3 +48,9 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Collection](./collection.md) covers the signed-in collection, getting-started save, and bulk tools.
 - [Matches](./matches.md) covers reciprocal trade matches and the Account matching opt-out.
 - [Admin](./admin.md) covers the admin collector directory and the non-admin denial.
+
+## Features (mobile — Expo `mobile/`)
+
+Expo Web at `http://127.0.0.1:8081` with `launch --surface mobile`. Index: [mobile/README.md](./mobile/README.md).
+
+- [Mobile Browse](./mobile/browse.md), [Collectible detail](./mobile/collectible-detail.md), [Stash](./mobile/stash.md), [Matches](./mobile/matches.md), [Account](./mobile/account.md), [Public trade list](./mobile/public-trade-list.md), [Getting started](./mobile/getting-started.md), [AI photo import](./mobile/photo-import.md).

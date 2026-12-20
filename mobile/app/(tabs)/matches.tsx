@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -10,6 +10,8 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { MATCHES_VIEWED } from "@/src/analytics/events";
+import { captureEvent } from "@/src/analytics/posthog";
 import { SITE_NAME, SITE_URL } from "@/src/brand";
 import { ErrorBanner } from "@/src/components/ErrorBanner";
 import { FilterChips } from "@/src/components/FilterChips";
@@ -40,6 +42,31 @@ export default function MatchesScreen() {
   const explorer = useMatchesExplorer({ matches: trade.matches });
   const { preferences } = useUserPreferences(user?.uid);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const matchesViewedKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!user || authLoading || trade.loading || trade.error) {
+      return;
+    }
+    const key = `${trade.pageIndex}:${trade.matches.length}:${trade.callerOptedOut}`;
+    if (matchesViewedKeyRef.current === key) {
+      return;
+    }
+    matchesViewedKeyRef.current = key;
+    captureEvent(MATCHES_VIEWED, {
+      matchCount: trade.matches.length,
+      callerOptedOut: trade.callerOptedOut,
+      pageIndex: trade.pageIndex,
+    });
+  }, [
+    authLoading,
+    trade.callerOptedOut,
+    trade.error,
+    trade.loading,
+    trade.matches.length,
+    trade.pageIndex,
+    user,
+  ]);
 
   const shareTradeList = async () => {
     const shareId = preferences.publicShareId?.trim();

@@ -2,6 +2,14 @@ import * as ImagePicker from "expo-image-picker";
 import { router, Stack } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+  AI_PHOTO_IMPORT_ESTIMATED_COST,
+  AI_PHOTO_IMPORT_ITEMS_ADJUSTED,
+  AI_PHOTO_IMPORT_ITEMS_CONFIRMED,
+  AI_PHOTO_IMPORT_ITEMS_FOUND,
+  AI_PHOTO_IMPORT_PHOTOS_SENT,
+} from "@/src/analytics/events";
+import { captureEvent } from "@/src/analytics/posthog";
 import { mergeDraftRowsForImport } from "@/src/collection/aiPhotoImportDraft";
 import {
   callableImagesPayload,
@@ -23,6 +31,7 @@ import { colors, spacing } from "@/src/theme/colors";
 type DraftRow = {
   id: string;
   skuId: string;
+  sourceSkuId: string;
   quantity: number;
   matchConfidence: number;
   extractionLabel: string;
@@ -33,9 +42,11 @@ function buildDraftRow(
   match: ReturnType<typeof matchExtractionsToCatalog>[number],
   id: string,
 ): DraftRow {
+  const skuId = match.skuId ?? "";
   return {
     id,
-    skuId: match.skuId ?? "",
+    skuId,
+    sourceSkuId: skuId,
     quantity: 1,
     matchConfidence: match.matchConfidence ?? 0,
     extractionLabel: (match.extraction as { name?: string })?.name ?? "Unknown item",
@@ -92,9 +103,24 @@ export default function PhotoImportScreen() {
       const rows = matches.map((match: (typeof matches)[number], index: number) =>
         buildDraftRow(match, `draft-${index}`),
       );
-      setEstimatedCost(
-        typeof response.meta?.estimatedCostUsd === "number" ? response.meta.estimatedCostUsd : null,
-      );
+      const photoCount = photos.length;
+      const estimated =
+        typeof response.meta?.estimatedCostUsd === "number" ? response.meta.estimatedCostUsd : null;
+      setEstimatedCost(estimated);
+      captureEvent(AI_PHOTO_IMPORT_PHOTOS_SENT, {
+        photoCount,
+        estimatedCostUsd: estimated,
+      });
+      captureEvent(AI_PHOTO_IMPORT_ITEMS_FOUND, {
+        itemCount: rows.length,
+        photoCount,
+      });
+      if (estimated != null) {
+        captureEvent(AI_PHOTO_IMPORT_ESTIMATED_COST, {
+          estimatedCostUsd: estimated,
+          photoCount,
+        });
+      }
       if (rows.length === 0) {
         setStatus("idle");
         setError("No collectibles were detected in those photos.");
@@ -115,11 +141,26 @@ export default function PhotoImportScreen() {
     setError(null);
     try {
       const merged = mergeDraftRowsForImport(activeRows);
-      await applyBulkCollectionUpdate({
+      const result = await applyBulkCollectionUpdate({
         ownerUid: user.uid,
         rows: merged,
         existingEntries: entries,
         allowPins: true,
+      });
+      const correctedCount = activeRows.filter(
+        (row) => row.skuId.trim().toUpperCase() !== row.sourceSkuId.trim().toUpperCase(),
+      ).length;
+      const removedCount = draftRows.filter((row) => row.removed).length;
+      captureEvent(AI_PHOTO_IMPORT_ITEMS_ADJUSTED, {
+        correctedCount,
+        removedCount,
+      });
+      captureEvent(AI_PHOTO_IMPORT_ITEMS_CONFIRMED, {
+        confirmedCount: merged.length,
+        created: result.created,
+        updated: result.updated,
+        deleted: result.deleted,
+        estimatedCostUsd: estimatedCost,
       });
       router.back();
     } catch (err) {
