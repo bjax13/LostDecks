@@ -27,7 +27,11 @@ export function FilterChips({
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onPress={() => onChange(chip.value)}
-            style={[styles.chip, selected && styles.chipSelected]}
+            style={({ pressed }) => [
+              styles.chip,
+              selected && styles.chipSelected,
+              pressed && styles.pressed,
+            ]}
           >
             <AppText variant="caption" style={selected ? styles.chipTextSelected : undefined}>
               {chip.label}
@@ -50,8 +54,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    minHeight: 44,
+    justifyContent: "center",
     backgroundColor: colors.surface,
+  },
+  pressed: {
+    opacity: 0.85,
   },
   chipSelected: {
     backgroundColor: colors.accentMuted,
