@@ -572,6 +572,10 @@ describe("BulkCollectionTools", () => {
   it("shows post copy error when clipboard writeText rejects", async () => {
     const user = userEvent.setup();
     const writeText = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.defineProperty(document, "execCommand", {
+      configurable: true,
+      value: vi.fn().mockReturnValue(false),
+    });
     Reflect.deleteProperty(globalThis.navigator, "clipboard");
     Object.defineProperty(globalThis.navigator, "clipboard", {
       value: { writeText },
