@@ -574,6 +574,39 @@ describe("CollectionTable", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("disables quantity actions on every row while any row is busy", () => {
+    render(
+      <TestMemoryRouter initialEntries={["/collection"]}>
+        <CollectionTable
+          entries={[
+            {
+              ...baseEntry,
+              id: "r-busy",
+              cardId: "LT24-ELS-01",
+              skuId: "LT24-ELS-01-DUN",
+              displayName: "Busy Card",
+              quantity: 2,
+            },
+            {
+              ...baseEntry,
+              id: "r-other",
+              cardId: "LT24-ELS-02",
+              skuId: "LT24-ELS-02-DUN",
+              displayName: "Other Card",
+              quantity: 1,
+            },
+          ]}
+          busySkuId="LT24-ELS-01-DUN"
+        />
+      </TestMemoryRouter>,
+    );
+
+    const busyRow = screen.getByText("Busy Card").closest("tr");
+    const otherRow = screen.getByText("Other Card").closest("tr");
+    expect(within(busyRow).getByRole("button", { name: /Increase quantity/i })).toBeDisabled();
+    expect(within(otherRow).getByRole("button", { name: /Increase quantity/i })).toBeDisabled();
+  });
+
   it("disables actions while busySkuId matches the row", () => {
     render(
       <TestMemoryRouter initialEntries={["/collection"]}>

@@ -8,6 +8,7 @@ const mockApplyBulk = vi.hoisted(() => vi.fn());
 const mockUseAuth = vi.hoisted(() => vi.fn());
 const mockUseUserCollection = vi.hoisted(() => vi.fn());
 const mockCaptureQrPicksSaved = vi.hoisted(() => vi.fn());
+const mockCaptureEvent = vi.hoisted(() => vi.fn());
 
 vi.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
@@ -27,6 +28,10 @@ vi.mock("../pages/Collection/utils/bulkImport", () => ({
 
 vi.mock("../analytics/qrPicksAnalytics.js", () => ({
   captureQrPicksSaved: (...args) => mockCaptureQrPicksSaved(...args),
+}));
+
+vi.mock("../analytics/posthog.js", () => ({
+  captureEvent: (...args) => mockCaptureEvent(...args),
 }));
 
 describe("PendingPicksApplier", () => {
@@ -69,6 +74,14 @@ describe("PendingPicksApplier", () => {
         user: { uid: "u1" },
         rowsWritten: 2,
         source: expect.any(Object),
+      }),
+    );
+    expect(mockCaptureEvent).toHaveBeenCalledWith(
+      "getting_started_saved",
+      expect.objectContaining({
+        collectibleType: "pins",
+        flow: "quick_pins",
+        updated: 1,
       }),
     );
   });

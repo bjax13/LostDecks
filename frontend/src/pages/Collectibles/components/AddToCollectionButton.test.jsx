@@ -231,8 +231,12 @@ describe("AddToCollectionButton", () => {
     const stepButton = container.querySelector(".add-to-collection__button--step");
     const quantity = container.querySelector(".add-to-collection__quantity");
     expect(getComputedStyle(stepper).flexWrap).toBe("nowrap");
-    expect(getComputedStyle(stepButton).padding).toBe("0.4rem 0.55rem");
-    expect(getComputedStyle(quantity).fontSize).toBe("0.68rem");
+    const rootFontPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const remPx = (rem) => rem * rootFontPx;
+    const stepPadding = getComputedStyle(stepButton).padding.split(/\s+/).map(Number.parseFloat);
+    expect(stepPadding[0]).toBeCloseTo(remPx(0.4), 5);
+    expect(stepPadding[1]).toBeCloseTo(remPx(0.55), 5);
+    expect(Number.parseFloat(getComputedStyle(quantity).fontSize)).toBeCloseTo(remPx(0.68), 5);
   });
 
   it("keeps soft-zero steppers visible and passes deleteWhenZero false", async () => {

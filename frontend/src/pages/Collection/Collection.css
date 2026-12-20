@@ -1116,6 +1116,24 @@
   transform: none;
 }
 
+.collection-table__action-button.is-updating {
+  opacity: 0.75;
+}
+
+.collection-table__wrapper[data-actions-locked] .collection-table__row--clickable {
+  cursor: default;
+}
+
+.collection-table__wrapper[data-actions-locked] .collection-table tbody tr:hover {
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .collection-table__wrapper[data-actions-locked] .collection-table tbody tr:hover {
+    background: transparent;
+  }
+}
+
 .collection-page__empty {
   padding: 3rem 2rem;
   background: rgba(24, 18, 45, 0.85);

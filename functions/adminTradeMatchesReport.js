@@ -1,6 +1,6 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const { getFirestore } = require("firebase-admin/firestore");
 const { assertSiteAdmin } = require("./adminCollections");
 const {
   buildKeepByUserId,
@@ -208,7 +208,7 @@ async function loadPreferencesForUserIds(db, userIds) {
 async function getAdminTradeMatchesReportHandler(request) {
   assertSiteAdmin(request);
 
-  const db = admin.firestore();
+  const db = getFirestore();
   const accountFilter = normalizeAccountFilter(request.data?.accountUid);
 
   const [collectionsSnapshot, optedOutSnapshot, configSnapshot] = await Promise.all([

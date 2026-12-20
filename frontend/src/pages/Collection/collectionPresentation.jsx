@@ -245,6 +245,7 @@ export function CollectionTable({
   readOnly = false,
 }) {
   const navigate = useNavigate();
+  const actionsLocked = Boolean(busySkuId);
 
   const handleRowClick = (entry, event) => {
     // Don't navigate if clicking on interactive elements
@@ -272,7 +273,11 @@ export function CollectionTable({
   };
 
   return (
-    <div className="collection-table__wrapper">
+    <div
+      className="collection-table__wrapper"
+      aria-busy={actionsLocked || undefined}
+      data-actions-locked={actionsLocked ? "" : undefined}
+    >
       <table className="collection-table">
         <thead>
           <tr>
@@ -292,11 +297,13 @@ export function CollectionTable({
               <tr
                 key={entry.id}
                 className={
-                  !readOnly && (entry.cardId || entry.skuId)
+                  !readOnly && !actionsLocked && (entry.cardId || entry.skuId)
                     ? "collection-table__row--clickable"
                     : ""
                 }
-                onClick={readOnly ? undefined : (event) => handleRowClick(entry, event)}
+                onClick={
+                  readOnly || actionsLocked ? undefined : (event) => handleRowClick(entry, event)
+                }
               >
                 <td data-label="Card">
                   <div className="collection-table__identity">
@@ -357,8 +364,13 @@ export function CollectionTable({
                     <div className="collection-table__actions">
                       <button
                         type="button"
-                        className="collection-table__action-button"
-                        disabled={!canMutate(entry) || isBusy(entry) || entry.quantity <= 0}
+                        className={`collection-table__action-button${
+                          isBusy(entry) ? " is-updating" : ""
+                        }`}
+                        disabled={
+                          !canMutate(entry) || actionsLocked || isBusy(entry) || entry.quantity <= 0
+                        }
+                        aria-busy={isBusy(entry) || undefined}
                         onClick={() => onDecrement?.(entry)}
                         aria-label={`Decrease quantity for ${entry.displayName}`}
                       >
@@ -366,13 +378,17 @@ export function CollectionTable({
                       </button>
                       <button
                         type="button"
-                        className="collection-table__action-button"
+                        className={`collection-table__action-button${
+                          isBusy(entry) ? " is-updating" : ""
+                        }`}
                         disabled={
                           !canMutate(entry) ||
+                          actionsLocked ||
                           isBusy(entry) ||
                           isRetiredPinId(entry.skuId) ||
                           isRetiredPinId(entry.cardId)
                         }
+                        aria-busy={isBusy(entry) || undefined}
                         onClick={() => onIncrement?.(entry)}
                         aria-label={`Increase quantity for ${entry.displayName}`}
                       >
