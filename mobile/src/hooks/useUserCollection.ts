@@ -2,6 +2,7 @@ import { collection, getDocs, onSnapshot, query, where } from "firebase/firestor
 import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "../lib/firebase";
 import type { CollectionEntry, UserCollectionStatus } from "../types/collection";
+import { serverConfirmedAfterFirestoreRead } from "./collectionServerConfirmed";
 
 function createInitialState(ownerUid: string | null | undefined) {
   if (!ownerUid) {
@@ -54,12 +55,14 @@ export function useUserCollection(ownerUid: string | null | undefined) {
               id: docSnap.id,
             }) as CollectionEntry,
         );
-        const fromServer = snapshot.metadata?.fromCache === false;
         setState((previous) => ({
           entries: nextEntries,
           status: "ready",
           error: null,
-          serverConfirmed: fromServer ? true : previous.serverConfirmed,
+          serverConfirmed: serverConfirmedAfterFirestoreRead(
+            previous.serverConfirmed,
+            snapshot.metadata,
+          ),
         }));
       },
       (err) => {
@@ -96,12 +99,15 @@ export function useUserCollection(ownerUid: string | null | undefined) {
             id: docSnap.id,
           }) as CollectionEntry,
       );
-      setState({
+      setState((previous) => ({
         entries: nextEntries,
         status: "ready",
         error: null,
-        serverConfirmed: true,
-      });
+        serverConfirmed: serverConfirmedAfterFirestoreRead(
+          previous.serverConfirmed,
+          snapshot.metadata,
+        ),
+      }));
     } catch (err) {
       console.error("Failed to reload collection entries", err);
       setState((previous) => ({
