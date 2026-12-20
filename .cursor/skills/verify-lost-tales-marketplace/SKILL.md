@@ -1,13 +1,20 @@
 ---
 name: verify-lost-tales-marketplace
-description: Verify ShardStash (Vite + React SPA) through the real browser UI with the Playwright harness. Use when proving a user-facing change, before merging UI/auth/collection/matches work, or when asked to drive the running app the way a collector would.
+description: Verify ShardStash (Vite web SPA and Expo mobile web) through the real browser UI with the Playwright harness. Use when proving a user-facing change, before merging UI/auth/collection/matches/mobile work, or when asked to drive the running app the way a collector would.
 ---
 
 # Verify ShardStash
 
-ShardStash is a Vite + React 18 SPA in `frontend/` backed by Firebase Auth, Firestore, and callable Cloud Functions in `functions/`. The user-facing surface is the web UI at `http://127.0.0.1:5173`. Card catalog data is static JSON bundled with the frontend; collection, matches, and account state live in Firestore.
+ShardStash is a Vite + React 18 SPA in `frontend/` and an Expo/React Native app in `mobile/`, both backed by Firebase Auth, Firestore, and callable Cloud Functions in `functions/`. Verification drives either surface through Playwright:
 
-Drive that UI. Do not treat Vitest, Playwright specs under `frontend/e2e/`, or Cloud Function unit tests as proof of a user-facing change.
+| Surface | Launch | URL | Viewport |
+|---------|--------|-----|----------|
+| Web (default) | `$VERIFY launch` | `http://127.0.0.1:5173` | 1280×720 |
+| Mobile (Expo Web) | `$VERIFY launch --surface mobile` | `http://127.0.0.1:8081` | 390×844 |
+
+Card catalog data is static JSON bundled with each client; collection, matches, and account state live in Firestore.
+
+Drive the UI. Do not treat Vitest, Playwright specs under `frontend/e2e/`, Jest under `mobile/`, or Cloud Function unit tests as proof of a user-facing change.
 
 Harness entry (from the repo root):
 
@@ -23,15 +30,18 @@ The stack is two long-lived processes plus a Playwright driver:
 2. Vite dev server — `http://127.0.0.1:5173`
 3. Headless Chromium driver — `http://127.0.0.1:17331` (verification only; not part of the product)
 
-Start all three, wipe-and-seed emulator users, and wait until the UI answers:
+Start emulators, the UI dev server (Vite or Expo Web), wipe-and-seed emulator users, and wait until the UI answers:
 
 ```bash
-$VERIFY launch
+$VERIFY launch                    # web SPA
+$VERIFY launch --surface mobile   # Expo Web (mobile/); uses npx firebase-tools@15 + Java 21+
 ```
 
-Ready when stdout includes `ok=true` and `url=http://127.0.0.1:5173`. `launch` also writes `/tmp/lost-tales-verify/run.json` with the PIDs it started.
+Ready when stdout includes `ok=true` and the reported `url`. `launch` writes `/tmp/lost-tales-verify/run.json` with the PIDs it started.
 
-Launch injects emulator Firebase config through the Vite process environment (`VITE_USE_EMULATORS=true` plus placeholder `VITE_FIREBASE_*`). It does not create or overwrite `frontend/.env`.
+Web launch injects emulator Firebase config through the Vite process environment (`VITE_USE_EMULATORS=true` plus placeholder `VITE_FIREBASE_*`). It does not create or overwrite `frontend/.env`.
+
+Mobile launch injects `EXPO_PUBLIC_*` emulator placeholders into the Expo process (no `mobile/.env` write), runs `mobile/scripts/seed-emulator-share.mjs` after seed wipe for public-trade-list proofs (`shares/mobilescreens`), and sizes the Playwright driver to 390×844.
 
 Seeded email/password (from `functions/seed.local.example.json`, unless a gitignored `functions/seed.local.json` exists):
 
@@ -88,7 +98,9 @@ Locator flags (Playwright accessible names, not CSS or coordinates):
 
 Stable handles from this repo:
 
-- Primary nav (`aria-label="Primary"`): brand link `ShardStash`; links `Home`, `Collectibles`, `Collection`, `Matches`, `Account`; signed-out `Sign in` (link to `/auth/login`); signed-in `Sign out` and `Hi, <name>`
+**Web** primary nav (`aria-label="Primary"`): brand link `ShardStash`; links `Home`, `Collectibles`, `Collection`, `Matches`, `Account`; signed-out `Sign in`; signed-in `Sign out` and `Hi, <name>`.
+
+**Mobile** tab bar (`--scope tab`, role `tab`): `Browse`, `Stash`, `Matches`, `Account`. Login screen heading `Sign in`; fields `Email` / `Password` placeholders; button `Sign in`. Account → `Sign out`.
 - Home h1: `Track your collectibles in one place.`
 - Collectibles h1: `Collectibles`; search label `Search`; filters `Category`, `Sub Category`, `Rarity` (`Rarity` is absent when Category is `Pins`); buttons `Grid view`, `Table view`, `Reset filters`
 - A catalog tile heading expands the tile. Inside the expanded body, the id link's accessible name is the collectible id (`LT24-ELS-01`). A separate always-visible `details ›` link is named `View details for <title>` (`View details for Elsecaller #01`). Pass `--exact` when one title is a prefix of another (`M-Bot` also matches `M-Bot Drone`). Table view is a region named `Collectibles table`.
@@ -134,7 +146,7 @@ Auth/Firestore/Functions/UI/Vite ports are the repo defaults and cannot host two
 
 | Command | What it does |
 |---------|----------------|
-| `$VERIFY launch` | Install frontend/functions deps if needed, install Chromium, start emulators + Vite + driver, seed |
+| `$VERIFY launch [--surface web\|mobile]` | Install deps, Chromium, emulators + UI + driver, seed (mobile also seeds public share) |
 | `$VERIFY doctor` | Read-only health check; exit 1 when the instance is not worth driving |
 | `$VERIFY seed` | Re-run `functions/seed-local.js --wipe` |
 | `$VERIFY drive …` | One Playwright action against the live UI |
@@ -144,7 +156,9 @@ Scripts live in `.cursor/skills/verify-lost-tales-marketplace/scripts/` and are 
 
 ## Feature map
 
-[features/README.md](features/README.md)
+[features/README.md](features/README.md) — web features at the top level; [mobile map](features/mobile/README.md) for Expo.
+
+Native iOS Simulator / device checks (`npx expo run:ios`, camera, `Share.share`) are **verified-unreachable** on Linux cloud VMs; document them in mobile feature Gotchas without claiming pass on Expo Web alone.
 
 ## Maintenance
 
