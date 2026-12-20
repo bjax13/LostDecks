@@ -55,7 +55,10 @@ export default function PhotoImportScreen() {
       keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
     >
       <ScrollView
-        contentContainerStyle={[styles.page, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}
+        contentContainerStyle={[
+          styles.page,
+          { paddingBottom: Math.max(insets.bottom, spacing.xl) },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         <Stack.Screen options={{ title: "Photo import" }} />
