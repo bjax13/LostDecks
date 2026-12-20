@@ -1,6 +1,8 @@
 import { router, Stack } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
+import { GETTING_STARTED_SAVED, GETTING_STARTED_STEP } from "@/src/analytics/events";
+import { captureEvent } from "@/src/analytics/posthog";
 import { SITE_NAME } from "@/src/brand";
 import { QuantityStepper } from "@/src/components/QuantityStepper";
 import { AppText } from "@/src/components/ui/AppText";
@@ -18,6 +20,13 @@ export default function GettingStartedScreen() {
   const { user } = useAuth();
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    captureEvent(GETTING_STARTED_STEP, {
+      step: "chasmfriends",
+      collectibleType: "pins",
+    });
+  }, []);
 
   const chasmPins = useMemo(
     () => (pinsCatalog.pins as PinRow[]).filter((p) => p.series === "ChasmFriends"),
@@ -44,6 +53,12 @@ export default function GettingStartedScreen() {
       setStatus("Could not save picks on this device.");
       return;
     }
+    captureEvent(GETTING_STARTED_SAVED, {
+      collectibleType: "pins",
+      created: 0,
+      updated: 0,
+      deleted: 0,
+    });
     setStatus("Saved on this device.");
     if (user) {
       router.replace("/(tabs)/collection");

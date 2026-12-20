@@ -1,6 +1,8 @@
 import * as Haptics from "expo-haptics";
 import type { User } from "firebase/auth";
 import { useCallback, useState } from "react";
+import { ITEM_ADDED } from "../analytics/events";
+import { captureEvent } from "../analytics/posthog";
 import type { CollectionOverlay } from "../collection/optimistic";
 import { mergeOverlayIntoOwned, snapshotOwned } from "../collection/optimistic";
 import { resolveSkuId } from "../data/collectibles";
@@ -65,7 +67,14 @@ export function useCollectionActions(user: User | null | undefined, entries: Col
       return runWithOptimistic(
         skuId,
         (o) => ({ ...o, [skuId]: { ...o[skuId], quantity: current + 1 } }),
-        () => addToCollection(user!, { card, finish }),
+        async () => {
+          await addToCollection(user!, { card, finish });
+          captureEvent(ITEM_ADDED, {
+            skuId,
+            quantity: 1,
+            source: "collectibles",
+          });
+        },
       );
     },
     [merged.ownedBySkuId, runWithOptimistic, user],
