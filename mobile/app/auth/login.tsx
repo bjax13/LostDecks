@@ -24,7 +24,7 @@ export default function LoginScreen() {
       } else {
         await register(email.trim(), password, { displayName: displayName.trim() });
       }
-      router.back();
+      router.replace("/(tabs)");
     } catch (err) {
       Alert.alert("Authentication", getAuthErrorMessage(err as Error));
     } finally {
@@ -53,7 +53,8 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
       style={styles.screen}
     >
       <View style={styles.form}>

@@ -1,5 +1,5 @@
-import { collection, onSnapshot, query, where } from "firebase/firestore";
-import { useEffect, useRef, useState } from "react";
+import { collection, getDocs, onSnapshot, query, where } from "firebase/firestore";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { db } from "../lib/firebase";
 import type { CollectionEntry, UserCollectionStatus } from "../types/collection";
 
@@ -76,5 +76,42 @@ export function useUserCollection(ownerUid: string | null | undefined) {
     return () => unsubscribe();
   }, [ownerUid]);
 
-  return { entries, status, error, serverConfirmed };
+  const reload = useCallback(async () => {
+    if (!ownerUid || !db) {
+      return;
+    }
+    setState((previous) => ({
+      ...previous,
+      status: "loading",
+      error: null,
+    }));
+    try {
+      const collectionRef = collection(db, "collections");
+      const collectionQuery = query(collectionRef, where("ownerUid", "==", ownerUid));
+      const snapshot = await getDocs(collectionQuery);
+      const nextEntries = snapshot.docs.map(
+        (docSnap) =>
+          ({
+            ...docSnap.data(),
+            id: docSnap.id,
+          }) as CollectionEntry,
+      );
+      setState({
+        entries: nextEntries,
+        status: "ready",
+        error: null,
+        serverConfirmed: true,
+      });
+    } catch (err) {
+      console.error("Failed to reload collection entries", err);
+      setState((previous) => ({
+        ...previous,
+        status: "error",
+        error: err as Error,
+        serverConfirmed: previous.serverConfirmed,
+      }));
+    }
+  }, [ownerUid]);
+
+  return { entries, status, error, serverConfirmed, reload };
 }
