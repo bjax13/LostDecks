@@ -135,16 +135,20 @@ function startEmulators(options = {}) {
   const env = withJavaEnv(process.env);
   if (!hasJavaInPath(env)) {
     console.error(
-      "Java was not found. Install Java 17+ or set JAVA_HOME before running dev:local.",
+      "Java was not found. Install Java 21 (firebase-tools@15) or set JAVA_HOME before running dev:local.",
     );
     process.exit(1);
   }
 
   const npxCmd = isWindows ? "npx.cmd" : "npx";
-  return spawnCommand(npxCmd, ["firebase-tools", "emulators:start", "--project", projectId], {
-    env,
-    ...options,
-  });
+  return spawnCommand(
+    npxCmd,
+    ["--yes", "firebase-tools@15", "emulators:start", "--project", projectId],
+    {
+      env,
+      ...options,
+    },
+  );
 }
 
 function startFrontend() {

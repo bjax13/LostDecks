@@ -80,13 +80,13 @@ New `scripts/firestoreRulesSkuPattern.test.js` (node:test, CommonJS like the oth
 ### 4. Rules unit tests (new, emulator-based)
 - New folder `firestore-tests/` with `package.json` (`"test": "node --test"`, devDeps `@firebase/rules-unit-testing`, `firebase`) and `collections.rules.test.js` using `initializeTestEnvironment({ projectId: "storydeck-16", firestore: { rules: readFileSync("../firestore.rules","utf8") } })`.
 - Cases: owner create valid ✓; create with extra field ✗; negative / float / string / 1000 quantity ✗; bad skuId ✗; notes 501 chars ✗; create for other uid ✗; update quantity ✓; update changing ownerUid or skuId ✗; update adding unknown key ✗; read other user's doc ✗; `userPreferences` existing behavior still ✓ (one smoke case).
-- Root `package.json` script: `"test:rules": "firebase emulators:exec --only firestore --project storydeck-16 \"npm test --prefix firestore-tests\""` (use `npx firebase-tools` if the CLI isn't global; requires Java 11+).
+- Root `package.json` script: `"test:rules": "npx --yes firebase-tools@15 emulators:exec --only firestore --project storydeck-16 \"npm test --prefix firestore-tests\""` (requires Java 21+).
 - `biome.json` lints the whole repo (only the VCS ignore file excludes paths), so new files must pass `npm run check`. `firestore-tests/node_modules` is already ignored by the root `.gitignore` entry `node_modules/`.
 - Optional CI job `rules-test` in `.github/workflows/frontend-tests.yml` (setup-java 17 + `npm ci` in `firestore-tests` + `npm run test:rules`) and add it to `ci-success` `needs`. If that's too heavy, leave it local-only and say so in the PR.
 
 ## Manual steps for Bryan
 1. Before deploying rules, check production data for unexpected fields/values: Firestore console → `collections` → spot-check, or run a one-off Admin script locally (do not commit) that counts docs with keys outside the allowed set, non-int quantity, or quantity > 999.
-2. Deploy rules only: `npx firebase-tools deploy --only firestore:rules --project storydeck-16`, then test add/remove/bulk import/getting-started save on the live site.
+2. Deploy rules only: `npx --yes firebase-tools@15 deploy --only firestore:rules --project storydeck-16`, then test add/remove/bulk import/getting-started save on the live site.
 3. Rollback if needed: Firebase console → Firestore → Rules → history → restore previous version.
 
 ## Tests / verification
