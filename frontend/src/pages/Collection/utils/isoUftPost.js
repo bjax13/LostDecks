@@ -70,11 +70,11 @@ export function getDefaultExcludedIds() {
   return new Set(DEFAULT_EXCLUDED_SECTION_IDS);
 }
 
-export function buildShareUrl({ shareId = null, campaign = "iso_uft" } = {}) {
+export function buildShareUrl({ shareId = null, campaign = "iso_uft", medium = "iso_uft" } = {}) {
   const path = shareId ? `t/${encodeURIComponent(shareId)}` : "getting-started";
   const params = new URLSearchParams({
     utm_source: "share",
-    utm_medium: "iso_uft",
+    utm_medium: medium,
     utm_campaign: campaign,
   });
   return `${SITE_URL}/${path}?${params.toString()}`;
