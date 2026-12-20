@@ -79,22 +79,33 @@ export function BrowseFilters(props: Props) {
           {sortOptions.map((opt) => (
             <Pressable
               key={opt.value}
+              accessibilityRole="button"
               onPress={() => props.setSortField(opt.value)}
-              style={[styles.sortChip, props.sortField === opt.value && styles.sortChipOn]}
+              style={({ pressed }) => [
+                styles.sortChip,
+                props.sortField === opt.value && styles.sortChipOn,
+                pressed && styles.sortChipPressed,
+              ]}
             >
               <AppText variant="caption">{opt.label}</AppText>
             </Pressable>
           ))}
           <Pressable
+            accessibilityRole="button"
             accessibilityLabel="Toggle sort direction"
             onPress={() => props.setSortDirection(props.sortDirection === "asc" ? "desc" : "asc")}
-            style={styles.sortChip}
+            style={({ pressed }) => [styles.sortChip, pressed && styles.sortChipPressed]}
           >
             <AppText variant="caption">{props.sortDirection === "asc" ? "↑" : "↓"}</AppText>
           </Pressable>
         </View>
       </View>
-      <Pressable onPress={props.onReset} accessibilityRole="button">
+      <Pressable
+        onPress={props.onReset}
+        accessibilityRole="button"
+        hitSlop={8}
+        style={({ pressed }) => pressed && styles.sortChipPressed}
+      >
         <AppText variant="caption" style={styles.reset}>
           Reset filters
         </AppText>
@@ -121,7 +132,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sortChipPressed: {
+    opacity: 0.85,
   },
   sortChipOn: {
     borderColor: colors.accent,

@@ -1,7 +1,7 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
+import { useCallback, useState } from "react";
 import { FlatList, Platform, RefreshControl, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrowseFilters } from "@/src/components/BrowseFilters";
 import { CollectibleRow } from "@/src/components/CollectibleRow";
 import { SearchField } from "@/src/components/SearchField";
@@ -14,9 +14,14 @@ import { useUserCollection } from "@/src/hooks/useUserCollection";
 import { colors, spacing } from "@/src/theme/colors";
 
 export default function BrowseScreen() {
-  const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { entries, status: collectionStatus, serverConfirmed } = useUserCollection(user?.uid);
+  const {
+    entries,
+    status: collectionStatus,
+    serverConfirmed,
+    reload: reloadCollection,
+  } = useUserCollection(user?.uid);
+  const [refreshing, setRefreshing] = useState(false);
   const { ownedBySkuId, tradeFlagBySkuId } = useOwnedBySku(entries);
   const explorer = useCollectiblesExplorer({ tradeFlagBySkuId });
 
@@ -79,16 +84,29 @@ export default function BrowseScreen() {
     </View>
   );
 
+  const onRefresh = useCallback(async () => {
+    if (!user) {
+      return;
+    }
+    setRefreshing(true);
+    try {
+      await reloadCollection();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [reloadCollection, user]);
+
   const refreshControl = (
     <RefreshControl
-      refreshing={collectionStatus === "loading" && Boolean(user)}
+      refreshing={refreshing || (collectionStatus === "loading" && Boolean(user))}
       tintColor={colors.accent}
-      onRefresh={() => undefined}
+      onRefresh={() => void onRefresh()}
+      enabled={Boolean(user)}
     />
   );
 
   return (
-    <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
+    <View style={styles.screen}>
       {Platform.OS === "web" ? (
         <FlatList
           data={explorer.collectibles}

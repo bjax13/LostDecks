@@ -7,6 +7,7 @@ import { SITE_URL } from "../../brand";
 import { buildShareUrl } from "../../collection/isoUftPost";
 import { useTradeShare } from "../../hooks/useTradeShare";
 import { useUserCollection } from "../../hooks/useUserCollection";
+import { getUserFacingError } from "../../lib/userFacingError";
 import type { normalizeUserPreferences } from "../../lib/userPreferences";
 import { colors, spacing } from "../../theme/colors";
 
@@ -95,7 +96,7 @@ export function PublicSharePanel({ user, preferences }: Props) {
       {copyStatus ? <AppText variant="caption">{copyStatus}</AppText> : null}
       {error ? (
         <AppText variant="caption" style={{ color: colors.danger }}>
-          {(error as Error).message || "Share update failed"}
+          {getUserFacingError(error, "Share update failed")}
         </AppText>
       ) : null}
     </View>

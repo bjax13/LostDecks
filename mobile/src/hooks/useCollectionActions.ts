@@ -6,6 +6,7 @@ import { captureEvent } from "../analytics/posthog";
 import type { CollectionOverlay } from "../collection/optimistic";
 import { mergeOverlayIntoOwned, snapshotOwned } from "../collection/optimistic";
 import { resolveSkuId } from "../data/collectibles";
+import { getUserFacingError } from "../lib/userFacingError";
 import {
   addToCollection,
   decrementFromCollection,
@@ -50,7 +51,7 @@ export function useCollectionActions(user: User | null | undefined, entries: Col
         });
       } catch (err) {
         setOverlay((o) => ({ ...o, [skuId]: before }));
-        setErrorBanner((err as Error).message ?? "Could not save changes.");
+        setErrorBanner(getUserFacingError(err, "Could not save changes."));
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       } finally {
         setBusySku(null);
