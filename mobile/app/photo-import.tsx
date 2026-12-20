@@ -1,7 +1,16 @@
 import * as ImagePicker from "expo-image-picker";
 import { router, Stack } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AI_PHOTO_IMPORT_ESTIMATED_COST,
   AI_PHOTO_IMPORT_ITEMS_ADJUSTED,
@@ -26,6 +35,7 @@ import { useAuth } from "@/src/contexts/AuthContext";
 import { getSkuRecord } from "@/src/data/collectibles";
 import { useUserCollection } from "@/src/hooks/useUserCollection";
 import { hasFirebaseConfig } from "@/src/lib/firebase";
+import { getUserFacingError } from "@/src/lib/userFacingError";
 import { colors, spacing } from "@/src/theme/colors";
 
 type DraftRow = {
@@ -63,6 +73,7 @@ function summarizeCatalogLabel(skuId: string) {
 }
 
 export default function PhotoImportScreen() {
+  const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
   const { entries } = useUserCollection(user?.uid);
   const [status, setStatus] = useState<"idle" | "analyzing" | "review" | "confirming">("idle");
@@ -130,7 +141,7 @@ export default function PhotoImportScreen() {
       }
     } catch (err) {
       console.error(err);
-      setError((err as Error).message || "Could not analyze photos.");
+      setError(getUserFacingError(err, "Could not analyze photos."));
       setStatus("idle");
     }
   };
@@ -164,7 +175,7 @@ export default function PhotoImportScreen() {
       });
       router.back();
     } catch (err) {
-      setError((err as Error).message || "Import failed.");
+      setError(getUserFacingError(err, "Import failed."));
     } finally {
       setSaving(false);
     }
@@ -198,88 +209,103 @@ export default function PhotoImportScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Stack.Screen options={{ title: "Photo import" }} />
-      <AppText variant="title">AI photo import</AppText>
-      <AppText variant="body">
-        Take a picture or choose up to six photos of your cards or pins. We send compressed JPEG
-        images to the same Cloud Function as the web stash importer, then let you review matches
-        before saving to your collection.
-      </AppText>
-      {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
-      {estimatedCost != null ? (
-        <AppText variant="caption">Estimated vision cost: ${estimatedCost.toFixed(4)}</AppText>
-      ) : null}
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.page,
+          { paddingBottom: Math.max(insets.bottom, spacing.xl) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Stack.Screen options={{ title: "Photo import" }} />
+        <AppText variant="title">AI photo import</AppText>
+        <AppText variant="body">
+          Take a picture or choose up to six photos of your cards or pins. We send compressed JPEG
+          images to the same Cloud Function as the web stash importer, then let you review matches
+          before saving to your collection.
+        </AppText>
+        {error ? <ErrorBanner message={error} onDismiss={() => setError(null)} /> : null}
+        {estimatedCost != null ? (
+          <AppText variant="caption">Estimated vision cost: ${estimatedCost.toFixed(4)}</AppText>
+        ) : null}
 
-      <PrimaryButton
-        title="Take photo"
-        loading={status === "analyzing"}
-        onPress={() => void pickImages(true)}
-      />
-      <PrimaryButton
-        title="Choose from library"
-        variant="ghost"
-        loading={status === "analyzing"}
-        onPress={() => void pickImages(false)}
-      />
+        <PrimaryButton
+          title="Take photo"
+          loading={status === "analyzing"}
+          onPress={() => void pickImages(true)}
+        />
+        <PrimaryButton
+          title="Choose from library"
+          variant="ghost"
+          loading={status === "analyzing"}
+          onPress={() => void pickImages(false)}
+        />
 
-      {status === "review" ? (
-        <>
-          <AppText variant="label">Review detected items</AppText>
-          {activeRows.map((row) => (
-            <View key={row.id} style={styles.rowCard}>
-              <AppText variant="body">{row.extractionLabel}</AppText>
-              <AppText variant="caption">
-                Match {Math.round(row.matchConfidence * 100)}% — {summarizeCatalogLabel(row.skuId)}
-              </AppText>
-              <TextInput
-                style={styles.input}
-                value={row.skuId}
-                onChangeText={(skuId) =>
-                  setDraftRows((current) =>
-                    current.map((r) =>
-                      r.id === row.id ? { ...r, skuId: skuId.toUpperCase() } : r,
-                    ),
-                  )
-                }
-                autoCapitalize="characters"
-                placeholder="SKU id"
-                placeholderTextColor={colors.textSubtle}
-              />
-              <QuantityStepper
-                quantity={row.quantity}
-                onDecrement={() =>
-                  setDraftRows((current) =>
-                    current.map((r) =>
-                      r.id === row.id ? { ...r, quantity: Math.max(1, r.quantity - 1) } : r,
-                    ),
-                  )
-                }
-                onIncrement={() =>
-                  setDraftRows((current) =>
-                    current.map((r) => (r.id === row.id ? { ...r, quantity: r.quantity + 1 } : r)),
-                  )
-                }
-              />
-              <PrimaryButton
-                title="Remove"
-                variant="ghost"
-                onPress={() =>
-                  setDraftRows((current) =>
-                    current.map((r) => (r.id === row.id ? { ...r, removed: true } : r)),
-                  )
-                }
-              />
-            </View>
-          ))}
-          <PrimaryButton
-            title={saving ? "Saving…" : "Add to stash"}
-            loading={saving}
-            onPress={() => void confirmImport()}
-          />
-        </>
-      ) : null}
-    </ScrollView>
+        {status === "review" ? (
+          <>
+            <AppText variant="label">Review detected items</AppText>
+            {activeRows.map((row) => (
+              <View key={row.id} style={styles.rowCard}>
+                <AppText variant="body">{row.extractionLabel}</AppText>
+                <AppText variant="caption">
+                  Match {Math.round(row.matchConfidence * 100)}% —{" "}
+                  {summarizeCatalogLabel(row.skuId)}
+                </AppText>
+                <TextInput
+                  style={styles.input}
+                  value={row.skuId}
+                  onChangeText={(skuId) =>
+                    setDraftRows((current) =>
+                      current.map((r) =>
+                        r.id === row.id ? { ...r, skuId: skuId.toUpperCase() } : r,
+                      ),
+                    )
+                  }
+                  autoCapitalize="characters"
+                  placeholder="SKU id"
+                  placeholderTextColor={colors.textSubtle}
+                />
+                <QuantityStepper
+                  quantity={row.quantity}
+                  onDecrement={() =>
+                    setDraftRows((current) =>
+                      current.map((r) =>
+                        r.id === row.id ? { ...r, quantity: Math.max(1, r.quantity - 1) } : r,
+                      ),
+                    )
+                  }
+                  onIncrement={() =>
+                    setDraftRows((current) =>
+                      current.map((r) =>
+                        r.id === row.id ? { ...r, quantity: r.quantity + 1 } : r,
+                      ),
+                    )
+                  }
+                />
+                <PrimaryButton
+                  title="Remove"
+                  variant="ghost"
+                  onPress={() =>
+                    setDraftRows((current) =>
+                      current.map((r) => (r.id === row.id ? { ...r, removed: true } : r)),
+                    )
+                  }
+                />
+              </View>
+            ))}
+            <PrimaryButton
+              title={saving ? "Saving…" : "Add to stash"}
+              loading={saving}
+              onPress={() => void confirmImport()}
+            />
+          </>
+        ) : null}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -302,5 +328,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
+    minHeight: 44,
   },
 });

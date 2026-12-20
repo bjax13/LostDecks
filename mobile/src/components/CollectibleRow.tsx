@@ -20,6 +20,7 @@ export function CollectibleRow({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={`Open ${item.displayName}`}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >

@@ -1,6 +1,7 @@
 import { router, Stack } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GETTING_STARTED_SAVED, GETTING_STARTED_STEP } from "@/src/analytics/events";
 import { captureEvent } from "@/src/analytics/posthog";
 import { SITE_NAME } from "@/src/brand";
@@ -17,6 +18,7 @@ type PinRow = { id: string; name: string; series: string };
 const MAX_QTY = 5;
 
 export default function GettingStartedScreen() {
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [status, setStatus] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -68,55 +70,67 @@ export default function GettingStartedScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: "Getting started" }} />
-      <AppText variant="title">Welcome to {SITE_NAME}</AppText>
-      <AppText variant="body">
-        Mark pins you already own. Your selections stay on this device for up to seven days and
-        merge into your stash automatically when you sign in—the same onboarding flow as the
-        website.
-      </AppText>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, spacing.xl) + spacing.md },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Stack.Screen options={{ title: "Getting started" }} />
+        <AppText variant="title">Welcome to {SITE_NAME}</AppText>
+        <AppText variant="body">
+          Mark pins you already own. Your selections stay on this device for up to seven days and
+          merge into your stash automatically when you sign in—the same onboarding flow as the
+          website.
+        </AppText>
 
-      <AppText variant="label">ChasmFriends pins</AppText>
-      {chasmPins.map((pin) => {
-        const key = pin.id.toUpperCase();
-        return (
-          <View key={key} style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <AppText variant="body">{pin.name}</AppText>
-              <AppText variant="caption">{key}</AppText>
+        <AppText variant="label">ChasmFriends pins</AppText>
+        {chasmPins.map((pin) => {
+          const key = pin.id.toUpperCase();
+          return (
+            <View key={key} style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <AppText variant="body">{pin.name}</AppText>
+                <AppText variant="caption">{key}</AppText>
+              </View>
+              <QuantityStepper
+                quantity={quantities[key] ?? 0}
+                onDecrement={() =>
+                  setQuantities((prev) => ({
+                    ...prev,
+                    [key]: Math.max(0, (prev[key] ?? 0) - 1),
+                  }))
+                }
+                onIncrement={() =>
+                  setQuantities((prev) => ({
+                    ...prev,
+                    [key]: Math.min(MAX_QTY, (prev[key] ?? 0) + 1),
+                  }))
+                }
+              />
             </View>
-            <QuantityStepper
-              quantity={quantities[key] ?? 0}
-              onDecrement={() =>
-                setQuantities((prev) => ({
-                  ...prev,
-                  [key]: Math.max(0, (prev[key] ?? 0) - 1),
-                }))
-              }
-              onIncrement={() =>
-                setQuantities((prev) => ({
-                  ...prev,
-                  [key]: Math.min(MAX_QTY, (prev[key] ?? 0) + 1),
-                }))
-              }
-            />
-          </View>
-        );
-      })}
+          );
+        })}
 
-      <PrimaryButton
-        title={saving ? "Saving…" : "Save my picks"}
-        loading={saving}
-        onPress={() => void onSave()}
-      />
-      {status ? <AppText variant="caption">{status}</AppText> : null}
-      <PrimaryButton
-        title="Browse full catalog"
-        variant="ghost"
-        onPress={() => router.push("/(tabs)")}
-      />
-    </ScrollView>
+        <PrimaryButton
+          title={saving ? "Saving…" : "Save my picks"}
+          loading={saving}
+          onPress={() => void onSave()}
+        />
+        {status ? <AppText variant="caption">{status}</AppText> : null}
+        <PrimaryButton
+          title="Browse full catalog"
+          variant="ghost"
+          onPress={() => router.push("/(tabs)")}
+        />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
