@@ -70,9 +70,7 @@ export function candidateSkuIdsForRow(row: AiPhotoDraftRow): string[] {
 }
 
 export type AnalyzeDraftOutcome =
-  | { kind: "review"; rows: AiPhotoDraftRow[] }
-  | { kind: "empty" }
-  | { kind: "empty-unchanged" };
+  { kind: "review"; rows: AiPhotoDraftRow[] } | { kind: "empty" } | { kind: "empty-unchanged" };
 
 /**
  * Decide UI state after vision returns matches (mirrors web stash importer).
