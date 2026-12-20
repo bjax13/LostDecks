@@ -74,7 +74,12 @@ export function useAdminTradeMatchesReport(enabled, collectors) {
       if (generation !== loadGenerationRef.current) {
         return;
       }
-      const data = result?.data;
+      const data = /** @type {{
+        pairs?: unknown,
+        excludedUids?: unknown,
+        truncated?: unknown,
+        totalPairCount?: unknown,
+      }} */ (result?.data ?? {});
       const nextPairs = Array.isArray(data?.pairs) ? data.pairs : [];
       setPairs(nextPairs);
       setExcludedUids(Array.isArray(data?.excludedUids) ? data.excludedUids : []);

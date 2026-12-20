@@ -44,6 +44,7 @@ function quantitiesFromEntries(entries, pinSkuIds) {
     const qty = ownedQuantityFromEntry(entry);
     bySku.set(skuId, (bySku.get(skuId) ?? 0) + qty);
   }
+  /** @type {Record<string, number>} */
   const quantities = {};
   for (const skuId of pinSkuIds) {
     quantities[skuId] = bySku.get(skuId) ?? 0;
@@ -52,6 +53,7 @@ function quantitiesFromEntries(entries, pinSkuIds) {
 }
 
 function densifyZeros(allPinSkuIds, sparse) {
+  /** @type {Record<string, number>} */
   const quantities = {};
   for (const skuId of allPinSkuIds) {
     const raw = sparse?.[skuId];

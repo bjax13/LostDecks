@@ -1,6 +1,14 @@
 import { Link } from "react-router-dom";
 import { collectibleDetailPath } from "../../../lib/collectibleDetailPath";
 
+/**
+ * @param {{
+ *   collectibleId: string,
+ *   skuId?: string | null,
+ *   name?: string,
+ *   className?: string,
+ * }} props
+ */
 export default function CollectibleDetailsLink({ collectibleId, skuId, name, className = "" }) {
   const to = collectibleDetailPath(collectibleId, skuId);
   if (!to) {

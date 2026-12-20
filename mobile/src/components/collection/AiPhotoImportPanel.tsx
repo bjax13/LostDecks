@@ -36,6 +36,7 @@ import { QuantityStepper } from "@/src/components/QuantityStepper";
 import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { getCallableErrorMessage } from "@/src/lib/callableErrorMessage";
+import { getUserFacingError } from "@/src/lib/userFacingError";
 import { colors, spacing } from "@/src/theme/colors";
 
 type CollectionEntry = { id: string; skuId?: string; quantity?: number };
@@ -163,11 +164,13 @@ export function AiPhotoImportPanel({
       }
     } catch (err) {
       console.error("AI photo import failed", err);
+      const callableMessage = getCallableErrorMessage(err, "");
       setError(
-        getCallableErrorMessage(
-          err,
-          "Could not analyze the photos. Check your connection and try again.",
-        ),
+        callableMessage ||
+          getUserFacingError(
+            err,
+            "Could not analyze the photos. Check your connection and try again.",
+          ),
       );
       setStatus(hadActiveReview ? "review" : "idle");
     }
@@ -234,7 +237,8 @@ export function AiPhotoImportPanel({
       setDraftRows([]);
       setImportIssues([]);
     } catch (err) {
-      setError(getCallableErrorMessage(err, "Could not import items."));
+      const callableMessage = getCallableErrorMessage(err, "");
+      setError(callableMessage || getUserFacingError(err, "Could not import items."));
       setStatus("review");
     }
   };

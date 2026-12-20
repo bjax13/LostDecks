@@ -1,5 +1,13 @@
 import { router, Stack } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AiPhotoImportPanel } from "@/src/components/collection/AiPhotoImportPanel";
 import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
@@ -9,6 +17,7 @@ import { hasFirebaseConfig } from "@/src/lib/firebase";
 import { colors, spacing } from "@/src/theme/colors";
 
 export default function PhotoImportScreen() {
+  const insets = useSafeAreaInsets();
   const { user, loading: authLoading } = useAuth();
   const { entries } = useUserCollection(user?.uid);
 
@@ -40,14 +49,23 @@ export default function PhotoImportScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.page}>
-      <Stack.Screen options={{ title: "Photo import" }} />
-      <AiPhotoImportPanel
-        ownerUid={user.uid}
-        existingEntries={entries}
-        onImportComplete={() => router.back()}
-      />
-    </ScrollView>
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
+    >
+      <ScrollView
+        contentContainerStyle={[styles.page, { paddingBottom: Math.max(insets.bottom, spacing.xl) }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Stack.Screen options={{ title: "Photo import" }} />
+        <AiPhotoImportPanel
+          ownerUid={user.uid}
+          existingEntries={entries}
+          onImportComplete={() => router.back()}
+        />
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

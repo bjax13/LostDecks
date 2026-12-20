@@ -1,5 +1,6 @@
 import * as Linking from "expo-linking";
 import { Modal, Pressable, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   SITE_FEEDBACK_CONTACTS,
   SITE_FEEDBACK_EMAIL,
@@ -16,10 +17,14 @@ type Props = {
 };
 
 export function FeedbackModal({ visible, onClose }: Props) {
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close feedback">
+        <Pressable
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
+          onPress={(e) => e.stopPropagation()}
+        >
           <AppText variant="title">Send site feedback</AppText>
           <AppText variant="body">
             Product and site feedback (bugs and ideas), not trade match contact.

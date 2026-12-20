@@ -20,9 +20,11 @@ import { CollectionProgress } from "@/src/components/CollectionProgress";
 import { ErrorBanner } from "@/src/components/ErrorBanner";
 import { FilterChips } from "@/src/components/FilterChips";
 import { AppText } from "@/src/components/ui/AppText";
+import { ListRowSkeleton } from "@/src/components/ui/ListRowSkeleton";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { useUserCollection } from "@/src/hooks/useUserCollection";
+import { getUserFacingError } from "@/src/lib/userFacingError";
 import { colors, spacing } from "@/src/theme/colors";
 
 const tradeChips = [
@@ -34,9 +36,18 @@ const tradeChips = [
 
 export default function CollectionScreen() {
   const { user, loading: authLoading } = useAuth();
-  const { entries, status, error, serverConfirmed } = useUserCollection(user?.uid);
+  const { entries, status, error, serverConfirmed, reload } = useUserCollection(user?.uid);
   const [tradeFilter, setTradeFilter] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await reload();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const decorated = useMemo(() => decorateCollectionEntries(entries), [entries]);
   const summary = useMemo(() => summarizeRawCollectionEntries(entries), [entries]);
@@ -66,10 +77,20 @@ export default function CollectionScreen() {
     );
   }
 
+  if (status === "loading" && entries.length === 0) {
+    return (
+      <View style={styles.screen}>
+        <ListRowSkeleton rows={6} />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
       {status === "error" ? (
-        <ErrorBanner message={error?.message ?? "Could not load collection"} />
+        <ErrorBanner
+          message={getUserFacingError(error, "Could not load your stash. Pull to try again.")}
+        />
       ) : null}
       {!serverConfirmed && status === "ready" ? (
         <AppText variant="caption" style={styles.offline}>
@@ -97,10 +118,7 @@ export default function CollectionScreen() {
             <RefreshControl
               refreshing={refreshing || status === "loading"}
               tintColor={colors.accent}
-              onRefresh={() => {
-                setRefreshing(true);
-                setTimeout(() => setRefreshing(false), 600);
-              }}
+              onRefresh={() => void onRefresh()}
             />
           }
           renderItem={({ item }) =>
@@ -143,10 +161,7 @@ export default function CollectionScreen() {
             <RefreshControl
               refreshing={refreshing || status === "loading"}
               tintColor={colors.accent}
-              onRefresh={() => {
-                setRefreshing(true);
-                setTimeout(() => setRefreshing(false), 600);
-              }}
+              onRefresh={() => void onRefresh()}
             />
           }
           renderItem={({ item }) =>

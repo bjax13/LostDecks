@@ -10,7 +10,8 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:e2e:ui": "playwright test --ui"
+    "test:e2e:ui": "playwright test --ui",
+    "typecheck": "tsc --noEmit -p jsconfig.json"
   },
   "dependencies": {
     "firebase": "12.19.0",
@@ -28,6 +29,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/coverage-v8": "4.1.12",
     "jsdom": "29.1.1",
+    "typescript": "5.8.3",
     "vite": "8.4.4",
     "vitest": "4.1.12"
   },

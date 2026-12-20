@@ -228,6 +228,15 @@ export function CollectionSummary({ summary }) {
   );
 }
 
+/**
+ * @param {{
+ *   entries: object[],
+ *   onIncrement?: (entry: object) => void,
+ *   onDecrement?: (entry: object) => void,
+ *   busySkuId?: string | null,
+ *   readOnly?: boolean,
+ * }} props
+ */
 export function CollectionTable({
   entries,
   onIncrement,
