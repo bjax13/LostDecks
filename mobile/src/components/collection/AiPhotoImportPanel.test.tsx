@@ -1,6 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
-import React from "react";
 import { AiPhotoImportPanel } from "./AiPhotoImportPanel";
 
 const mockAnalyze = jest.fn();
