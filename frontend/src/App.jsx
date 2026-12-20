@@ -26,7 +26,6 @@ import Terms from "./pages/Legal/Terms.jsx";
 import MatchesPage from "./pages/Matches";
 import NotFound from "./pages/NotFound";
 import PublicTradeListPage from "./pages/PublicTradeList";
-import { ROUTER_FUTURE_FLAGS } from "./routerFuture.js";
 import RouteSeo from "./seo/RouteSeo.jsx";
 
 function MainNav() {
@@ -133,7 +132,7 @@ function MainNav() {
 
 function App() {
   return (
-    <BrowserRouter future={ROUTER_FUTURE_FLAGS}>
+    <BrowserRouter>
       <GuestPreviewProvider>
         {/* AuthModal (SignupConsent Links) must render inside the router. */}
         <AuthModalProvider>
