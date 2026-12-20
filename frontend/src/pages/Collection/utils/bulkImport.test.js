@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyBulkCollectionUpdate,
+  collectionEntryDocId,
   createCollectionTemplateCsv,
   createStoryDeckCollectionCsv,
   groupCollectionEntriesBySku,
@@ -32,6 +33,7 @@ const collectiblesState = vi.hoisted(() => ({
     { skuId: "LT24-ELS-01-DUN", cardId: "LT24-ELS-01", finish: "DUN" },
     { skuId: "LT24-ELS-01-FOIL", cardId: "LT24-ELS-01", finish: "FOIL" },
     { skuId: "PIN-CF-01", cardId: "PIN-CF-01", finish: null },
+    { skuId: "PIN-CF-02", cardId: "PIN-CF-02", finish: null },
   ],
   records: {
     "LT24-ELS-01-DUN": {
@@ -52,6 +54,12 @@ const collectiblesState = vi.hoisted(() => ({
       finish: null,
       card: { collectibleType: "pin", category: "pin" },
     },
+    "PIN-CF-02": {
+      skuId: "PIN-CF-02",
+      cardId: "PIN-CF-02",
+      finish: null,
+      card: { collectibleType: "pin", category: "pin" },
+    },
   },
 }));
 
@@ -60,6 +68,7 @@ vi.mock("../../../data/collectibles", () => ({
     return collectiblesState.skus;
   },
   getSkuRecord: (skuId) => collectiblesState.records[skuId] ?? null,
+  isRetiredPinId: (skuId) => skuId === "PIN-CPS4-03",
   toSkuId: (cardId, finish) => `${cardId}-${finish}`,
 }));
 
@@ -106,6 +115,16 @@ describe("bulkImport (unit)", () => {
       expect(grouped.get("LT24-ELS-01-DUN").quantity).toBe(3);
       expect(grouped.get("LT24-ELS-01-DUN").docs).toHaveLength(2);
       expect(grouped.get("LT24-ELS-01-FOIL").quantity).toBe(1);
+    });
+
+    it("groups legacy rows whose catalog sku is only in the Firestore doc id", () => {
+      const grouped = groupCollectionEntriesBySku([{ id: "PIN-CF-01", copies: 1 }]);
+      expect(grouped.get("PIN-CF-01").quantity).toBe(1);
+    });
+
+    it("parses string quantities when grouping by sku", () => {
+      const grouped = groupCollectionEntriesBySku([{ id: "PIN-CF-01", quantity: "2" }]);
+      expect(grouped.get("PIN-CF-01").quantity).toBe(2);
     });
   });
 
@@ -162,6 +181,27 @@ describe("bulkImport (unit)", () => {
         message: "Missing skuId, or cardId+finish.",
       });
       expect(result.created).toBe(0);
+    });
+
+    it("rejects a retired pin even when a sku record exists", async () => {
+      collectiblesState.records["PIN-CPS4-03"] = {
+        skuId: "PIN-CPS4-03",
+        cardId: "PIN-CPS4-03",
+        finish: null,
+        card: { collectibleType: "pin", category: "pin" },
+      };
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "PIN-CPS4-03", quantity: "1" }],
+        existingEntries: [],
+        allowPins: true,
+      });
+      expect(result.issues).toContainEqual({
+        line: 2,
+        message: 'SKU "PIN-CPS4-03" not found in catalog.',
+      });
+      expect(result.created).toBe(0);
+      expect(mockBatchCommit).not.toHaveBeenCalled();
     });
 
     it("returns issues when SKU not in catalog", async () => {
@@ -227,8 +267,53 @@ describe("bulkImport (unit)", () => {
       });
       expect(result.created).toBe(1);
       expect(result.issues).toHaveLength(0);
-      expect(mockBatchSet).toHaveBeenCalled();
+      expect(mockBatchSet).toHaveBeenCalledWith(
+        { id: "u1_LT24-ELS-01-DUN" },
+        expect.objectContaining({ skuId: "LT24-ELS-01-DUN", quantity: 2, ownerUid: "u1" }),
+        { merge: true },
+      );
       expect(mockBatchCommit).toHaveBeenCalled();
+    });
+
+    it("applies the same create twice to one owner-scoped doc (idempotent path)", async () => {
+      const payload = {
+        ownerUid: "u1",
+        rows: [{ skuId: "PIN-CF-02", quantity: 1 }],
+        existingEntries: [],
+        allowPins: true,
+      };
+      const expectedId = collectionEntryDocId("u1", "PIN-CF-02");
+
+      await applyBulkCollectionUpdate(payload);
+      await applyBulkCollectionUpdate(payload);
+
+      expect(mockBatchSet).toHaveBeenCalledTimes(2);
+      const firstRef = mockBatchSet.mock.calls[0][0];
+      const secondRef = mockBatchSet.mock.calls[1][0];
+      expect(firstRef).toEqual({ id: expectedId });
+      expect(secondRef).toEqual({ id: expectedId });
+    });
+
+    it("uses distinct doc ids when two owners create the same SKU", async () => {
+      const row = [{ skuId: "PIN-CF-02", quantity: 1 }];
+      await applyBulkCollectionUpdate({
+        ownerUid: "owner-a",
+        rows: row,
+        existingEntries: [],
+        allowPins: true,
+      });
+      const idA = mockBatchSet.mock.calls.at(-1)[0].id;
+      mockBatchSet.mockClear();
+      await applyBulkCollectionUpdate({
+        ownerUid: "owner-b",
+        rows: row,
+        existingEntries: [],
+        allowPins: true,
+      });
+      const idB = mockBatchSet.mock.calls.at(-1)[0].id;
+      expect(idA).toBe(collectionEntryDocId("owner-a", "PIN-CF-02"));
+      expect(idB).toBe(collectionEntryDocId("owner-b", "PIN-CF-02"));
+      expect(idA).not.toBe(idB);
     });
 
     it("sets absolute quantity on existing entry", async () => {
@@ -244,6 +329,37 @@ describe("bulkImport (unit)", () => {
         expect.objectContaining({ quantity: 5 }),
         { merge: true },
       );
+    });
+
+    it("keeps a zero-quantity ISO doc and deletes an unflagged duplicate", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "0" }],
+        existingEntries: [
+          { id: "iso-doc", skuId: "LT24-ELS-01-DUN", quantity: 1, tradeFlag: "iso" },
+          { id: "plain-doc", skuId: "LT24-ELS-01-DUN", quantity: 1 },
+        ],
+      });
+      expect(result.deleted).toBe(1);
+      expect(result.updated).toBe(1);
+      expect(mockBatchDelete).toHaveBeenCalledWith({ id: "plain-doc" });
+      expect(mockBatchSet).toHaveBeenCalledWith(
+        { id: "iso-doc" },
+        expect.objectContaining({ quantity: 0, tradeFlag: "iso" }),
+        { merge: true },
+      );
+    });
+
+    it("deletes a UFT doc when the CSV quantity is 0", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "0" }],
+        existingEntries: [
+          { id: "uft-doc", skuId: "LT24-ELS-01-DUN", quantity: 1, tradeFlag: "uft" },
+        ],
+      });
+      expect(result.deleted).toBe(1);
+      expect(mockBatchDelete).toHaveBeenCalledWith({ id: "uft-doc" });
     });
 
     it("deletes all duplicate docs when quantity is 0", async () => {
@@ -312,7 +428,7 @@ describe("bulkImport (unit)", () => {
       expect(result.created).toBe(1);
       expect(result.issues).toHaveLength(0);
       expect(mockBatchSet).toHaveBeenCalledWith(
-        { id: "new-doc" },
+        { id: "u1_LT24-ELS-01-DUN" },
         expect.objectContaining({ notes: "n".repeat(500) }),
         { merge: true },
       );

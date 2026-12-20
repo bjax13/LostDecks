@@ -26,6 +26,19 @@ jobs:
       - name: Biome check
         run: npm run ci
 
+  secrets-hygiene:
+    name: Secrets & firebase-tools pin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tracked secrets / config hygiene
+        run: npm run check:secrets-hygiene
+      - name: firebase-tools@15 pin
+        run: npm run check:firebase-tools-pin
+
   scripts-test:
     name: Deploy helper tests
     runs-on: ubuntu-latest
@@ -53,6 +66,23 @@ jobs:
       - name: Unit, integration & coverage thresholds
         working-directory: frontend
         run: npm run test:coverage
+
+  mobile:
+    name: Mobile typecheck & tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install mobile dependencies
+        run: npm --prefix mobile ci
+      - name: Typecheck
+        run: npm --prefix mobile run typecheck
+      - name: Unit tests
+        run: npm --prefix mobile test
 
   functions-test:
     name: Cloud Functions tests
@@ -93,7 +123,8 @@ jobs:
 
   frontend-e2e:
     name: Frontend E2E (Playwright)
-    runs-on: ubuntu-latest
+    # Playwright 1.60 cannot install Chromium system deps on ubuntu-latest (26.04).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -132,22 +163,34 @@ jobs:
   ci-success:
     name: CI success
     runs-on: ubuntu-latest
-    needs: [biome, scripts-test, frontend-test, functions-test, rules-test, frontend-e2e]
+    needs:
+      [
+        biome,
+        secrets-hygiene,
+        scripts-test,
+        frontend-test,
+        mobile,
+        functions-test,
+        rules-test,
+        frontend-e2e,
+      ]
     if: always()
     steps:
       - name: Verify required jobs succeeded
         env:
           BIOME: ${{ needs.biome.result }}
+          SECRETS_HYGIENE: ${{ needs.secrets-hygiene.result }}
           SCRIPTS_TEST: ${{ needs.scripts-test.result }}
           FRONTEND_TEST: ${{ needs.frontend-test.result }}
+          MOBILE: ${{ needs.mobile.result }}
           FUNCTIONS_TEST: ${{ needs.functions-test.result }}
           RULES_TEST: ${{ needs.rules-test.result }}
           E2E: ${{ needs.frontend-e2e.result }}
         run: |
-          for name_result in "biome=$BIOME" "scripts-test=$SCRIPTS_TEST" "frontend-test=$FRONTEND_TEST" "functions-test=$FUNCTIONS_TEST" "rules-test=$RULES_TEST" "frontend-e2e=$E2E"; do
+          for name_result in "biome=$BIOME" "secrets-hygiene=$SECRETS_HYGIENE" "scripts-test=$SCRIPTS_TEST" "frontend-test=$FRONTEND_TEST" "mobile=$MOBILE" "functions-test=$FUNCTIONS_TEST" "rules-test=$RULES_TEST" "frontend-e2e=$E2E"; do
             r="${name_result#*=}"
             if [ "$r" != "success" ]; then
-              echo "Not all jobs succeeded: biome=$BIOME scripts-test=$SCRIPTS_TEST frontend-test=$FRONTEND_TEST functions-test=$FUNCTIONS_TEST rules-test=$RULES_TEST frontend-e2e=$E2E"
+              echo "Not all jobs succeeded: biome=$BIOME secrets-hygiene=$SECRETS_HYGIENE scripts-test=$SCRIPTS_TEST frontend-test=$FRONTEND_TEST mobile=$MOBILE functions-test=$FUNCTIONS_TEST rules-test=$RULES_TEST frontend-e2e=$E2E"
               exit 1
             fi
           done

@@ -1,24 +1,27 @@
 import { useEffect, useRef } from "react";
+import { normalizeTradeFlag } from "../../../lib/tradeFlag.js";
 import { useCollectionQuantityMutations } from "./useCollectionQuantityMutations";
+
+/** @typedef {'idle' | 'loading' | 'ready' | 'error'} CollectionLoadStatus */
 
 function isZeroQuantityEntry(entry) {
   const quantity =
     typeof entry?.quantity === "number" && Number.isFinite(entry.quantity)
       ? Math.max(0, Math.floor(entry.quantity))
       : 0;
-  return quantity <= 0;
+  return quantity <= 0 && !normalizeTradeFlag(entry?.tradeFlag);
 }
 
 /**
  * Hard-delete soft-zero (quantity 0) collection docs once when a page mounts/reloads.
  * In-session decrements to 0 keep the docs so the UI can linger until navigation/refresh.
  */
-export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loading) {
+export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, status) {
   const { purgeZeroQuantityEntries } = useCollectionQuantityMutations();
   const hasPurgedZerosRef = useRef(false);
 
   useEffect(() => {
-    if (!ownerUid || loading || hasPurgedZerosRef.current) {
+    if (!ownerUid || status !== "ready" || hasPurgedZerosRef.current) {
       return undefined;
     }
     hasPurgedZerosRef.current = true;
@@ -42,5 +45,5 @@ export function usePurgeSoftZeroEntriesOnMount(ownerUid, entries, loading) {
     return () => {
       cancelled = true;
     };
-  }, [entries, loading, ownerUid, purgeZeroQuantityEntries]);
+  }, [entries, ownerUid, purgeZeroQuantityEntries, status]);
 }

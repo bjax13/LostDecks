@@ -40,10 +40,17 @@ const { chromium } = requireFrontend("playwright");
 const baseUrl = process.env.VERIFY_BASE_URL || "http://127.0.0.1:5173";
 const listenPort = Number(process.env.VERIFY_DRIVER_PORT || 17331);
 const listenHost = "127.0.0.1";
+const surface = (process.env.VERIFY_SURFACE || "web").toLowerCase();
+const viewportWidth = Number(
+  process.env.VERIFY_VIEWPORT_WIDTH || (surface === "mobile" ? 390 : 1280),
+);
+const viewportHeight = Number(
+  process.env.VERIFY_VIEWPORT_HEIGHT || (surface === "mobile" ? 844 : 720),
+);
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
-  viewport: { width: 1280, height: 720 },
+  viewport: { width: viewportWidth, height: viewportHeight },
   baseURL: baseUrl,
 });
 const page = await context.newPage();
@@ -63,6 +70,8 @@ function locatorFor(spec) {
   let root = page;
   if (spec.scope === "nav") {
     root = page.getByRole("navigation", { name: "Primary" });
+  } else if (spec.scope === "tab") {
+    root = page.getByRole("tablist");
   }
 
   const exact = Boolean(spec.exact);
@@ -109,6 +118,26 @@ async function pageInfo() {
   };
 }
 
+// Getting Started profile cards clip the radio to 1px and paint the title over it.
+// Account toggles use the same label+input pattern. Click the label the collector hits.
+async function clickUserTarget(loc) {
+  const clippedChoice = await loc
+    .evaluate((el) => {
+      const type = (el.getAttribute("type") || "").toLowerCase();
+      return (
+        el.tagName === "INPUT" &&
+        (type === "radio" || type === "checkbox") &&
+        Boolean(el.closest("label"))
+      );
+    })
+    .catch(() => false);
+  if (clippedChoice) {
+    await loc.locator("xpath=ancestor::label[1]").click();
+    return;
+  }
+  await loc.click();
+}
+
 async function handleCommand(cmd) {
   const action = cmd.action;
   if (action === "goto") {
@@ -117,7 +146,7 @@ async function handleCommand(cmd) {
     return pageInfo();
   }
   if (action === "click") {
-    await locatorFor(cmd).click();
+    await clickUserTarget(locatorFor(cmd));
     return pageInfo();
   }
   if (action === "fill") {
@@ -188,26 +217,55 @@ async function handleCommand(cmd) {
       throw new Error("login requires --email and --password");
     }
     await page.goto(new URL("/auth/login", baseUrl).toString(), { waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: /Sign in to ShardStash/i }).waitFor();
-    await page.getByLabel("Email").fill(email);
-    await page.getByLabel("Password").fill(password);
-    await page.getByRole("button", { name: "Sign In", exact: true }).click();
-    await page
-      .getByRole("navigation", { name: "Primary" })
-      .getByRole("button", { name: "Sign out" })
-      .waitFor();
+    if (surface === "mobile") {
+      await page.goto(new URL("/", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+      const browseTab = page.getByRole("tab", { name: "Browse" });
+      if ((await browseTab.count()) > 0 && (await page.getByText("Owned ×").count()) > 0) {
+        return pageInfo();
+      }
+      await page.goto(new URL("/auth/login", baseUrl).toString(), {
+        waitUntil: "domcontentloaded",
+      });
+      await page.getByRole("heading", { name: /^Sign in$/i }).waitFor();
+      await page.getByPlaceholder("Email").fill(email);
+      await page.getByPlaceholder("Password").fill(password);
+      await clickUserTarget(page.getByRole("button", { name: "Sign in", exact: true }));
+      await page.waitForFunction(() => document.body?.innerText?.includes("Owned ×"), {
+        timeout: 20_000,
+      });
+      await page.goto(new URL("/", baseUrl).toString(), { waitUntil: "domcontentloaded" });
+      await browseTab.waitFor({ timeout: 20_000 });
+    } else {
+      await page.getByRole("heading", { name: /Sign in to ShardStash/i }).waitFor();
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill(password);
+      await page.getByRole("button", { name: "Sign In", exact: true }).click();
+      await page
+        .getByRole("navigation", { name: "Primary" })
+        .getByRole("button", { name: "Sign out" })
+        .waitFor();
+    }
     return pageInfo();
   }
   if (action === "logout") {
-    const signOut = page
-      .getByRole("navigation", { name: "Primary" })
-      .getByRole("button", { name: "Sign out" });
-    if ((await signOut.count()) > 0) {
-      await signOut.click();
-      await page
+    if (surface === "mobile") {
+      await page.getByRole("tab", { name: "Account" }).click();
+      const signOut = page.getByRole("button", { name: "Sign out" });
+      if ((await signOut.count()) > 0) {
+        await signOut.click();
+        await page.getByRole("button", { name: "Sign in" }).waitFor();
+      }
+    } else {
+      const signOut = page
         .getByRole("navigation", { name: "Primary" })
-        .getByRole("link", { name: "Sign in" })
-        .waitFor();
+        .getByRole("button", { name: "Sign out" });
+      if ((await signOut.count()) > 0) {
+        await signOut.click();
+        await page
+          .getByRole("navigation", { name: "Primary" })
+          .getByRole("link", { name: "Sign in" })
+          .waitFor();
+      }
     }
     return pageInfo();
   }

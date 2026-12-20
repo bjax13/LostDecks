@@ -8,7 +8,12 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { syncPostHogUser } from "../analytics/posthog.js";
+import {
+  captureLoginCompleted,
+  captureProviderAuthCompletion,
+  captureSignupCompleted,
+} from "../analytics/authCompletion.js";
+import { resetPostHogUser, syncPostHogUser } from "../analytics/posthog.js";
 import { auth, googleProvider, hasFirebaseConfig } from "../lib/firebase";
 
 const AuthContext = createContext(null);
@@ -16,21 +21,59 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminLoading, setAdminLoading] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     if (!auth) {
       setUser(null);
+      setIsAdmin(false);
+      setAdminLoading(false);
       setLoading(false);
       return undefined;
     }
 
+    let request = 0;
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      const current = ++request;
       setUser(firebaseUser);
       setLoading(false);
+
+      if (!firebaseUser || typeof firebaseUser.getIdTokenResult !== "function") {
+        setIsAdmin(false);
+        setAdminLoading(false);
+        return;
+      }
+
+      setAdminLoading(true);
+      firebaseUser
+        .getIdTokenResult(true)
+        .then((result) => {
+          if (current !== request) {
+            return;
+          }
+          setIsAdmin(result?.claims?.admin === true);
+        })
+        .catch((err) => {
+          console.error("Failed to read admin claim", err);
+          if (current !== request) {
+            return;
+          }
+          setIsAdmin(false);
+        })
+        .finally(() => {
+          if (current !== request) {
+            return;
+          }
+          setAdminLoading(false);
+        });
     });
 
-    return () => unsubscribe();
+    return () => {
+      request += 1;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -56,7 +99,8 @@ export function AuthProvider({ children }) {
 
       clearError();
       try {
-        await signInWithEmailAndPassword(auth, email, password);
+        const credential = await signInWithEmailAndPassword(auth, email, password);
+        captureLoginCompleted(credential.user, "password");
       } catch (err) {
         handleError(err);
         throw err;
@@ -78,6 +122,7 @@ export function AuthProvider({ children }) {
       clearError();
       try {
         const credentials = await createUserWithEmailAndPassword(auth, email, password);
+        captureSignupCompleted(credentials.user, "password");
         if (profile.displayName) {
           await updateProfile(credentials.user, { displayName: profile.displayName });
         }
@@ -93,6 +138,7 @@ export function AuthProvider({ children }) {
     clearError();
     try {
       await signOut(auth);
+      resetPostHogUser();
     } catch (err) {
       handleError(err);
       throw err;
@@ -132,7 +178,8 @@ export function AuthProvider({ children }) {
 
       clearError();
       try {
-        await signInWithPopup(auth, provider);
+        const result = await signInWithPopup(auth, provider);
+        captureProviderAuthCompletion(result, provider.providerId);
       } catch (err) {
         handleError(err);
         throw err;
@@ -191,6 +238,8 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       loading,
+      isAdmin,
+      adminLoading,
       error,
       clearError,
       login,
@@ -204,6 +253,8 @@ export function AuthProvider({ children }) {
     [
       user,
       loading,
+      isAdmin,
+      adminLoading,
       error,
       clearError,
       login,

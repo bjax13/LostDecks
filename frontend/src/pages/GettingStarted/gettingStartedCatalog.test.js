@@ -2,12 +2,18 @@ import { describe, expect, it } from "vitest";
 import { datasetSkus } from "../../data/collectibles";
 import {
   buildCollectionRows,
+  buildGettingStartedNonDestructiveSaveRows,
+  buildGettingStartedSaveRows,
+  buildSessionChangedCollectionRows,
   COLLECTIBLE_TYPE_BOTH,
   COLLECTIBLE_TYPE_CARDS,
   COLLECTIBLE_TYPE_PINS,
+  CONDENSED_PIN_COLUMNS,
+  CONDENSED_PIN_COLUMNS_NARROW,
   createCoverageState,
   DEFAULT_MANUAL_QUANTITY,
   deriveReviewStateFromEntries,
+  filterChasmFriendsTree,
   filterGettingStartedTree,
   formatCollectionQuantityNoun,
   formatCollectionQuantitySummary,
@@ -26,6 +32,9 @@ import {
   gettingStartedTree,
   includesCards,
   includesPins,
+  isManualReviewSyncedWithEntries,
+  mergeReviewStateFromEntries,
+  resolveCollectionEntrySkuId,
   resolveSkuQuantity,
 } from "./gettingStartedCatalog";
 
@@ -50,10 +59,10 @@ describe("gettingStartedCatalog", () => {
     expect(treeSkuIds).toHaveLength(catalogSkuIds.length);
   });
 
-  it("groups ChasmFriends Pins under Pin Collections with a ChasmFriends group title", () => {
+  it("groups pins under Pin Collections by series (ChasmFriends first, then blue-book Sets)", () => {
     const pinsSection = gettingStartedTree.find((section) => section.id === "pins");
     expect(pinsSection?.label).toBe("Pin Collections");
-    expect(pinsSection?.children).toHaveLength(1);
+    expect(pinsSection?.children.length).toBeGreaterThan(1);
     expect(pinsSection?.children[0].label).toBe("ChasmFriends");
     expect(pinsSection?.children[0].skus.map((sku) => sku.skuId)).toEqual([
       "PIN-CF-01",
@@ -63,6 +72,26 @@ describe("gettingStartedCatalog", () => {
       "PIN-CF-05",
     ]);
     expect(formatReviewGroupLabel(pinsSection.children[0], pinsSection)).toBe("ChasmFriends Pins");
+
+    const characterSeries1 = pinsSection.children.find(
+      (group) => group.label === "Character Pin Series 1",
+    );
+    expect(characterSeries1).toBeDefined();
+    expect(characterSeries1.skus.some((sku) => sku.skuId === "PIN-CPS1-00")).toBe(true);
+    expect(formatReviewGroupLabel(characterSeries1, pinsSection)).toBe("Character Pin Series 1");
+  });
+
+  it("filters the review tree to the five ChasmFriends pins from the catalog", () => {
+    const tree = filterChasmFriendsTree();
+    expect(tree.map((section) => section.id)).toEqual(["pins"]);
+    expect(tree[0].children.map((group) => group.label)).toEqual(["ChasmFriends"]);
+    expect(tree[0].children[0].skus.map((sku) => [sku.skuId, sku.label])).toEqual([
+      ["PIN-CF-01", "Shredhead"],
+      ["PIN-CF-02", "Howlerina"],
+      ["PIN-CF-03", "Burpslurper"],
+      ["PIN-CF-04", "Darren"],
+      ["PIN-CF-05", "Cleverclaws"],
+    ]);
   });
 
   it("filters the review tree by collectible type", () => {
@@ -99,7 +128,7 @@ describe("gettingStartedCatalog", () => {
 
     const pinSku = gettingStartedTree.find((section) => section.id === "pins").children[0].skus[0];
     expect(pinSku.finish).toBeNull();
-    expect(pinSku.label).toBe("Shreadad");
+    expect(pinSku.label).toBe("Shredhead");
   });
 
   it("starts many-card collectors at all and few-card collectors at none", () => {
@@ -108,7 +137,7 @@ describe("gettingStartedCatalog", () => {
 
     const pinsTree = filterGettingStartedTree(gettingStartedTree, COLLECTIBLE_TYPE_PINS);
     const pinsCoverage = createCoverageState("none", pinsTree);
-    expect(Object.keys(pinsCoverage)).toEqual([pinsTree[0].children[0].id]);
+    expect(Object.keys(pinsCoverage)).toEqual(pinsTree[0].children.map((group) => group.id));
   });
 
   it("formats compact review labels without SKU ids", () => {
@@ -121,18 +150,64 @@ describe("gettingStartedCatalog", () => {
   it("formats pin review labels by name instead of number", () => {
     const pinSkus = gettingStartedTree.find((section) => section.id === "pins").children[0].skus;
     expect(pinSkus.map((sku) => formatSkuNumberLabel(sku))).toEqual([
-      "Shreadad",
+      "Shredhead",
       "Howlerina",
-      "Burp Slurper",
+      "Burpslurper",
       "Darren",
       "Cleverclaws",
     ]);
     expect(
       formatSkuQuantityAriaLabel({
         groupTitle: "ChasmFriends Pins",
-        numberLabel: "Shreadad",
+        numberLabel: "Shredhead",
       }),
-    ).toBe("ChasmFriends Pins Shreadad quantity");
+    ).toBe("ChasmFriends Pins Shredhead quantity");
+    const brandon = gettingStartedTree
+      .find((section) => section.id === "pins")
+      .children.find((group) => group.label === "Character Pin Series 1")
+      .skus.find((sku) => sku.skuId === "PIN-CPS1-00");
+    expect(formatSkuNumberLabel(brandon)).toBe("Brandon");
+  });
+
+  it("keeps full pin names, without retired series 4 placeholders or Sandershelf prefixes", () => {
+    const pins = gettingStartedTree.find((section) => section.id === "pins");
+    const series4 = pins.children.find((group) => group.label === "Character Pin Series 4");
+    expect(series4.skus.map((sku) => formatSkuNumberLabel(sku))).toEqual([
+      "Sazed",
+      "Sarene",
+      "Captain Tress",
+      "Maya",
+    ]);
+    expect(series4.skus.map((sku) => sku.skuId)).toEqual([
+      "PIN-CPS4-01",
+      "PIN-CPS4-02",
+      "PIN-CPS4-05",
+      "PIN-CPS4-07",
+    ]);
+
+    const shelf = pins.children.find((group) => group.label === "Sandershelf");
+    expect(shelf.skus.map((sku) => formatSkuNumberLabel(sku))).toEqual([
+      "Tress",
+      "Way of Kings",
+      "Elantris",
+      "Yumi",
+      "Mistborn Era 1",
+      "Emberdark",
+      "Skyward",
+      "Warbreaker",
+      "Sunlit Man",
+    ]);
+
+    const roshar = pins.children.find((group) => group.label === "Roshar");
+    expect(roshar.skus.map((sku) => formatSkuNumberLabel(sku))).toContain(
+      "Wind and Truth - Australian",
+    );
+
+    const scene = pins.children.find((group) => group.label === "Scene Pin");
+    expect(scene.skus.map((sku) => formatSkuNumberLabel(sku))).toEqual([
+      "Worldhopper Ball 2024 Scene Pin: Adolin and Shallan",
+      "Worldhopper Ball 2025 Scene Pin: Vin and Elend",
+    ]);
   });
 
   it("disambiguates nonsense SKUs that share a card number within a group", () => {
@@ -219,6 +294,37 @@ describe("gettingStartedCatalog", () => {
       "--sku-cols": "5",
       "--sku-rows-narrow": "3",
       "--sku-cols-narrow": "2",
+    });
+  });
+
+  it("lays pin review grids out in 3-4 columns, and one column on a phone", () => {
+    expect(CONDENSED_PIN_COLUMNS).toBe(4);
+    expect(CONDENSED_PIN_COLUMNS_NARROW).toBe(1);
+    expect(
+      getCondensedSkuListStyle(13, CONDENSED_PIN_COLUMNS, CONDENSED_PIN_COLUMNS_NARROW),
+    ).toEqual({
+      "--sku-rows": "4",
+      "--sku-cols": "4",
+      "--sku-rows-narrow": "13",
+      "--sku-cols-narrow": "1",
+    });
+    expect(
+      getCondensedSkuListStyle(9, CONDENSED_PIN_COLUMNS, CONDENSED_PIN_COLUMNS_NARROW)[
+        "--sku-cols"
+      ],
+    ).toBe("3");
+    expect(
+      getCondensedSkuListStyle(5, CONDENSED_PIN_COLUMNS, CONDENSED_PIN_COLUMNS_NARROW)[
+        "--sku-cols"
+      ],
+    ).toBe("3");
+    expect(
+      getCondensedSkuListStyle(2, CONDENSED_PIN_COLUMNS, CONDENSED_PIN_COLUMNS_NARROW),
+    ).toEqual({
+      "--sku-rows": "1",
+      "--sku-cols": "2",
+      "--sku-rows-narrow": "2",
+      "--sku-cols-narrow": "1",
     });
   });
 
@@ -384,6 +490,118 @@ describe("gettingStartedCatalog", () => {
     expect(coverage[emptyGroup.id]).toBe("none");
   });
 
+  it("resolves prod-shaped docs when skuId is only in the Firestore document id", () => {
+    const { coverage, quantities } = deriveReviewStateFromEntries(
+      [
+        { id: "LT24-CHM-01-DUN", quantity: 1 },
+        { id: "PIN-CF-01", copies: 1 },
+      ],
+      gettingStartedTree,
+    );
+    expect(quantities["LT24-CHM-01-DUN"]).toBe("1");
+    expect(quantities["PIN-CF-01"]).toBe("1");
+    const chasmDunGroup = gettingStartedTree
+      .flatMap((section) => section.children)
+      .find((group) => group.skus.some((sku) => sku.skuId === "LT24-CHM-01-DUN"));
+    expect(coverage[chasmDunGroup.id]).toBe("some");
+  });
+
+  it("detects when review UI is still on defaults but owned entries imply a seeded state", () => {
+    const tree = filterChasmFriendsTree();
+    const group = tree[0].children[0];
+    const coverage = createCoverageState("none", tree);
+    const quantities = {};
+
+    expect(
+      isManualReviewSyncedWithEntries(
+        [{ id: "PIN-CF-01", quantity: 1 }],
+        tree,
+        coverage,
+        quantities,
+      ),
+    ).toBe(false);
+
+    const seeded = deriveReviewStateFromEntries([{ id: "PIN-CF-01", quantity: 1 }], tree);
+    expect(
+      isManualReviewSyncedWithEntries(
+        [{ id: "PIN-CF-01", quantity: 1 }],
+        tree,
+        seeded.coverage,
+        seeded.quantities,
+      ),
+    ).toBe(true);
+    expect(coverage[group.id]).toBe("none");
+  });
+
+  it("merges entry-derived state only for groups not preserved in session", () => {
+    const reviewTree = filterGettingStartedTree(gettingStartedTree, "both");
+    const elsecallerGroup = reviewTree
+      .flatMap((section) => section.children)
+      .find((group) => group.label === "Elsecaller");
+    const chasmDunGroup = reviewTree
+      .flatMap((section) => section.children)
+      .find((group) => group.skus.some((sku) => sku.skuId === "LT24-CHM-01-DUN"));
+    const elsecallerSku = elsecallerGroup.skus[0].skuId;
+    const currentCoverage = { [elsecallerGroup.id]: "all" };
+    const currentQuantities = { [elsecallerSku]: "1" };
+    const preservedGroupIds = new Set([elsecallerGroup.id]);
+
+    const { coverage, quantities } = mergeReviewStateFromEntries(
+      [{ id: "LT24-CHM-01-DUN", quantity: 1 }],
+      reviewTree,
+      currentCoverage,
+      currentQuantities,
+      preservedGroupIds,
+    );
+
+    expect(coverage[elsecallerGroup.id]).toBe("all");
+    expect(coverage[chasmDunGroup.id]).toBe("some");
+    expect(quantities[elsecallerSku]).toBe("1");
+    expect(quantities["LT24-CHM-01-DUN"]).toBe("1");
+  });
+
+  it("resolves legacy Firestore docs stored as cardId + finish with count", () => {
+    const { coverage, quantities } = deriveReviewStateFromEntries(
+      [
+        { cardId: "LT24-CHM-01", finish: "DUN", count: 1 },
+        { cardId: "PIN-CF-01", copies: 1 },
+      ],
+      gettingStartedTree,
+    );
+
+    expect(resolveCollectionEntrySkuId({ cardId: "LT24-CHM-01", finish: "DUN" })).toBe(
+      "LT24-CHM-01-DUN",
+    );
+    expect(quantities["LT24-CHM-01-DUN"]).toBe("1");
+    expect(quantities["PIN-CF-01"]).toBe("1");
+
+    const chasmDunGroup = gettingStartedTree
+      .flatMap((section) => section.children)
+      .find((group) => group.skus.some((sku) => sku.skuId === "LT24-CHM-01-DUN"));
+    expect(chasmDunGroup).toBeTruthy();
+    expect(coverage[chasmDunGroup.id]).toBe("some");
+
+    const pinGroup = gettingStartedTree
+      .find((section) => section.id === "pins")
+      ?.children.find((group) => group.label === "ChasmFriends");
+    expect(coverage[pinGroup.id]).toBe("some");
+  });
+
+  it("sums duplicate collection documents for the same SKU", () => {
+    const allGroup = gettingStartedTree[0].children[0];
+    const skuWithQty = allGroup.skus[0].skuId;
+
+    const { quantities } = deriveReviewStateFromEntries(
+      [
+        { skuId: skuWithQty, quantity: 1 },
+        { skuId: skuWithQty, quantity: 2 },
+      ],
+      gettingStartedTree,
+    );
+
+    expect(quantities[skuWithQty]).toBe("3");
+  });
+
   it("turns coverage and manual quantities into bulk collection rows", () => {
     const coverage = createCoverageState("none");
     const allGroup = gettingStartedTree[0].children[0];
@@ -409,12 +627,78 @@ describe("gettingStartedCatalog", () => {
     const pinsTree = filterGettingStartedTree(gettingStartedTree, COLLECTIBLE_TYPE_PINS);
     const pinsCoverage = createCoverageState("all", pinsTree);
     const pinRows = buildCollectionRows(pinsCoverage, {}, DEFAULT_MANUAL_QUANTITY, pinsTree);
-    expect(pinRows.map((row) => row.skuId)).toEqual([
+    const pinSkuIds = pinRows.map((row) => row.skuId);
+    expect(pinSkuIds.slice(0, 5)).toEqual([
       "PIN-CF-01",
       "PIN-CF-02",
       "PIN-CF-03",
       "PIN-CF-04",
       "PIN-CF-05",
     ]);
+    expect(pinSkuIds).toContain("PIN-CPS1-00");
+    expect(pinSkuIds.length).toBeGreaterThan(5);
+  });
+
+  it("emits rows only for SKUs whose effective quantity changed since a session baseline", () => {
+    const reviewTree = filterGettingStartedTree(gettingStartedTree, COLLECTIBLE_TYPE_BOTH);
+    const baseline = deriveReviewStateFromEntries(
+      [
+        { id: "LT24-CHM-01-DUN", quantity: 1 },
+        { id: "LT24-ELS-01-DUN", quantity: 1 },
+      ],
+      reviewTree,
+    );
+    const chasmGroup = reviewTree
+      .flatMap((section) => section.children)
+      .find((group) => group.skus.some((sku) => sku.skuId === "LT24-CHM-01-DUN"));
+    const coverage = { ...baseline.coverage };
+    const quantities = { ...baseline.quantities, "LT24-ELS-01-DUN": "2" };
+    coverage[chasmGroup.id] = "none";
+
+    const rows = buildSessionChangedCollectionRows(
+      coverage,
+      quantities,
+      baseline,
+      reviewTree,
+      undefined,
+    );
+    const skuIds = rows.map((row) => row.skuId);
+
+    expect(skuIds).toEqual(["LT24-ELS-01-DUN"]);
+    expect(rows[0].quantity).toBe("2");
+    expect(skuIds).not.toContain("LT24-CHM-01-DUN");
+  });
+
+  it("never emits destructive rows for non-destructive Getting Started saves", () => {
+    const coverage = createCoverageState("none", gettingStartedTree);
+    const existing = [
+      { id: "LT24-CHM-01-DUN", quantity: 1 },
+      { id: "PIN-CF-01", quantity: 1 },
+    ];
+
+    expect(
+      buildGettingStartedNonDestructiveSaveRows(coverage, {}, gettingStartedTree, existing),
+    ).toEqual([]);
+
+    const chasmGroup = gettingStartedTree
+      .flatMap((section) => section.children)
+      .find((group) => group.skus.some((sku) => sku.skuId === "LT24-CHM-01-DUN"));
+    coverage[chasmGroup.id] = "some";
+    const raised = buildGettingStartedNonDestructiveSaveRows(
+      coverage,
+      { "LT24-CHM-01-DUN": "2" },
+      gettingStartedTree,
+      existing,
+    );
+    expect(raised).toEqual([expect.objectContaining({ skuId: "LT24-CHM-01-DUN", quantity: "2" })]);
+  });
+
+  it("does not emit zero rows for previously seeded SKUs in legacy save rows helper", () => {
+    const coverage = createCoverageState("none", gettingStartedTree);
+    const ownedSku = "LT24-CHM-01-DUN";
+    const seededRows = buildGettingStartedSaveRows(coverage, {}, gettingStartedTree, {
+      seededQuantities: { [ownedSku]: "1" },
+    });
+    expect(seededRows.some((row) => row.skuId === ownedSku && row.quantity === "0")).toBe(false);
   });
 });

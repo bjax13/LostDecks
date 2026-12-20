@@ -1,4 +1,4 @@
-import { sortOptions } from "../constants";
+import { sortOptionsForView } from "../constants";
 
 export default function CollectiblesToolbar({
   searchTerm,
@@ -9,6 +9,9 @@ export default function CollectiblesToolbar({
   onStoryChange,
   rarityFilter,
   onRarityChange,
+  tradeStatusFilter = "all",
+  onTradeStatusChange,
+  showTradeStatus = true,
   sortField,
   onSortFieldChange,
   sortDirection,
@@ -19,6 +22,13 @@ export default function CollectiblesToolbar({
   totalCount,
   onReset,
 }) {
+  const isPinSubCategory = categoryFilter === "pin";
+  const subCategoryDisabled = categoryFilter === "herald";
+  const visibleSortOptions = sortOptionsForView(categoryFilter);
+  const sortFieldValue = visibleSortOptions.some((option) => option.value === sortField)
+    ? sortField
+    : visibleSortOptions[0].value;
+
   return (
     <section className="cards-toolbar">
       <div className="search-control">
@@ -26,7 +36,7 @@ export default function CollectiblesToolbar({
         <input
           id="collectible-search"
           type="search"
-          placeholder="Search by ID, story, or variant"
+          placeholder="Search by ID, story, series, or variant"
           value={searchTerm}
           onChange={(event) => onSearchChange(event.target.value)}
         />
@@ -49,48 +59,78 @@ export default function CollectiblesToolbar({
         </div>
 
         <div className="filter-control">
-          <label htmlFor="story-filter">Story</label>
+          <label htmlFor="story-filter">Sub Category</label>
           <select
             id="story-filter"
-            value={storyFilter}
+            value={subCategoryDisabled ? "na" : storyFilter}
             onChange={(event) => onStoryChange(event.target.value)}
+            disabled={subCategoryDisabled}
           >
-            <option value="all">All stories</option>
-            {stories.map((story) => (
-              <option key={story.code} value={story.code}>
-                {story.title}
-              </option>
-            ))}
-            <option value="heralds">Heralds only</option>
+            {subCategoryDisabled ? (
+              <option value="na">NA</option>
+            ) : (
+              <>
+                <option value="all">
+                  {isPinSubCategory ? "All series" : "All sub categories"}
+                </option>
+                {stories.map((story) => (
+                  <option key={story.code} value={story.code}>
+                    {story.title}
+                  </option>
+                ))}
+                {categoryFilter === "all" ? <option value="heralds">Heralds only</option> : null}
+              </>
+            )}
           </select>
         </div>
 
-        <div className="filter-control">
-          <label htmlFor="rarity-filter">Rarity</label>
-          <select
-            id="rarity-filter"
-            value={rarityFilter}
-            onChange={(event) => onRarityChange(event.target.value)}
-          >
-            <option value="all">All rarities</option>
-            {rarityOptions.map((rarity) => (
-              <option key={rarity} value={rarity}>
-                {rarity}
-              </option>
-            ))}
-            <option value="none">No rarity (nonsense)</option>
-          </select>
-        </div>
+        {isPinSubCategory ? (
+          // Keep a grid slot so Category changes do not reflow the toolbar.
+          <div className="filter-control filter-control--placeholder" aria-hidden="true" />
+        ) : (
+          <div className="filter-control">
+            <label htmlFor="rarity-filter">Rarity</label>
+            <select
+              id="rarity-filter"
+              value={rarityFilter}
+              onChange={(event) => onRarityChange(event.target.value)}
+            >
+              <option value="all">All rarities</option>
+              {rarityOptions.map((rarity) => (
+                <option key={rarity} value={rarity}>
+                  {rarity}
+                </option>
+              ))}
+              <option value="none">No rarity (nonsense)</option>
+            </select>
+          </div>
+        )}
+
+        {showTradeStatus ? (
+          <div className="filter-control">
+            <label htmlFor="trade-status-filter">Trade status</label>
+            <select
+              id="trade-status-filter"
+              value={tradeStatusFilter}
+              onChange={(event) => onTradeStatusChange?.(event.target.value)}
+            >
+              <option value="all">All</option>
+              <option value="iso">ISO</option>
+              <option value="uft">UFT</option>
+              <option value="flagged">Flagged</option>
+            </select>
+          </div>
+        ) : null}
 
         <div className="filter-control">
           <label htmlFor="sort-by">Sort by</label>
           <div className="sort-wrapper">
             <select
               id="sort-by"
-              value={sortField}
+              value={sortFieldValue}
               onChange={(event) => onSortFieldChange(event.target.value)}
             >
-              {sortOptions.map((option) => (
+              {visibleSortOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

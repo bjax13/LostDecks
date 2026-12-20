@@ -12,7 +12,13 @@ vi.mock("./contexts/AuthContext", () => ({
 
 // Home (and other routes) still call useAuthModal; MainNav no longer does.
 vi.mock("./contexts/AuthModalContext.jsx", () => ({
+  AuthModalProvider: ({ children }) => children,
   useAuthModal: mockUseAuthModal,
+}));
+
+vi.mock("./hooks/useApplyPendingPicks.js", () => ({
+  PendingPicksApplier: () => null,
+  useApplyPendingPicks: () => {},
 }));
 
 describe("App (hook mocks)", () => {
@@ -84,6 +90,33 @@ describe("App (hook mocks)", () => {
     await user.click(screen.getByRole("button", { name: "Sign out" }));
     expect(errSpy).toHaveBeenCalledWith("Sign out failed", err);
     errSpy.mockRestore();
+  });
+
+  it("shows the Admin link only for an admin session", async () => {
+    const user = userEvent.setup();
+    mockUseAuth.mockReturnValue({
+      user: { displayName: "Corby", email: "corbyagain@gmail.com" },
+      logout: vi.fn(),
+      loading: false,
+      isAdmin: true,
+      adminLoading: false,
+    });
+    render(<App />);
+    expect(screen.queryByRole("link", { name: "Admin" })).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Admin" }));
+    expect(screen.getByRole("heading", { name: "Admin" })).toBeInTheDocument();
+  });
+
+  it("hides Admin from a signed-in collector", () => {
+    mockUseAuth.mockReturnValue({
+      user: { displayName: "Collector", email: "collector.one@example.com" },
+      logout: vi.fn(),
+      loading: false,
+      isAdmin: false,
+      adminLoading: false,
+    });
+    render(<App />);
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
   });
 
   it("renders sign-in navigation for a signed-out user", () => {

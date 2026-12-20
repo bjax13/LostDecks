@@ -2,10 +2,13 @@
   "name": "lostdecks-firestore-tests",
   "private": true,
   "scripts": {
-    "test": "node --test"
+    "test": "node --test --test-concurrency=1"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.0",
-    "firebase": "^12.0.0"
+    "firebase": "12.19.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.13.7"
   }
 }

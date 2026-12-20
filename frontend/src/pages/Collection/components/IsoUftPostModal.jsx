@@ -1,5 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { buildIsoUftPostTree, formatIsoUftPost, getDefaultExcludedIds } from "../utils/isoUftPost";
+import { DEFAULT_MATCH_KEEP_BY_LANE } from "../../../lib/userPreferences.js";
+import {
+  buildIsoUftPostTree,
+  buildShareUrl,
+  DISCORD_MESSAGE_CHAR_LIMIT,
+  formatIsoUftPostWithDiscordChunks,
+  getDefaultExcludedIds,
+} from "../utils/isoUftPost";
+
+const PREFS_STORAGE_KEY = "isoUftPostPrefs";
+
+function readStoredPrefs() {
+  try {
+    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+    if (!raw) {
+      return { format: "shorthand", includeLink: true };
+    }
+    const parsed = JSON.parse(raw);
+    return {
+      format: parsed.format === "classic" ? "classic" : "shorthand",
+      includeLink: parsed.includeLink !== false,
+    };
+  } catch {
+    return { format: "shorthand", includeLink: true };
+  }
+}
+
+function writeStoredPrefs(prefs) {
+  try {
+    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+  } catch {
+    // Ignore quota / private-mode failures.
+  }
+}
 
 function getAllDescendantIds(node) {
   const ids = [];
@@ -132,18 +165,59 @@ async function copyTextToClipboard(text) {
   document.body.removeChild(textarea);
 }
 
-export default function IsoUftPostModal({ isOpen, onClose, entries, onCopied, onCopyError }) {
+export default function IsoUftPostModal({
+  isOpen,
+  onClose,
+  entries,
+  onCopied,
+  onCopyError,
+  matchKeep = DEFAULT_MATCH_KEEP_BY_LANE,
+  shareId = null,
+  shareBusy = false,
+  shareError = null,
+  onEnablePublicShare,
+  onRevokePublicShare,
+  onRefreshPublicShare,
+}) {
   const [excludedIds, setExcludedIds] = useState(() => new Set());
   const [collapsedIds, setCollapsedIds] = useState(() => new Set());
+  const [format, setFormat] = useState(() => readStoredPrefs().format);
+  const [includeLink, setIncludeLink] = useState(() => readStoredPrefs().includeLink);
+  const [resolvedShareId, setResolvedShareId] = useState(shareId);
+  const [copyWarning, setCopyWarning] = useState(null);
+  const shareRefreshAttemptedRef = useRef(false);
+  const shareToggleRef = useRef(false);
+  const [shareToggleState, setShareToggleState] = useState("idle");
 
-  const { tree, skippedEntries } = useMemo(() => buildIsoUftPostTree(entries ?? []), [entries]);
+  const { tree, skippedEntries } = useMemo(
+    () => buildIsoUftPostTree(entries ?? [], { matchKeep, format }),
+    [entries, matchKeep, format],
+  );
+
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
+      const prefs = readStoredPrefs();
+      setFormat(prefs.format);
+      setIncludeLink(prefs.includeLink);
       setExcludedIds(getDefaultExcludedIds());
       setCollapsedIds(getDefaultCollapsedIds(tree));
+      shareRefreshAttemptedRef.current = false;
+      setCopyWarning(null);
     }
+    wasOpenRef.current = isOpen;
   }, [isOpen, tree]);
+
+  useEffect(() => {
+    setResolvedShareId(shareId);
+    setCopyWarning(null);
+    shareRefreshAttemptedRef.current = false;
+  }, [shareId]);
+
+  useEffect(() => {
+    writeStoredPrefs({ format, includeLink });
+  }, [format, includeLink]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -160,7 +234,23 @@ export default function IsoUftPostModal({ isOpen, onClose, entries, onCopied, on
     return () => window.removeEventListener("keydown", handleEsc);
   }, [isOpen, onClose]);
 
-  const previewText = useMemo(() => formatIsoUftPost(tree, excludedIds), [tree, excludedIds]);
+  const footerUrl = includeLink ? buildShareUrl({ shareId: resolvedShareId }) : null;
+
+  const {
+    text: previewText,
+    chunks,
+    exceedsLimit,
+    hasOversizedChunk,
+  } = useMemo(
+    () =>
+      formatIsoUftPostWithDiscordChunks(tree, excludedIds, {
+        format,
+        footerUrl,
+      }),
+    [tree, excludedIds, format, footerUrl],
+  );
+
+  const discordChunks = exceedsLimit ? chunks : [previewText];
 
   const handleToggleCollapse = (nodeId) => {
     setCollapsedIds((prev) => {
@@ -193,18 +283,76 @@ export default function IsoUftPostModal({ isOpen, onClose, entries, onCopied, on
     });
   };
 
-  const handleCopy = async () => {
-    if (!previewText) {
+  const refreshPublicShareIfNeeded = async () => {
+    if (!resolvedShareId || !onRefreshPublicShare || shareRefreshAttemptedRef.current) {
+      return false;
+    }
+    shareRefreshAttemptedRef.current = true;
+    try {
+      await onRefreshPublicShare();
+      return false;
+    } catch (err) {
+      console.error("Public share refresh failed; copying anyway", err);
+      return true;
+    }
+  };
+
+  const handleCopyChunk = async (chunkText, partIndex) => {
+    if (!chunkText) {
       return;
     }
 
+    let refreshFailed = false;
+    if (partIndex === 1) {
+      refreshFailed = await refreshPublicShareIfNeeded();
+    }
+
     try {
-      await copyTextToClipboard(previewText);
-      onCopied({ skippedEntries });
-      onClose();
+      await copyTextToClipboard(chunkText);
+      if (refreshFailed) {
+        setCopyWarning("Copied, but the public link may be stale until you update it.");
+      } else if (partIndex === 1) {
+        setCopyWarning(null);
+      }
+      onCopied({
+        skippedEntries,
+        format,
+        includeLink,
+        discordPart: partIndex,
+        discordPartCount: discordChunks.length,
+      });
+      const isLastPart = !exceedsLimit || partIndex === discordChunks.length;
+      if (isLastPart && !refreshFailed) {
+        onClose();
+      }
     } catch (err) {
       console.error("Failed to copy ISO/UFT post", err);
       onCopyError();
+    }
+  };
+
+  const handleShareToggle = async (event) => {
+    if (shareBusy || shareToggleRef.current) {
+      event.preventDefault();
+      return;
+    }
+    shareToggleRef.current = true;
+    setShareToggleState("toggling");
+    try {
+      if (event.target.checked) {
+        const nextId = await onEnablePublicShare?.();
+        if (nextId) {
+          setResolvedShareId(nextId);
+        }
+      } else {
+        await onRevokePublicShare?.();
+        setResolvedShareId(null);
+      }
+    } catch {
+      event.target.checked = !event.target.checked;
+    } finally {
+      shareToggleRef.current = false;
+      setShareToggleState("idle");
     }
   };
 
@@ -235,7 +383,62 @@ export default function IsoUftPostModal({ isOpen, onClose, entries, onCopied, on
         >
           <div className="collection-bulk-post-modal__header">
             <h2>ISO/UFT post preview</h2>
-            <p>Select sections to include, then copy the formatted post to your clipboard.</p>
+            <p>
+              Select sections to include, then copy the Discord-formatted post to your clipboard.
+            </p>
+          </div>
+
+          <div className="collection-bulk-post-modal__options">
+            <label className="collection-bulk-post-modal__option">
+              <input
+                type="checkbox"
+                checked={includeLink}
+                onChange={(event) => setIncludeLink(event.target.checked)}
+              />
+              <span>Include link to ShardStash</span>
+            </label>
+            <label className="collection-bulk-post-modal__option">
+              <input
+                type="checkbox"
+                checked={Boolean(resolvedShareId)}
+                onChange={handleShareToggle}
+                disabled={shareBusy || shareToggleState === "toggling"}
+              />
+              <span>Share a public trade list link (/t/…)</span>
+            </label>
+            {shareError ? (
+              <p className="collection-bulk-post-modal__share-error" role="alert">
+                Could not update the public link. Try again.
+              </p>
+            ) : null}
+            {copyWarning ? (
+              <p className="collection-bulk-post-modal__share-error" role="status">
+                {copyWarning}
+              </p>
+            ) : null}
+            <fieldset className="collection-bulk-post-modal__format">
+              <legend>Format</legend>
+              <label className="collection-bulk-post-modal__option">
+                <input
+                  type="radio"
+                  name="iso-uft-format"
+                  value="shorthand"
+                  checked={format === "shorthand"}
+                  onChange={() => setFormat("shorthand")}
+                />
+                <span>Community shorthand</span>
+              </label>
+              <label className="collection-bulk-post-modal__option">
+                <input
+                  type="radio"
+                  name="iso-uft-format"
+                  value="classic"
+                  checked={format === "classic"}
+                  onChange={() => setFormat("classic")}
+                />
+                <span>Classic</span>
+              </label>
+            </fieldset>
           </div>
 
           <div className="collection-bulk-post-modal__body">
@@ -257,19 +460,60 @@ export default function IsoUftPostModal({ isOpen, onClose, entries, onCopied, on
 
             <div className="collection-bulk-post-modal__preview-pane">
               <h3 className="collection-bulk-post-modal__pane-title">Preview</h3>
-              <pre className="collection-bulk-post-modal__preview">{previewText}</pre>
+              {exceedsLimit ? (
+                <p className="collection-bulk-post-modal__discord-warning" role="status">
+                  This post is longer than Discord&apos;s{" "}
+                  {DISCORD_MESSAGE_CHAR_LIMIT.toLocaleString()}
+                  -character limit. Copy each part below and paste them as separate messages (in
+                  order).
+                  {hasOversizedChunk
+                    ? " At least one part is still over the limit on its own — trim that line or split it manually in Discord."
+                    : null}
+                </p>
+              ) : null}
+              {discordChunks.map((chunkText, index) => (
+                <div
+                  key={
+                    exceedsLimit
+                      ? `discord-chunk-part-${index + 1}-of-${discordChunks.length}`
+                      : "discord-chunk-single"
+                  }
+                  className="collection-bulk-post-modal__chunk"
+                >
+                  {exceedsLimit ? (
+                    <h4 className="collection-bulk-post-modal__chunk-title">
+                      Part {index + 1} of {discordChunks.length}
+                    </h4>
+                  ) : null}
+                  <pre className="collection-bulk-post-modal__preview">{chunkText}</pre>
+                </div>
+              ))}
             </div>
           </div>
 
           <div className="collection-bulk-post-modal__actions">
-            <button
-              type="button"
-              className="collection-bulk-post-modal__button collection-bulk-post-modal__button--primary"
-              onClick={handleCopy}
-              disabled={!previewText}
-            >
-              Copy to clipboard
-            </button>
+            {exceedsLimit ? (
+              discordChunks.map((chunkText, index) => (
+                <button
+                  key={chunkText.split("\n")[0] ?? `discord-copy-${chunkText.length}`}
+                  type="button"
+                  className="collection-bulk-post-modal__button collection-bulk-post-modal__button--primary"
+                  onClick={() => handleCopyChunk(chunkText, index + 1)}
+                  disabled={!chunkText}
+                >
+                  Copy part {index + 1}
+                </button>
+              ))
+            ) : (
+              <button
+                type="button"
+                className="collection-bulk-post-modal__button collection-bulk-post-modal__button--primary"
+                onClick={() => handleCopyChunk(previewText, 1)}
+                disabled={!previewText}
+              >
+                Copy to clipboard
+              </button>
+            )}
             <button
               type="button"
               className="collection-bulk-post-modal__button collection-bulk-post-modal__button--secondary"
