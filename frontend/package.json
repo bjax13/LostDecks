@@ -13,7 +13,7 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
-    "firebase": "12.13.0",
+    "firebase": "13.5.1",
     "posthog-js": "1.374.2",
     "react": "19.2.8",
     "react-dom": "19.2.8",
@@ -25,10 +25,10 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.1",
     "@vitejs/plugin-react": "6.0.5",
-    "@vitest/coverage-v8": "4.1.11",
-    "jsdom": "29.1.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "jsdom": "31.3.0",
     "vite": "8.0.16",
-    "vitest": "4.1.11"
+    "vitest": "5.1.2"
   },
   "optionalDependencies": {
     "@rollup/rollup-darwin-arm64": "4.60.4"

@@ -1,4 +1,6 @@
-const admin = require("firebase-admin");
+const { initializeApp, getApps } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 const { logger } = require("firebase-functions");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 const { listAdminCollectorsHandler } = require("./adminCollections");
@@ -27,8 +29,8 @@ const { analyzeCollectionPhotos } = require("./aiPhotoImport");
 const { getAdminImportsReportHandler } = require("./adminImportsReport");
 const { renderShareMeta } = require("./shareMeta");
 
-if (!admin.apps.length) {
-  admin.initializeApp();
+if (!getApps().length) {
+  initializeApp();
 }
 
 const RUNNING_IN_EMULATOR = process.env.FUNCTIONS_EMULATOR === "true";
@@ -41,7 +43,7 @@ async function resolveAuthProfiles(userIds) {
     return new Map();
   }
 
-  const auth = admin.auth();
+  const auth = getAuth();
   const profilesByUserId = new Map();
 
   for (let index = 0; index < userIds.length; index += 100) {
@@ -104,7 +106,7 @@ exports.getTradeMatches = onCall(
       const cursor = normalizeMatchCursor(request.data?.cursor);
       const locationFilter = normalizeLocationFilter(request.data?.locationFilter);
 
-      const db = admin.firestore();
+      const db = getFirestore();
       await enforceCallCooldown(db, callerUid);
       const [collectionsSnapshot, optedOutSnapshot] = await Promise.all([
         db.collection("collections").get(),
