@@ -6,7 +6,17 @@ function optionDomId(listboxId, option) {
   return `${listboxId}-${option.code || "clear"}`;
 }
 
-export default function LocationCombobox({
+/** @type {import("react").FC<{
+ *   id: string,
+ *   label: string,
+ *   options: Array<{ code: string, name: string }>,
+ *   value: string,
+ *   onValueChange: (nextCode: string) => void,
+ *   pinCode?: string,
+ *   clearLabel?: string,
+ *   disabled?: boolean,
+ * }>} */
+const LocationCombobox = function LocationCombobox({
   id,
   label,
   options,
@@ -226,4 +236,6 @@ export default function LocationCombobox({
       ) : null}
     </div>
   );
-}
+};
+
+export default LocationCombobox;
