@@ -29,6 +29,15 @@ assert(after.bySkuId["LT24-ELS-01-DUN"] === 3, "get_collection should reflect se
 
 await setQuantity({ skuId: "LT24-ELS-01-DUN", quantity: 2 });
 
+let rejectedOverMax = false;
+try {
+  await setQuantity({ skuId: "LT24-ELS-01-DUN", quantity: 1000 });
+} catch (error) {
+  rejectedOverMax = /between 0 and 999/.test(String(error?.message || error));
+}
+assert(rejectedOverMax, "set_quantity should reject qty above 999");
+await setQuantity({ skuId: "LT24-ELS-01-DUN", quantity: 2 });
+
 const matches = await getMatches({ pageSize: 10 });
 assert(
   Array.isArray(matches.matches) && matches.matches.length >= 1,

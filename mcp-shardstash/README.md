@@ -12,7 +12,7 @@ See the project plan: `docs/grok-bot-mcp-plan.md` (Cursor Project store) for aut
 | ---------------- | -------------------------------------------------------------------------- |
 | `search_catalog` | Real substring search on `frontend/src/storyData/*.json`                   |
 | `get_collection` | Stub bag (or Firestore emulator Admin when `SHARDSTASH_MCP_MODE=emulator`) |
-| `set_quantity`   | Absolute qty set / delete-at-0 (stub or emulator)                          |
+| `set_quantity`   | Absolute qty set / delete-at-0; quantity must be 0–999                     |
 | `get_matches`    | Stub mutual-trade payload (emulator callable wiring = TODO)                |
 | `server_info`    | Mode + catalog counts                                                      |
 

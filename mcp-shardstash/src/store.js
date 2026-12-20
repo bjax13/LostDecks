@@ -45,8 +45,8 @@ function stubSetQuantity({ uid, skuId, quantity }) {
     throw new Error(`Unknown skuId: ${skuId}`);
   }
   const qty = Number(quantity);
-  if (!Number.isInteger(qty) || qty < 0) {
-    throw new Error("quantity must be a non-negative integer");
+  if (!Number.isInteger(qty) || qty < 0 || qty > 999) {
+    throw new Error("quantity must be an integer between 0 and 999");
   }
 
   if (!stubCollections.has(owner)) {
@@ -153,8 +153,8 @@ async function emulatorSetQuantity({ uid, skuId, quantity }) {
     throw new Error(`Unknown skuId: ${skuId}`);
   }
   const qty = Number(quantity);
-  if (!Number.isInteger(qty) || qty < 0) {
-    throw new Error("quantity must be a non-negative integer");
+  if (!Number.isInteger(qty) || qty < 0 || qty > 999) {
+    throw new Error("quantity must be an integer between 0 and 999");
   }
 
   const snapshot = await db

@@ -44,7 +44,12 @@ server.tool(
   "Set absolute quantity for one SKU. quantity 0 deletes the entry. Validates skuId against catalog.",
   {
     skuId: z.string().describe("Catalog SKU id, e.g. LT24-ELS-01-DUN"),
-    quantity: z.number().int().min(0).describe("Absolute owned quantity; 0 deletes"),
+    quantity: z
+      .number()
+      .int()
+      .min(0)
+      .max(999)
+      .describe("Absolute owned quantity; 0 deletes; max 999"),
     uid: z.string().optional().describe("Optional owner uid; defaults to SHARDSTASH_MCP_UID"),
   },
   async ({ skuId, quantity, uid }) => jsonText(await setQuantity({ skuId, quantity, uid })),
