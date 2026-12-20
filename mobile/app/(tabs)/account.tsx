@@ -1,17 +1,19 @@
 import * as Linking from "expo-linking";
-import { router } from "expo-router";
+import { type Href, router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   TextInput,
   View,
 } from "react-native";
 import { SITE_NAME, SITE_URL } from "@/src/brand";
+import { AccountTradePreferences } from "@/src/components/account/AccountTradePreferences";
+import { PublicSharePanel } from "@/src/components/account/PublicSharePanel";
 import { ErrorBanner } from "@/src/components/ErrorBanner";
+import { FeedbackModal } from "@/src/components/FeedbackModal";
 import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { SmallSpinner } from "@/src/components/ui/SmallSpinner";
@@ -31,22 +33,11 @@ export default function AccountScreen() {
   } = useUserPreferences(user?.uid);
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [profileError, setProfileError] = useState<string | null>(null);
-  const [matchingOptOut, setMatchingOptOut] = useState<boolean>(preferences.matchingOptOut);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   useEffect(() => {
-    setMatchingOptOut(preferences.matchingOptOut);
-  }, [preferences.matchingOptOut]);
-
-  const onMatchingToggle = async (included: boolean) => {
-    const nextOptOut = !included;
-    const prev = matchingOptOut;
-    setMatchingOptOut(nextOptOut);
-    try {
-      await save({ matchingOptOut: nextOptOut });
-    } catch {
-      setMatchingOptOut(prev);
-    }
-  };
+    setDisplayName(user?.displayName ?? "");
+  }, [user?.displayName]);
 
   const onSaveDisplayName = async () => {
     setProfileError(null);
@@ -108,26 +99,28 @@ export default function AccountScreen() {
           )}
         </View>
 
-        {user ? (
+        {!user ? (
           <View style={styles.card}>
-            <AppText variant="label">Trade matching</AppText>
-            {prefsLoading ? (
-              <SmallSpinner />
-            ) : (
-              <View style={styles.row}>
-                <AppText variant="body">Include me in Matches</AppText>
-                <Switch
-                  value={!matchingOptOut}
-                  onValueChange={onMatchingToggle}
-                  trackColor={{ true: colors.accent }}
-                />
-              </View>
-            )}
-            <AppText variant="caption">
-              Same Firestore `userPreferences` document as the web Account page. Lane, keep,
-              contact, and location settings can still be edited on {SITE_URL}/account.
-            </AppText>
+            <AppText variant="label">New collector?</AppText>
+            <PrimaryButton
+              title="Getting started (pin picks)"
+              variant="ghost"
+              onPress={() => router.push("/getting-started" as Href)}
+            />
           </View>
+        ) : null}
+
+        {user ? (
+          <>
+            <AccountTradePreferences
+              userEmail={user.email ?? ""}
+              preferences={preferences}
+              loading={prefsLoading}
+              saving={saving}
+              save={save}
+            />
+            <PublicSharePanel user={user} preferences={preferences} />
+          </>
         ) : null}
 
         <View style={styles.card}>
@@ -142,6 +135,11 @@ export default function AccountScreen() {
         <View style={styles.card}>
           <AppText variant="label">About & feedback</AppText>
           <PrimaryButton
+            title="Send feedback"
+            variant="ghost"
+            onPress={() => setFeedbackOpen(true)}
+          />
+          <PrimaryButton
             title="Open website"
             variant="ghost"
             onPress={() => void Linking.openURL(SITE_URL)}
@@ -152,16 +150,18 @@ export default function AccountScreen() {
             onPress={() => void Linking.openURL(`${SITE_URL}/privacy`)}
           />
           <AppText variant="caption">
-            Feedback FAB and PostHog surveys are web-only for now.
+            PostHog in-app surveys remain web-only; feedback here uses the same email and Discord
+            contacts as the web footer.
           </AppText>
         </View>
       </ScrollView>
+      <FeedbackModal visible={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.md, gap: spacing.md },
+  content: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl * 2 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
@@ -179,10 +179,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     minHeight: 44,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
   },
 });

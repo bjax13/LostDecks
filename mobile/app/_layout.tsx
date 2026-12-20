@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import "react-native-reanimated";
+import { PendingPicksApplier } from "@/src/components/PendingPicksApplier";
 import { AuthProvider } from "@/src/contexts/AuthContext";
 import { colors } from "@/src/theme/colors";
 
@@ -27,6 +28,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <AuthProvider>
           <StatusBar style="light" />
+          <PendingPicksApplier />
           <Stack
             screenOptions={{
               headerStyle: { backgroundColor: colors.surface },
@@ -38,6 +40,8 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="collectible/[id]" options={{ title: "Collectible" }} />
             <Stack.Screen name="auth/login" options={{ title: "Sign in", presentation: "modal" }} />
+            <Stack.Screen name="getting-started" options={{ title: "Getting started" }} />
+            <Stack.Screen name="t/[shareId]" options={{ title: "Trade list" }} />
           </Stack>
         </AuthProvider>
       </SafeAreaProvider>

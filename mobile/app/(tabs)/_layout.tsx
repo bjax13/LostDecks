@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SITE_NAME } from "@/src/brand";
 import { TabBarIcon } from "@/src/components/TabBarIcon";
 import { useWebHydrated } from "@/src/hooks/useWebHydrated";
@@ -7,6 +8,9 @@ import { colors } from "@/src/theme/colors";
 
 export default function TabLayout() {
   const hydrated = useWebHydrated();
+  const insets = useSafeAreaInsets();
+  const tabBarBottomPad = Platform.OS === "web" ? 12 : Math.max(insets.bottom, 8);
+  const tabBarHeight = 52 + tabBarBottomPad;
 
   if (!hydrated) {
     return (
@@ -32,8 +36,16 @@ export default function TabLayout() {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
+          height: tabBarHeight,
+          paddingBottom: tabBarBottomPad,
+          paddingTop: 6,
         },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: "600" },
+        tabBarItemStyle: { paddingVertical: 2 },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "600",
+          marginBottom: Platform.OS === "web" ? 2 : 0,
+        },
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
         headerTitleStyle: { fontWeight: "700", color: colors.text },

@@ -57,15 +57,23 @@ From repo root: `cd frontend && npm test -- --run` (web regression).
 | Stash | Progress bars (stories/heralds/pins), ISO/UFT counts, trade filter |
 | Item detail | Optimistic qty + ISO/UFT with haptics, rollback error banner |
 | Matches | Pagination, location filter, lane/search/sort explorer, native share sheet |
-| Account | Display name, matching opt-in, password reset, web links |
+| Account | Full `userPreferences` editors (lanes, keep, contact, location), public trade list enable/copy/refresh |
+| Getting started | `/getting-started` — local `pendingPinPicks` via AsyncStorage; auto-apply on sign-in |
+| Public trade list | `/t/:shareId` — read-only ISO/UFT from Firestore `shares` (same encoding as web) |
+| Feedback | Account modal — email + Discord contacts (same as web footer; no Firestore) |
 
-**Still web-first:** match lanes/keep/contact/location editors, admin, AI import, bulk tools, PostHog, App Check, native Google/Apple sign-in.
+**Still web-first:** admin, full Getting Started card wizard, CSV bulk import UI, PostHog surveys, App Check, native Google/Apple sign-in.
+
+### AI photo import (not on mobile)
+
+The web stash uses the `analyzeCollectionPhotos` Cloud Function (`httpsCallable` with base64 JPEG/PNG payloads from file input). Mobile has no shipped `expo-image-picker` flow yet: adding one would need image resize/base64 encoding, the same callable contract as `frontend/src/pages/Collection/utils/analyzeCollectionPhotos.js`, and UX for reviewing model suggestions before write. Until that lands, use web or CSV bulk import.
 
 ## macOS / TestFlight checklist
 
 - [ ] `npx expo run:ios` — sign in, stash qty, ISO/UFT sync with web
 - [ ] Matches with Account “Include me in Matches” enabled
-- [ ] Share trade list (`Share` uses `/t/{publicShareId}` when set on web)
+- [ ] Account → enable public trade list, copy `/t/{publicShareId}`, open in app
+- [ ] Getting started pin picks → sign in → stash merge
 - [ ] EAS Build + production env if overriding Firebase
 - [ ] App Store privacy (Firebase Auth / Firestore)
 
