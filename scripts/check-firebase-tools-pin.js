@@ -12,10 +12,10 @@ const PINNED_PACKAGE = "firebase-tools@15";
 const SCAN_PREFIXES = ["scripts/", ".github/workflows/"];
 const ROOT_PACKAGE_JSON = "package.json";
 
-/** npx firebase-tools without @15 */
+/** Unpinned `npx` package name (must be firebase-tools@15). */
 const NPX_UNPINNED = /\bnpx\s+(?:--yes\s+)?firebase-tools(?!@15)\b/;
 
-/** spawn args like ["firebase-tools", "emulators:start"] */
+/** Unpinned spawn/npx args array before emulators or deploy. */
 const NPX_ARG_UNPINNED = /["']firebase-tools["']\s*,\s*["'](?:emulators:|deploy)/;
 
 function relativePathsToScan(repoRoot) {
@@ -28,6 +28,9 @@ function relativePathsToScan(repoRoot) {
 
   for (const file of tracked) {
     if (SCAN_PREFIXES.some((prefix) => file.startsWith(prefix))) {
+      if (file.endsWith(".test.js")) {
+        continue;
+      }
       if (file.endsWith(".js") || file.endsWith(".yml") || file.endsWith(".yaml")) {
         paths.add(file);
       }
@@ -35,6 +38,19 @@ function relativePathsToScan(repoRoot) {
   }
 
   return [...paths].sort();
+}
+
+function lineCodeWithoutComments(line) {
+  const trimmed = line.trim();
+  if (
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/*") ||
+    trimmed.startsWith("*") ||
+    trimmed.startsWith("*/")
+  ) {
+    return "";
+  }
+  return line.replace(/\/\/.*$/, "");
 }
 
 function findUnpinnedFirebaseToolsLines(text) {
@@ -50,10 +66,14 @@ function findUnpinnedFirebaseToolsLines(text) {
     if (!line.includes("firebase-tools")) {
       continue;
     }
-    if (line.includes(PINNED_PACKAGE)) {
+    const code = lineCodeWithoutComments(line);
+    if (!code) {
       continue;
     }
-    if (NPX_UNPINNED.test(line) || NPX_ARG_UNPINNED.test(line)) {
+    if (code.includes(PINNED_PACKAGE)) {
+      continue;
+    }
+    if (NPX_UNPINNED.test(code) || NPX_ARG_UNPINNED.test(code)) {
       offenders.push({ lineNumber: i + 1, line: line.trimEnd() });
     }
   }

@@ -8,6 +8,7 @@ const {
 test("findUnpinnedFirebaseToolsLines ignores comments and pinned invocations", () => {
   const text = [
     "// firebase-tools can emit JSON",
+    "/** npx firebase-tools without @15 */",
     "npx --yes firebase-tools@15 emulators:exec --only firestore",
     'spawn(npx, ["firebase-tools@15", "deploy"])',
   ].join("\n");
