@@ -31,6 +31,7 @@ import {
   subscribeUserPreferences,
 } from "../../lib/userPreferences";
 import MatchesToolbar from "./components/MatchesToolbar";
+import MatchesWelcomeShare from "./components/MatchesWelcomeShare.jsx";
 import { matchLaneLabels } from "./constants";
 import { useMatchesExplorer } from "./hooks/useMatchesExplorer";
 import { useTradeMatches } from "./hooks/useTradeMatches";
@@ -490,9 +491,7 @@ function MatchesContent() {
             <Link className="matches-contact-button" to="/getting-started?collect=pins">
               Add spares
             </Link>
-            <span className="matches-welcome-share" title="Coming soon">
-              Share your list
-            </span>
+            <MatchesWelcomeShare />
           </div>
         </section>
       ) : null}
