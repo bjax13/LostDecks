@@ -48,18 +48,18 @@ Sign-in uses Firebase Authentication (email and password). Passwords are handled
 
 ### Category suggestions
 
-| Store | Primary | Secondary (optional) |
-|-------|---------|----------------------|
-| **Apple** | Reference | Entertainment |
-| **Google Play** | Books & Reference | Entertainment |
+| Store           | Primary           | Secondary (optional) |
+| --------------- | ----------------- | -------------------- |
+| **Apple**       | Reference         | Entertainment        |
+| **Google Play** | Books & Reference | Entertainment        |
 
 ### URLs
 
-| Field | Value |
-|-------|--------|
-| **Support URL** | https://shardstash.web.app |
-| **Privacy Policy URL** | https://shardstash.web.app/privacy (`/privacy` route in `frontend/src/App.jsx`) |
-| **Marketing URL** (optional) | https://shardstash.web.app |
+| Field                        | Value                                                                           |
+| ---------------------------- | ------------------------------------------------------------------------------- |
+| **Support URL**              | https://shardstash.web.app                                                      |
+| **Privacy Policy URL**       | https://shardstash.web.app/privacy (`/privacy` route in `frontend/src/App.jsx`) |
+| **Marketing URL** (optional) | https://shardstash.web.app                                                      |
 
 ### v1.0 Release Notes
 
@@ -73,16 +73,16 @@ Answer consistently on both platforms unless noted. **Tracking:** No — the mob
 
 ### Data types collected (when signed in and Firebase is configured)
 
-| Data type | Examples in app | Linked to user? | Purpose | Shared with other users? |
-|-----------|------------------|-----------------|---------|---------------------------|
-| **Email address** | Account email from Firebase Auth; optional separate **trading email** in match preferences | Yes | Account, authentication, match contact (if you choose trading email) | Trading/contact email or account email only as configured in Match preferences |
-| **User ID** | Firebase Authentication UID | Yes | Account, Firestore documents, Cloud Functions | No (UID not shown to other users) |
-| **Name** | Display name (optional at registration); Google profile name applies on web Google sign-in only — **mobile uses email/password sign-in** | Yes | Profile, shown to matched collectors as display name | Display name visible to matched collectors per privacy policy |
-| **Other user contact info** | Optional Discord handle and Discord server/channel name | Yes | Match contact if you choose Discord sharing | Visible to matched collectors when you select Discord contact |
-| **User-generated content** | Collection quantities, ISO/UFT flags, optional public trade list encoding | Yes | Core product | Matched collectors see trade-relevant stash info; public share links expose encoded ISO/UFT lists you enable |
-| **Approximate location** | Optional **country** and **state/province** for Matches filtering only | Yes | Match filtering | **Not** shown to other users (per privacy policy) |
-| **Photos** | Up to six images you choose for **AI photo import** | Yes (request is authenticated) | Sent to `analyzeCollectionPhotos` Cloud Function for SKU detection via Gemini; not stored as a separate photo gallery in Firestore by this flow | No |
-| **Other diagnostic / usage** | Firebase/Google processor logs as described in privacy policy | Yes | Security and operation of Auth, Firestore, Functions | No |
+| Data type                    | Examples in app                                                                                                                          | Linked to user?                | Purpose                                                                                                                                         | Shared with other users?                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Email address**            | Account email from Firebase Auth; optional separate **trading email** in match preferences                                               | Yes                            | Account, authentication, match contact (if you choose trading email)                                                                            | Trading/contact email or account email only as configured in Match preferences                               |
+| **User ID**                  | Firebase Authentication UID                                                                                                              | Yes                            | Account, Firestore documents, Cloud Functions                                                                                                   | No (UID not shown to other users)                                                                            |
+| **Name**                     | Display name (optional at registration); Google profile name applies on web Google sign-in only — **mobile uses email/password sign-in** | Yes                            | Profile, shown to matched collectors as display name                                                                                            | Display name visible to matched collectors per privacy policy                                                |
+| **Other user contact info**  | Optional Discord handle and Discord server/channel name                                                                                  | Yes                            | Match contact if you choose Discord sharing                                                                                                     | Visible to matched collectors when you select Discord contact                                                |
+| **User-generated content**   | Collection quantities, ISO/UFT flags, optional public trade list encoding                                                                | Yes                            | Core product                                                                                                                                    | Matched collectors see trade-relevant stash info; public share links expose encoded ISO/UFT lists you enable |
+| **Approximate location**     | Optional **country** and **state/province** for Matches filtering only                                                                   | Yes                            | Match filtering                                                                                                                                 | **Not** shown to other users (per privacy policy)                                                            |
+| **Photos**                   | Up to six images you choose for **AI photo import**                                                                                      | Yes (request is authenticated) | Sent to `analyzeCollectionPhotos` Cloud Function for SKU detection via Gemini; not stored as a separate photo gallery in Firestore by this flow | No                                                                                                           |
+| **Other diagnostic / usage** | Firebase/Google processor logs as described in privacy policy                                                                            | Yes                            | Security and operation of Auth, Firestore, Functions                                                                                            | No                                                                                                           |
 
 **Not collected by the mobile app:** PostHog analytics, ad identifiers, or in-app purchase/financial data. **Feedback** opens your email client or Discord; the app does not upload feedback text to Firestore.
 

@@ -3,16 +3,16 @@
 Grounded in `bjax13/LostDecks` at `main` = `37e07e0` ("Add per-lane keep counts for Matches (#149)").
 Each file is one self-contained task: **one branch + one PR per file**, in this order.
 
-| # | File | One line | Size |
-|---|------|----------|------|
-| 01 | `01-protect-the-bill.md` | App Check + `enforceAppCheck`/`maxInstances` + per-user cooldown on `getTradeMatches`; budget alert (manual) | M |
-| 02 | `02-privacy-terms-account-deletion.md` | `/privacy` + `/terms` pages, footer links, sign-up consent line, `deleteMyAccount` callable + Account UI | S–M |
-| 03 | `03-collection-rules-validation.md` | Field/type/size validation for `collections` writes in `firestore.rules` + rules tests | S |
-| 04 | `04-backups-and-restore-test.md` | Mostly manual: PITR + scheduled backups, one test restore, `docs/ops/backups.md` | M (manual) |
-| 05 | `05-error-tracking-and-error-page.md` | Top-level error boundary + friendly crash page, PostHog exception capture, favicon/robots.txt | S |
-| 06 | `06-analytics-funnel-fix.md` | Stop `posthog.reset()` on every signed-out load; add funnel events | S |
-| 07 | `07-qr-have-need-onboarding.md` | Growth: QR → fast have/need picker → sign-up → auto-save → Matches | M |
-| 08 | `08-share-iso-uft-links.md` | Growth: link-back + shorthand in ISO/UFT post; opt-in public trade list `/t/:shareId` | S → M |
+| #   | File                                   | One line                                                                                                     | Size       |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------- |
+| 01  | `01-protect-the-bill.md`               | App Check + `enforceAppCheck`/`maxInstances` + per-user cooldown on `getTradeMatches`; budget alert (manual) | M          |
+| 02  | `02-privacy-terms-account-deletion.md` | `/privacy` + `/terms` pages, footer links, sign-up consent line, `deleteMyAccount` callable + Account UI     | S–M        |
+| 03  | `03-collection-rules-validation.md`    | Field/type/size validation for `collections` writes in `firestore.rules` + rules tests                       | S          |
+| 04  | `04-backups-and-restore-test.md`       | Mostly manual: PITR + scheduled backups, one test restore, `docs/ops/backups.md`                             | M (manual) |
+| 05  | `05-error-tracking-and-error-page.md`  | Top-level error boundary + friendly crash page, PostHog exception capture, favicon/robots.txt                | S          |
+| 06  | `06-analytics-funnel-fix.md`           | Stop `posthog.reset()` on every signed-out load; add funnel events                                           | S          |
+| 07  | `07-qr-have-need-onboarding.md`        | Growth: QR → fast have/need picker → sign-up → auto-save → Matches                                           | M          |
+| 08  | `08-share-iso-uft-links.md`            | Growth: link-back + shorthand in ISO/UFT post; opt-in public trade list `/t/:shareId`                        | S → M      |
 
 Recommended: 01, 02, 03, 06 first (06 is a prerequisite for measuring 07/08). 04 is console work Bryan can do any time. 07 should land before Dragonsteel Nexus (Dec 3–5, 2026).
 

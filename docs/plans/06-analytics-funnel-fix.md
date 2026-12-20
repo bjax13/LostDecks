@@ -3,13 +3,17 @@
 **Branch:** `analytics/funnel-events` · **PR title:** `PostHog: reset only on sign-out, add onboarding funnel events`
 
 ## Goal
+
 Keep one PostHog identity from first anonymous visit (incl. QR/UTM landing) through sign-up, and capture the handful of events needed to see where people drop off.
 
 ## Why
+
 `syncPostHogUser(null)` runs `posthog.reset()` whenever `user` is null — including on **every signed-out page load** (AuthContext's initial `user` state is `null`, and `onAuthStateChanged` reports `null` for visitors). That wipes the anonymous distinct id, so "landed from QR → signed up" can never be linked. Only `$pageview` (+ `$pageleave`) is captured today, so there is no funnel.
 
 ## Current state
+
 - `frontend/src/analytics/posthog.js`:
+
   ```js
   export function syncPostHogUser(firebaseUser) {
     if (!initialized) return;
@@ -20,12 +24,14 @@ Keep one PostHog identity from first anonymous visit (incl. QR/UTM landing) thro
     }
   }
   ```
+
   `capturePostHogPageView()` sends `$pageview` with `$current_url: window.location.href` (so `utm_*` query params are already included — PostHog derives UTM/`$initial_utm_*` from it; keep this).
 - `frontend/src/contexts/AuthContext.jsx`: `useEffect(() => { syncPostHogUser(user); }, [user]);`, `register()` (email/password + `updateProfile`), `signInWithProvider()` uses `signInWithPopup` and discards the result, `logout()` calls `signOut(auth)`.
 - `frontend/src/analytics/PostHogPageviews.jsx` fires on `location.pathname`/`location.search` changes.
 - Tests: `frontend/src/analytics/posthog.test.js` ("identifies or resets the user after init") mocks `identify`/`reset`.
 
 ## Changes
+
 1. **`analytics/posthog.js`**
    - `syncPostHogUser(user)`: if no uid → **return** (no reset). If uid → identify (keep current props unless plan 02 decided to drop email/name). Guard against account switching: remember the last identified uid in `localStorage` key `shardstash.posthogUid`; if it exists and differs from the new uid, call `posthog.reset()` before `identify`.
    - New `resetPostHogUser()` → `posthog.reset()` + remove `shardstash.posthogUid`.
@@ -49,15 +55,19 @@ Keep one PostHog identity from first anonymous visit (incl. QR/UTM landing) thro
    - Add/extend tests for GettingStarted save and `useCollectionQuantityMutations` to assert `captureEvent` calls (mock the module).
 
 ## Manual steps for Bryan (PostHog UI)
+
 1. Insights → Funnel: `$pageview` (URL contains `utm_source=qr` or path `/getting-started`) → `getting_started_saved` or `signup_completed` → `matches_viewed`; breakdown by `$initial_utm_source` / `utm_campaign`.
 2. Second funnel for share links once plan 08 ships: `iso_uft_copied` → `$pageview` on `/t/*` → `signup_completed`.
 3. Optional: Data management → add event descriptions so names stay consistent.
 
 ## Tests / verification
+
 `npm run check`; `cd frontend && npm run test:coverage && npm run test:e2e`. With a real/dev PostHog key: load site signed-out twice → same distinct id in PostHog's Live events; sign up → events attach to the same person; sign out → new anonymous id.
 
 ## Done criteria
+
 No reset on anonymous loads; reset on sign-out and account switch; the listed events fire once each with non-PII properties; tests updated.
 
 ## Out of scope
+
 Session replay, feature flags, server-side events from Cloud Functions, cookie consent.
