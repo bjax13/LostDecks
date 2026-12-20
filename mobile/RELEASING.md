@@ -43,6 +43,8 @@ npx eas-cli@latest env:create --environment production --name EXPO_PUBLIC_FIREBA
 
 Use `preview` and `development` environments as needed for internal builds. See `mobile/.env.example` for the full variable list.
 
+**PostHog (optional):** Use the same PostHog project as the web app. Set `EXPO_PUBLIC_POSTHOG_KEY` (`phc_…`) and, if needed, `EXPO_PUBLIC_POSTHOG_HOST` (default `https://us.i.posthog.com`) on EAS environments for builds that should send analytics. Omit the key for local dev and tests—the app no-ops quietly with no network calls.
+
 ### 3. First interactive build and credentials
 
 Run once **interactively** on a trusted machine so EAS can create/store signing credentials:
