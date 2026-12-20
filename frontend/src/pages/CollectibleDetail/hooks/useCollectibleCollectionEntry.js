@@ -13,7 +13,12 @@ const idleState = {
 };
 
 /**
- * @param {CollectibleCollectionStatus} status
+ * @param {{
+ *   entry?: object | null,
+ *   entries?: object[],
+ *   status?: CollectibleCollectionStatus,
+ *   error?: unknown,
+ * }} [options]
  */
 function createState({ entry = null, entries = [], status = "idle", error = null } = {}) {
   return { entry, entries, status, error };
@@ -84,6 +89,7 @@ export function useCollectibleCollectionEntry(ownerUid, collectibleId, skuId) {
     const unsubscribe = onSnapshot(
       collectionQuery,
       (snapshot) => {
+        /** @type {Array<{ id: string, skuId?: string, quantity?: number }>} */
         const docs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         const matchedEntry = skuId
           ? (docs.find((e) => e.skuId === skuId) ?? docs[0] ?? null)

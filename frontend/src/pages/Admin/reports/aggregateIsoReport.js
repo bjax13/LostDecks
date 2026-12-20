@@ -28,7 +28,8 @@ export function aggregateGlobalIsoReport(isoEntries, collectorsByUid, excludedUi
       (typeof collector?.displayName === "string" && collector.displayName.trim()) || ownerUid;
 
     if (!bucket.accounts.some((account) => account.uid === ownerUid)) {
-      bucket.accounts.push({ uid: ownerUid, displayName });
+      const email = typeof collector?.email === "string" ? collector.email : "";
+      bucket.accounts.push({ uid: ownerUid, displayName, email });
     }
   }
 
