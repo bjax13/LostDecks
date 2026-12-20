@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useMemo } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { ErrorBanner } from "@/src/components/ErrorBanner";
@@ -66,6 +66,15 @@ export default function CollectibleDetailScreen() {
       <AppText variant="caption">
         {collectible.id} · {collectible.storyTitle ?? collectible.setName}
       </AppText>
+
+      {!user ? (
+        <View style={styles.signInCard}>
+          <AppText variant="body">
+            Sign in to track quantities and ISO/UFT flags in your stash.
+          </AppText>
+          <PrimaryButton title="Sign in" onPress={() => router.push("/auth/login")} />
+        </View>
+      ) : null}
 
       {finishes.map((finish: string | null) => {
         const skuId = resolveSkuId(collectible as never, finish as never) ?? "";
@@ -137,4 +146,12 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   tradeRow: { flexDirection: "row", gap: spacing.sm },
+  signInCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
 });

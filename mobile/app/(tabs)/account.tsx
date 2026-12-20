@@ -19,7 +19,9 @@ import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
 import { SmallSpinner } from "@/src/components/ui/SmallSpinner";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { useUserPreferences } from "@/src/hooks/useUserPreferences";
+import { getAuthErrorMessage } from "@/src/lib/authErrorMessage";
 import { hasFirebaseConfig } from "@/src/lib/firebase";
+import { getUserFacingError } from "@/src/lib/userFacingError";
 import { colors, spacing } from "@/src/theme/colors";
 
 export default function AccountScreen() {
@@ -44,20 +46,25 @@ export default function AccountScreen() {
     try {
       await updateDisplayName(displayName);
     } catch (err) {
-      setProfileError((err as Error).message);
+      setProfileError(getAuthErrorMessage(err as Error));
     }
   };
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
     >
       <ScrollView contentContainerStyle={styles.content}>
         <AppText variant="title">{SITE_NAME}</AppText>
         <AppText variant="caption">{SITE_URL}</AppText>
 
-        {prefsError ? <ErrorBanner message={prefsError.message} /> : null}
+        {prefsError ? (
+          <ErrorBanner
+            message={getUserFacingError(prefsError, "Could not load account settings.")}
+          />
+        ) : null}
         {profileError ? (
           <ErrorBanner message={profileError} onDismiss={() => setProfileError(null)} />
         ) : null}

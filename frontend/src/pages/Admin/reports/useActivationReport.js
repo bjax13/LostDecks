@@ -33,7 +33,8 @@ export function useActivationReport(enabled) {
     try {
       const callable = httpsCallable(functions, "getAdminActivationReport");
       const result = await callable();
-      const nextAccounts = Array.isArray(result?.data?.accounts) ? result.data.accounts : [];
+      const data = /** @type {{ accounts?: unknown }} */ (result?.data ?? {});
+      const nextAccounts = Array.isArray(data.accounts) ? data.accounts : [];
       setAccounts(nextAccounts);
     } catch (err) {
       console.error("Failed to load activation report", err);

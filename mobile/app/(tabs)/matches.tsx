@@ -17,7 +17,9 @@ import { ErrorBanner } from "@/src/components/ErrorBanner";
 import { FilterChips } from "@/src/components/FilterChips";
 import { SearchField } from "@/src/components/SearchField";
 import { AppText } from "@/src/components/ui/AppText";
+import { ListRowSkeleton } from "@/src/components/ui/ListRowSkeleton";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
+import { SmallSpinner } from "@/src/components/ui/SmallSpinner";
 import { useAuth } from "@/src/contexts/AuthContext";
 import { getSkuRecord } from "@/src/data/collectibles";
 import { useMatchesExplorer } from "@/src/hooks/useMatchesExplorer";
@@ -136,7 +138,9 @@ export default function MatchesScreen() {
         />
       </View>
 
-      {trade.error ? <ErrorBanner message={(trade.error as Error).message} /> : null}
+      {trade.error ? (
+        <ErrorBanner message={(trade.error as Error).message || "Could not load matches."} />
+      ) : null}
       {trade.callerOptedOut ? (
         <AppText variant="body" style={styles.banner}>
           Include me in Matches is off — enable it under Account.
@@ -144,13 +148,25 @@ export default function MatchesScreen() {
       ) : null}
 
       {trade.loading && explorer.matches.length === 0 ? (
-        <ActivityIndicator color={colors.accent} style={{ marginTop: spacing.lg }} />
+        <View style={styles.loadingBlock}>
+          <SmallSpinner />
+          <ListRowSkeleton rows={3} />
+        </View>
       ) : null}
 
       {explorer.matches.length === 0 && !trade.loading ? (
-        <AppText variant="caption" style={styles.centerText}>
-          No matches on this page. Mark ISO/UFT items and add extras to your stash.
-        </AppText>
+        <View style={styles.emptyCard}>
+          <AppText variant="subtitle">No matches yet</AppText>
+          <AppText variant="caption" style={styles.centerText}>
+            Mark ISO/UFT on cards in your stash and keep a few extras to trade. Matches appear when
+            another collector wants what you have.
+          </AppText>
+          <PrimaryButton
+            title="Go to stash"
+            variant="ghost"
+            onPress={() => router.push("/(tabs)/collection")}
+          />
+        </View>
       ) : null}
 
       <AppText variant="caption">
@@ -239,4 +255,14 @@ const styles = StyleSheet.create({
   banner: { backgroundColor: colors.warningBg, padding: spacing.md, borderRadius: 8 },
   centerText: { textAlign: "center" },
   pager: { flexDirection: "row", justifyContent: "space-between", gap: spacing.md },
+  loadingBlock: { gap: spacing.md, marginTop: spacing.sm },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.sm,
+    alignItems: "center",
+  },
 });

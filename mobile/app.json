@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "ShardStash",
+    "owner": "1bjax",
     "slug": "shardstash",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -59,7 +60,7 @@
     },
     "extra": {
       "eas": {
-        "projectId": "shardstash-mobile-placeholder"
+        "projectId": "0f836149-62c9-4f38-9a0d-39b02ae3348f"
       },
       "siteUrl": "https://shardstash.web.app"
     }
