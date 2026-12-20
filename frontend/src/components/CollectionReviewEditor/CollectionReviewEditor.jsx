@@ -402,17 +402,19 @@ export default function CollectionReviewEditor({
         </p>
       ) : null}
       {showFooter ? (
-        <div className="getting-started__actions is-split">
-          {footerStart}
-          <div className="getting-started__actions-primary">
-            <p
-              className="getting-started__collection-summary"
-              role="status"
-              aria-label="Collection summary"
-            >
-              {editor.collectionSummary}
-            </p>
-            {footerPrimary}
+        <div className="getting-started__footer-bar">
+          <div className="getting-started__actions is-split">
+            {footerStart}
+            <div className="getting-started__actions-primary">
+              <p
+                className="getting-started__collection-summary"
+                role="status"
+                aria-label="Collection summary"
+              >
+                {editor.collectionSummary}
+              </p>
+              {footerPrimary}
+            </div>
           </div>
         </div>
       ) : (
