@@ -68,7 +68,7 @@ function CollectionContent() {
 
   const runRowMutation = async (entry, mutate) => {
     const card = entryToCard(entry);
-    if (!card || !entry.skuId || busySkuId) {
+    if (!card || !entry.skuId || busySkuId === entry.skuId) {
       return;
     }
 
