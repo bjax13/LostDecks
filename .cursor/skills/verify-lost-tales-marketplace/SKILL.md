@@ -1,4 +1,5 @@
 ---
+
 name: verify-lost-tales-marketplace
 description: Verify ShardStash (Vite web SPA and Expo mobile web) through the real browser UI with the Playwright harness. Use when proving a user-facing change, before merging UI/auth/collection/matches/mobile work, or when asked to drive the running app the way a collector would.
 ---
@@ -7,10 +8,10 @@ description: Verify ShardStash (Vite web SPA and Expo mobile web) through the re
 
 ShardStash is a Vite + React 18 SPA in `frontend/` and an Expo/React Native app in `mobile/`, both backed by Firebase Auth, Firestore, and callable Cloud Functions in `functions/`. Verification drives either surface through Playwright:
 
-| Surface | Launch | URL | Viewport |
-|---------|--------|-----|----------|
-| Web (default) | `$VERIFY launch` | `http://127.0.0.1:5173` | 1280×720 |
-| Mobile (Expo Web) | `$VERIFY launch --surface mobile` | `http://127.0.0.1:8081` | 390×844 |
+| Surface           | Launch                            | URL                     | Viewport |
+| ----------------- | --------------------------------- | ----------------------- | -------- |
+| Web (default)     | `$VERIFY launch`                  | `http://127.0.0.1:5173` | 1280×720 |
+| Mobile (Expo Web) | `$VERIFY launch --surface mobile` | `http://127.0.0.1:8081` | 390×844  |
 
 Card catalog data is static JSON bundled with each client; collection, matches, and account state live in Firestore.
 
@@ -86,21 +87,22 @@ $VERIFY drive logout
 
 Locator flags (Playwright accessible names, not CSS or coordinates):
 
-| Flag | Meaning |
-|------|---------|
-| `--role` + `--name` | `getByRole` (heading, link, button, navigation, searchbox, textbox, status) |
-| `--label` | `getByLabel` (Search, Email, Password, Category, Sub Category, Rarity) |
-| `--placeholder` | `getByPlaceholder` |
-| `--text` | `getByText` |
-| `--scope nav` | Restrict to `navigation` named `Primary` |
-| `--nth N` | 0-based match when several elements share a name |
-| `--exact` | Exact accessible name. Required for Category: the visible label `Sub Category` also matches a substring search for `Category`. |
+| Flag                | Meaning                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `--role` + `--name` | `getByRole` (heading, link, button, navigation, searchbox, textbox, status)                                                    |
+| `--label`           | `getByLabel` (Search, Email, Password, Category, Sub Category, Rarity)                                                         |
+| `--placeholder`     | `getByPlaceholder`                                                                                                             |
+| `--text`            | `getByText`                                                                                                                    |
+| `--scope nav`       | Restrict to `navigation` named `Primary`                                                                                       |
+| `--nth N`           | 0-based match when several elements share a name                                                                               |
+| `--exact`           | Exact accessible name. Required for Category: the visible label `Sub Category` also matches a substring search for `Category`. |
 
 Stable handles from this repo:
 
 **Web** primary nav (`aria-label="Primary"`): brand link `ShardStash`; links `Home`, `Collectibles`, `Collection`, `Matches`, `Account`; signed-out `Sign in`; signed-in `Sign out` and `Hi, <name>`.
 
 **Mobile** tab bar (`--scope tab`, role `tab`): `Browse`, `Stash`, `Matches`, `Account`. Login screen heading `Sign in`; fields `Email` / `Password` placeholders; button `Sign in`. Account → `Sign out`.
+
 - Home h1: `Track your collectibles in one place.`
 - Collectibles h1: `Collectibles`; search label `Search`; filters `Category`, `Sub Category`, `Rarity` (`Rarity` is absent when Category is `Pins`); buttons `Grid view`, `Table view`, `Reset filters`
 - A catalog tile heading expands the tile. Inside the expanded body, the id link's accessible name is the collectible id (`LT24-ELS-01`). A separate always-visible `details ›` link is named `View details for <title>` (`View details for Elsecaller #01`). Pass `--exact` when one title is a prefix of another (`M-Bot` also matches `M-Bot Drone`). Table view is a region named `Collectibles table`.
@@ -144,13 +146,13 @@ Auth/Firestore/Functions/UI/Vite ports are the repo defaults and cannot host two
 
 ## Helpers
 
-| Command | What it does |
-|---------|----------------|
+| Command                                  | What it does                                                                           |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
 | `$VERIFY launch [--surface web\|mobile]` | Install deps, Chromium, emulators + UI + driver, seed (mobile also seeds public share) |
-| `$VERIFY doctor` | Read-only health check; exit 1 when the instance is not worth driving |
-| `$VERIFY seed` | Re-run `functions/seed-local.js --wipe` |
-| `$VERIFY drive …` | One Playwright action against the live UI |
-| `$VERIFY cleanup` | Stop PIDs from `run.json`; keep artifacts |
+| `$VERIFY doctor`                         | Read-only health check; exit 1 when the instance is not worth driving                  |
+| `$VERIFY seed`                           | Re-run `functions/seed-local.js --wipe`                                                |
+| `$VERIFY drive …`                        | One Playwright action against the live UI                                              |
+| `$VERIFY cleanup`                        | Stop PIDs from `run.json`; keep artifacts                                              |
 
 Scripts live in `.cursor/skills/verify-lost-tales-marketplace/scripts/` and are executable. `driver-server.mjs` is started by `launch`; do not run it directly.
 
