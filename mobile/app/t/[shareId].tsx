@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { SITE_NAME, SITE_URL } from "@/src/brand";
 import { AppText } from "@/src/components/ui/AppText";
 import { PrimaryButton } from "@/src/components/ui/PrimaryButton";
+import { SmallSpinner } from "@/src/components/ui/SmallSpinner";
 import { fetchShareSnapshot, formatShareUpdatedAt, isShareStale } from "@/src/lib/tradeShares";
 import { formatPublicShareLists } from "@/src/publicTradeList/formatPublicShareLists";
 import { colors, spacing } from "@/src/theme/colors";
@@ -60,9 +61,10 @@ export default function PublicTradeListScreen() {
 
   if (status === "loading") {
     return (
-      <View style={styles.page}>
+      <View style={[styles.page, styles.centered]}>
         <Stack.Screen options={{ title: "Trade list" }} />
-        <AppText variant="title">Loading trade list…</AppText>
+        <SmallSpinner />
+        <AppText variant="body">Loading trade list…</AppText>
       </View>
     );
   }
@@ -147,5 +149,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     backgroundColor: colors.background,
     flexGrow: 1,
+  },
+  centered: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
 });
