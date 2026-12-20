@@ -22,7 +22,7 @@ import { buildShareUrl } from "../../Collection/utils/isoUftPost.js";
 export default function MatchesWelcomeShare() {
   const { user } = useAuth();
   const ownerUid = user?.uid ?? null;
-  const { entries, status: collectionStatus } = useUserCollection(ownerUid);
+  const { entries, status: collectionStatus, serverConfirmed } = useUserCollection(ownerUid);
   const [prefsShareId, setPrefsShareId] = useState("");
   const [prefsReady, setPrefsReady] = useState(false);
   const [matchKeep, setMatchKeep] = useState(() => ({ ...DEFAULT_MATCH_KEEP_BY_LANE }));
@@ -36,8 +36,14 @@ export default function MatchesWelcomeShare() {
   const [manualCopyUrl, setManualCopyUrl] = useState(null);
   const [sharing, setSharing] = useState(false);
   const prepRequestRef = useRef(0);
+  /** Share id minted this visit before userPreferences.publicShareId catches up. */
+  const mintedShareIdRef = useRef(/** @type {string | null} */ (null));
+  /** Serializes Firestore prep so concurrent effect runs cannot mint multiple share docs. */
+  const prepChainRef = useRef(Promise.resolve());
 
   useEffect(() => {
+    mintedShareIdRef.current = null;
+    prepChainRef.current = Promise.resolve();
     if (!ownerUid) {
       setPrefsShareId("");
       setPrefsReady(false);
@@ -91,6 +97,12 @@ export default function MatchesWelcomeShare() {
       return undefined;
     }
 
+    const knownShareId = prefsShareId || mintedShareIdRef.current;
+    if (!knownShareId && !serverConfirmed) {
+      setShareUrl(null);
+      return undefined;
+    }
+
     const requestId = prepRequestRef.current + 1;
     prepRequestRef.current = requestId;
     let cancelled = false;
@@ -102,15 +114,19 @@ export default function MatchesWelcomeShare() {
       setManualCopyUrl(null);
 
       try {
-        let shareId = prefsShareId;
+        let shareId = prefsShareId || mintedShareIdRef.current;
 
         if (shareId) {
           const snapshot = await fetchShareSnapshot(shareId);
           if (!snapshot) {
+            const tombstonedId = shareId;
             try {
-              await revokePublicShare({ userId: ownerUid, shareId });
+              await revokePublicShare({ userId: ownerUid, shareId: tombstonedId });
             } catch (revokeErr) {
               console.error("Failed to clear tombstoned trade list share", revokeErr);
+            }
+            if (mintedShareIdRef.current === tombstonedId) {
+              mintedShareIdRef.current = null;
             }
             shareId = "";
           }
@@ -119,7 +135,10 @@ export default function MatchesWelcomeShare() {
         if (shareId) {
           await refreshPublicShare({ userId: ownerUid, shareId, payload: sharePayload });
         } else {
-          shareId = generateShareId();
+          if (!mintedShareIdRef.current) {
+            mintedShareIdRef.current = generateShareId();
+          }
+          shareId = mintedShareIdRef.current;
           await enablePublicShare({ userId: ownerUid, shareId, payload: sharePayload });
         }
 
@@ -140,12 +159,25 @@ export default function MatchesWelcomeShare() {
       }
     };
 
-    void prepareShare();
+    prepChainRef.current = prepChainRef.current.then(() => {
+      if (cancelled) {
+        return undefined;
+      }
+      return prepareShare();
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [collectionErrored, collectionLoading, ownerUid, prefsReady, prefsShareId, sharePayload]);
+  }, [
+    collectionErrored,
+    collectionLoading,
+    ownerUid,
+    prefsReady,
+    prefsShareId,
+    serverConfirmed,
+    sharePayload,
+  ]);
 
   function handleShare() {
     if (!shareUrl || controlsDisabled) {

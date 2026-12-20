@@ -67,6 +67,7 @@ describe("MatchesWelcomeShare", () => {
     mockUseUserCollection.mockReturnValue({
       entries: [{ skuId: "PIN-CF-01", quantity: 2 }],
       status: "ready",
+      serverConfirmed: true,
     });
     mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
       onNext?.({
@@ -186,5 +187,87 @@ describe("MatchesWelcomeShare", () => {
 
     expect(screen.getByRole("button", { name: /share your list/i })).toBeDisabled();
     expect(screen.getByText(/could not load your collection/i)).toBeInTheDocument();
+  });
+
+  it("does not mint a share until the collection snapshot is server-confirmed", async () => {
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext?.({
+        publicShareId: "",
+        matchKeep: { dun: 1, foil: 1, pins: 1 },
+        discordHandle: "",
+        matchRegion: "",
+      });
+      return () => {};
+    });
+    const collectionState = {
+      entries: [{ skuId: "PIN-CF-01", quantity: 1 }],
+      status: "ready",
+      serverConfirmed: false,
+    };
+    mockUseUserCollection.mockImplementation(() => collectionState);
+
+    const { rerender } = render(<MatchesWelcomeShare />);
+
+    expect(mockEnablePublicShare).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /share your list/i })).toBeDisabled();
+
+    collectionState.serverConfirmed = true;
+    collectionState.entries = [
+      { skuId: "PIN-CF-01", quantity: 1 },
+      { skuId: "PIN-CF-02", quantity: 1 },
+    ];
+    rerender(<MatchesWelcomeShare />);
+
+    await waitFor(() => {
+      expect(mockEnablePublicShare).toHaveBeenCalledTimes(1);
+    });
+    expect(mockGenerateShareId).toHaveBeenCalledTimes(1);
+    expect(mockRefreshPublicShare).not.toHaveBeenCalled();
+  });
+
+  it("serializes create when sharePayload changes while enable is in flight", async () => {
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext?.({
+        publicShareId: "",
+        matchKeep: { dun: 1, foil: 1, pins: 1 },
+        discordHandle: "",
+        matchRegion: "",
+      });
+      return () => {};
+    });
+    const collectionState = {
+      entries: [{ skuId: "PIN-A", quantity: 1 }],
+      status: "ready",
+      serverConfirmed: true,
+    };
+    mockUseUserCollection.mockImplementation(() => collectionState);
+    let resolveEnable;
+    mockEnablePublicShare.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveEnable = resolve;
+        }),
+    );
+    mockGenerateShareId.mockReturnValue("minted-once");
+
+    const { rerender } = render(<MatchesWelcomeShare />);
+
+    collectionState.entries = [
+      { skuId: "PIN-A", quantity: 1 },
+      { skuId: "PIN-B", quantity: 2 },
+    ];
+    rerender(<MatchesWelcomeShare />);
+
+    await waitFor(() => {
+      expect(mockEnablePublicShare).toHaveBeenCalledTimes(1);
+      expect(mockGenerateShareId).toHaveBeenCalledTimes(1);
+    });
+
+    const enableCall = mockEnablePublicShare.mock.calls[0]?.[0];
+    expect(enableCall?.shareId).toBe("minted-once");
+
+    resolveEnable?.("minted-once");
+    await waitForShareReady();
+    expect(mockGenerateShareId).toHaveBeenCalledTimes(1);
   });
 });
