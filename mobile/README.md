@@ -51,16 +51,16 @@ From repo root: `cd frontend && npm test -- --run` (web regression).
 
 ## Features
 
-| Area | Mobile |
-|------|--------|
-| Browse | Search, category/series/rarity/trade filters, sort + direction |
-| Stash | Progress bars (stories/heralds/pins), ISO/UFT counts, trade filter |
-| Item detail | Optimistic qty + ISO/UFT with haptics, rollback error banner |
-| Matches | Pagination, location filter, lane/search/sort explorer, native share sheet |
-| Account | Full `userPreferences` editors (lanes, keep, contact, location), public trade list enable/copy/refresh |
-| Getting started | `/getting-started` — local `pendingPinPicks` via AsyncStorage; auto-apply on sign-in |
-| Public trade list | `/t/:shareId` — read-only ISO/UFT from Firestore `shares` (same encoding as web) |
-| Feedback | Account modal — email + Discord contacts (same as web footer; no Firestore) |
+| Area              | Mobile                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| Browse            | Search, category/series/rarity/trade filters, sort + direction                                         |
+| Stash             | Progress bars (stories/heralds/pins), ISO/UFT counts, trade filter                                     |
+| Item detail       | Optimistic qty + ISO/UFT with haptics, rollback error banner                                           |
+| Matches           | Pagination, location filter, lane/search/sort explorer, native share sheet                             |
+| Account           | Full `userPreferences` editors (lanes, keep, contact, location), public trade list enable/copy/refresh |
+| Getting started   | `/getting-started` — local `pendingPinPicks` via AsyncStorage; auto-apply on sign-in                   |
+| Public trade list | `/t/:shareId` — read-only ISO/UFT from Firestore `shares` (same encoding as web)                       |
+| Feedback          | Account modal — email + Discord contacts (same as web footer; no Firestore)                            |
 
 **Still web-first:** admin, full Getting Started card wizard, CSV bulk import UI, PostHog surveys, App Check, native Google/Apple sign-in.
 
