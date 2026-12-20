@@ -3,6 +3,10 @@ import { functions } from "../../../lib/firebase";
 
 /**
  * @param {{ mimeType: string, dataBase64: string }[]} images
+ * @returns {Promise<{
+ *   extractions?: unknown[],
+ *   meta?: { estimatedCostUsd?: number },
+ * }>}
  */
 export async function analyzeCollectionPhotos(images) {
   if (!functions) {
@@ -10,5 +14,7 @@ export async function analyzeCollectionPhotos(images) {
   }
   const callable = httpsCallable(functions, "analyzeCollectionPhotos", { timeout: 120_000 });
   const response = await callable({ images });
-  return response.data;
+  return /** @type {{ extractions?: unknown[], meta?: { estimatedCostUsd?: number } }} */ (
+    response.data ?? {}
+  );
 }
