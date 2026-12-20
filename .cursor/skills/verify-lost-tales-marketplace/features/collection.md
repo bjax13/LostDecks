@@ -4,7 +4,7 @@ Collection is the signed-in inventory: quantities already saved for the collecto
 
 ## Sub-features
 
-- `collection-empty-gate` redirects signed-out visitors to login.
+- `collection-empty-gate` redirects signed-out visitors to login unless guest preview is active.
 - `collection-seeded` shows Collector One's seeded rows and summary stats.
 - `collection-getting-started-manual` picks a collectible type, reviews that set, and saves quantities.
 - `collection-getting-started-spreadsheet` points a spreadsheet collector at bulk import.
@@ -29,6 +29,7 @@ Preconditions:
 - `doctor` reports `ok=true`.
 
 - **Signed-out gate.** Open Collection signed out. Run `$VERIFY drive logout` then `$VERIFY drive click --role link --name Collection --scope nav`. The heading `Sign in to ShardStash` is visible.
+- **Guest preview.** From that login page, choose `Preview as guest`. Heading `Your Collection` appears with the guest banner and empty copy `No collectibles catalogued yet`.
 - **Seeded inventory.** Sign in as Collector One, then open Collection. Run `$VERIFY drive login --email collector.one@example.com --password replace-me-local-only`, then `$VERIFY drive click --role link --name Collection --scope nav`. Run `$VERIFY drive expect --role heading --name "Your Collection" --exact`. Summary includes `Unique Cards`. The table lists Elsecaller #01 and #03 with card ids `LT24-ELS-01` and `LT24-ELS-03` and dun SKUs `LT24-ELS-01-DUN` (quantity 2) and `LT24-ELS-03-DUN` (quantity 1). Empty copy `No collectibles catalogued yet` is absent.
 - **Bulk tools.** Confirm the bulk region. Run `$VERIFY drive expect --role heading --name "Bulk update your collection"`. Buttons `Empty template (all 0s)`, `Full-set template (all 1s)`, `Story Deck quantities (current)`, `Copy ISO/UFT post`, and `Open visual editor` are visible, as is `Upload filled template`. Heading `Download my collection` is below the table.
 - **Getting started profile.** Open the wizard. Run `$VERIFY drive goto --path /getting-started`. The eyebrow `ShardStash setup` and heading `Build your collection without entering every card.` and `What best describes you?` are visible.
