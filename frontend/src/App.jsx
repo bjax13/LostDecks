@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { PostHogPageviews } from "./analytics/PostHogPageviews.jsx";
 import { SITE_NAME } from "./brand.js";
 import FeedbackFab from "./components/FeedbackFab.jsx";
@@ -7,7 +7,9 @@ import RouteErrorBoundary from "./components/RouteErrorBoundary.jsx";
 import SiteFeedback from "./components/SiteFeedback.jsx";
 import { useAuth } from "./contexts/AuthContext";
 import { AuthModalProvider } from "./contexts/AuthModalContext.jsx";
+import { GuestPreviewProvider, useGuestPreview } from "./contexts/GuestPreviewContext.jsx";
 import { PendingPicksApplier } from "./hooks/useApplyPendingPicks.js";
+import { resolvePostAuthPath } from "./lib/postAuthRedirect.js";
 import AboutPage from "./pages/About";
 import AccountPage from "./pages/Account";
 import AdminPage from "./pages/Admin";
@@ -28,7 +30,9 @@ import RouteSeo from "./seo/RouteSeo.jsx";
 
 function MainNav() {
   const { user, logout, loading, isAdmin } = useAuth();
+  const { isGuestPreview, startGuestPreview, endGuestPreview } = useGuestPreview();
   const location = useLocation();
+  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset menu when the route changes (body only calls stable setState)
@@ -54,6 +58,13 @@ function MainNav() {
       await logout();
     } catch (err) {
       console.error("Sign out failed", err);
+    }
+  };
+
+  const handleStartGuestPreview = () => {
+    startGuestPreview();
+    if (location.pathname.startsWith("/auth")) {
+      navigate(resolvePostAuthPath(location, "/collections"), { replace: true });
     }
   };
 
@@ -97,8 +108,21 @@ function MainNav() {
                 Sign out
               </button>
             </>
+          ) : isGuestPreview ? (
+            <>
+              <span className="main-nav__welcome">Hi, Guest</span>
+              <Link to="/auth/login">Sign in</Link>
+              <button type="button" onClick={endGuestPreview}>
+                End preview
+              </button>
+            </>
           ) : (
-            <Link to="/auth/login">Sign in</Link>
+            <>
+              <Link to="/auth/login">Sign in</Link>
+              <button type="button" onClick={handleStartGuestPreview}>
+                Preview as guest
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -109,37 +133,42 @@ function MainNav() {
 function App() {
   return (
     <BrowserRouter>
-      {/* AuthModal (SignupConsent Links) must render inside the router. */}
-      <AuthModalProvider>
-        <PostHogPageviews />
-        <RouteSeo />
-        <PendingPicksApplier />
-        <MainNav />
-        <hr />
-        <RouteErrorBoundary>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/collectibles" element={<CollectiblesPage />} />
-            <Route path="/collectibles/:collectibleId" element={<CollectibleDetailPage />} />
-            <Route path="/collectibles/:collectibleId/:skuId" element={<CollectibleDetailPage />} />
-            <Route path="/collections" element={<CollectionPage />} />
-            <Route path="/getting-started" element={<GettingStartedPage />} />
-            <Route path="/t/:shareId" element={<PublicTradeListPage />} />
-            <Route path="/matches" element={<MatchesPage />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route path="/admin/*" element={<AdminPage />} />
-            <Route path="/auth/login" element={<Login />} />
-            <Route path="/auth/register" element={<Register />} />
-            <Route path="/auth/forgot" element={<ForgotPassword />} />
-            <Route path="/privacy" element={<PrivacyPolicy />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </RouteErrorBoundary>
-        <SiteFeedback />
-        <FeedbackFab />
-      </AuthModalProvider>
+      <GuestPreviewProvider>
+        {/* AuthModal (SignupConsent Links) must render inside the router. */}
+        <AuthModalProvider>
+          <PostHogPageviews />
+          <RouteSeo />
+          <PendingPicksApplier />
+          <MainNav />
+          <hr />
+          <RouteErrorBoundary>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/collectibles" element={<CollectiblesPage />} />
+              <Route path="/collectibles/:collectibleId" element={<CollectibleDetailPage />} />
+              <Route
+                path="/collectibles/:collectibleId/:skuId"
+                element={<CollectibleDetailPage />}
+              />
+              <Route path="/collections" element={<CollectionPage />} />
+              <Route path="/getting-started" element={<GettingStartedPage />} />
+              <Route path="/t/:shareId" element={<PublicTradeListPage />} />
+              <Route path="/matches" element={<MatchesPage />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route path="/admin/*" element={<AdminPage />} />
+              <Route path="/auth/login" element={<Login />} />
+              <Route path="/auth/register" element={<Register />} />
+              <Route path="/auth/forgot" element={<ForgotPassword />} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/terms" element={<Terms />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </RouteErrorBoundary>
+          <SiteFeedback />
+          <FeedbackFab />
+        </AuthModalProvider>
+      </GuestPreviewProvider>
     </BrowserRouter>
   );
 }

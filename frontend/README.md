@@ -52,13 +52,16 @@ blocks Auth the same as a missing config.
 - Dedicated pages for login, registration, and password resets with graceful error handling.
 - `AuthGuard` component and utility hooks (`useRequireAuth`, `useAuthGuard`) for protecting authenticated routes.
 - Modal-based sign-in (`AuthModal`) for in-page CTAs (Home hero, Collectibles add, Getting Started) with email/password and social login shortcuts; primary nav uses the `/auth/login` link.
+- **Preview as guest** starts a local, session-only preview of Collection, Matches, and Account. It does not create a Firebase user or write collection data.
 
 ## Protected Routes
 
-The following routes require authentication and automatically redirect unauthenticated visitors to the `/auth/login` page:
+The following routes require authentication and automatically redirect unauthenticated visitors to the `/auth/login` page, unless a guest preview is active:
 
 - `/collections`
-- `/offers`
+- `/matches`
 - `/account`
+
+Guest preview shows read-only empty states. Saving a collection, matching, and account changes still require a real sign-in.
 
 Additional collection management, offers, and account customization features can be layered on top of these protected shells.

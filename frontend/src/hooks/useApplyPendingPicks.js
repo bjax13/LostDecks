@@ -1,10 +1,13 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { GETTING_STARTED_SAVED } from "../analytics/events.js";
+import { captureEvent } from "../analytics/posthog.js";
 import { captureQrPicksSaved } from "../analytics/qrPicksAnalytics.js";
 import { useAuth } from "../contexts/AuthContext";
 import { clearPendingPicks, loadPendingPicks, mergePickRows } from "../lib/pendingPicks.js";
 import { useUserCollection } from "../pages/Collection/hooks/useUserCollection";
 import { applyBulkCollectionUpdate } from "../pages/Collection/utils/bulkImport";
+import { COLLECTIBLE_TYPE_PINS } from "../pages/GettingStarted/gettingStartedCatalog";
 
 /** @internal Visible to tests */
 export const PENDING_PICKS_APPLY_MAX_ATTEMPTS = 3;
@@ -49,19 +52,27 @@ export function useApplyPendingPicks() {
       for (let attempt = 0; attempt < PENDING_PICKS_APPLY_MAX_ATTEMPTS; attempt += 1) {
         try {
           const rows = mergePickRows(pending.quantities, entriesSnapshot);
-          if (rows.length > 0) {
-            await applyBulkCollectionUpdate({
-              ownerUid: user.uid,
-              rows,
-              existingEntries: entriesSnapshot,
-              allowPins: true,
-            });
-          }
+          const bulkResult =
+            rows.length > 0
+              ? await applyBulkCollectionUpdate({
+                  ownerUid: user.uid,
+                  rows,
+                  existingEntries: entriesSnapshot,
+                  allowPins: true,
+                })
+              : null;
           captureQrPicksSaved({
             user,
             quantities: pending.quantities,
             rowsWritten: rows.length,
             source: pending.source,
+          });
+          captureEvent(GETTING_STARTED_SAVED, {
+            collectibleType: COLLECTIBLE_TYPE_PINS,
+            flow: "quick_pins",
+            created: bulkResult?.created ?? 0,
+            updated: bulkResult?.updated ?? 0,
+            deleted: bulkResult?.deleted ?? 0,
           });
           clearPendingPicks();
           navigate("/matches?welcome=1", { replace: true });

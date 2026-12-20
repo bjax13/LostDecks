@@ -16,6 +16,7 @@ import {
 import CollectionPage from "./index.jsx";
 
 const mockUseAuth = vi.fn();
+const mockUseGuestPreview = vi.fn();
 const mockUseUserCollection = vi.fn();
 const mockNavigate = vi.fn();
 const mutationsState = vi.hoisted(() => ({
@@ -31,6 +32,10 @@ const mutationsState = vi.hoisted(() => ({
 
 vi.mock("../../contexts/AuthContext", () => ({
   useAuth: () => mockUseAuth(),
+}));
+
+vi.mock("../../contexts/GuestPreviewContext.jsx", () => ({
+  useGuestPreview: () => mockUseGuestPreview(),
 }));
 
 vi.mock("./hooks/useUserCollection", () => ({
@@ -83,6 +88,7 @@ function renderCollectionPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   mockUseAuth.mockReturnValue({ user: { uid: "test-user" }, loading: false });
+  mockUseGuestPreview.mockReturnValue({ isGuestPreview: false });
   mockUseUserCollection.mockReturnValue({ entries: [], status: "ready", error: null });
   mutationsState.addToCollection = vi.fn().mockResolvedValue({
     skuId: "LT24-ELS-01-DUN",
@@ -574,6 +580,39 @@ describe("CollectionTable", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("disables quantity actions on every row while any row is busy", () => {
+    render(
+      <TestMemoryRouter initialEntries={["/collection"]}>
+        <CollectionTable
+          entries={[
+            {
+              ...baseEntry,
+              id: "r-busy",
+              cardId: "LT24-ELS-01",
+              skuId: "LT24-ELS-01-DUN",
+              displayName: "Busy Card",
+              quantity: 2,
+            },
+            {
+              ...baseEntry,
+              id: "r-other",
+              cardId: "LT24-ELS-02",
+              skuId: "LT24-ELS-02-DUN",
+              displayName: "Other Card",
+              quantity: 1,
+            },
+          ]}
+          busySkuId="LT24-ELS-01-DUN"
+        />
+      </TestMemoryRouter>,
+    );
+
+    const busyRow = screen.getByText("Busy Card").closest("tr");
+    const otherRow = screen.getByText("Other Card").closest("tr");
+    expect(within(busyRow).getByRole("button", { name: /Increase quantity/i })).toBeDisabled();
+    expect(within(otherRow).getByRole("button", { name: /Increase quantity/i })).toBeDisabled();
+  });
+
   it("disables actions while busySkuId matches the row", () => {
     render(
       <TestMemoryRouter initialEntries={["/collection"]}>
@@ -638,6 +677,15 @@ describe("CollectionPage (integration)", () => {
     mockUseAuth.mockReturnValue({ user: null, loading: true });
     renderCollectionPage();
     expect(screen.getByText("Loading collection…")).toBeInTheDocument();
+  });
+
+  it("shows the guest collection preview when preview is active", () => {
+    mockUseAuth.mockReturnValue({ user: null, loading: false });
+    mockUseGuestPreview.mockReturnValue({ isGuestPreview: true });
+    renderCollectionPage();
+    expect(screen.getByRole("heading", { name: "Your Collection" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/previewing ShardStash as a guest/i);
+    expect(screen.queryByText("Fetching your collectibles…")).not.toBeInTheDocument();
   });
 
   it("shows loading state while the collection hook reports loading", () => {
