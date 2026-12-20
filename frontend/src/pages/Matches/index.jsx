@@ -7,6 +7,7 @@ import InfoBubble from "../../components/InfoBubble.jsx";
 import PinImage from "../../components/PinImage/PinImage.jsx";
 import TradeFlagTag from "../../components/TradeFlagTag.jsx";
 import { useAuth } from "../../contexts/AuthContext";
+import { useGuestPreview } from "../../contexts/GuestPreviewContext.jsx";
 import { getSkuRecord } from "../../data/collectibles";
 import {
   MATCHES_EMPTY_BODY,
@@ -30,6 +31,7 @@ import {
   MATCH_CONTACT_SHARING,
   subscribeUserPreferences,
 } from "../../lib/userPreferences";
+import { GuestMatchesPreview } from "../GuestPreview";
 import MatchesToolbar from "./components/MatchesToolbar";
 import { matchLaneLabels } from "./constants";
 import { useMatchesExplorer } from "./hooks/useMatchesExplorer";
@@ -596,9 +598,11 @@ function MatchesContent() {
 }
 
 function MatchesPage() {
+  const { user } = useAuth();
+  const { isGuestPreview } = useGuestPreview();
   return (
     <AuthGuard fallback={<p>Loading matches…</p>}>
-      <MatchesContent />
+      {!user && isGuestPreview ? <GuestMatchesPreview /> : <MatchesContent />}
     </AuthGuard>
   );
 }
