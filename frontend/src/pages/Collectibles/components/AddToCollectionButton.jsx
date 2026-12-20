@@ -35,6 +35,7 @@ export function formatOwnedQuantityLabel({ label, ownedQuantity, isPin = false }
   return `${label} · x${ownedQuantity}`;
 }
 
+/** @param {{ label: import("react").ReactNode, flag?: unknown }} props */
 function QuantityLabel({ label, flag }) {
   const tradeFlag = normalizeTradeFlag(flag);
   return (
@@ -50,6 +51,19 @@ function QuantityLabel({ label, flag }) {
   );
 }
 
+/**
+ * @param {{
+ *   collectible?: object,
+ *   card?: object,
+ *   variant?: string,
+ *   ownedBySkuId?: Record<string, number>,
+ *   tradeFlagBySkuId?: Record<string, string>,
+ *   deleteWhenZero?: boolean,
+ *   onlyFinish?: string | null,
+ *   onQuantityChange?: (payload: object) => void,
+ *   interactionDisabled?: boolean,
+ * }} props
+ */
 export default function AddToCollectionButton({
   collectible,
   card,
