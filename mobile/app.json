@@ -11,15 +11,17 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.shardstash.mobile",
+      "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSCameraUsageDescription": "ShardStash uses the camera to photograph Disney Lorcana cards and pins for AI-powered collection import.",
-        "NSPhotoLibraryUsageDescription": "ShardStash accesses your photo library to import pictures of cards and pins for AI-powered collection matching.",
+        "NSCameraUsageDescription": "ShardStash uses the camera to photograph cards and pins for AI-assisted stash import.",
+        "NSPhotoLibraryUsageDescription": "ShardStash uses your photo library to choose pictures of cards and pins for AI-assisted stash import.",
         "UIBackgroundModes": []
       }
     },
     "android": {
       "package": "app.shardstash.mobile",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#1a0f2e",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -48,8 +50,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ShardStash accesses your photo library to import pictures of cards and pins for AI-powered collection matching.",
-          "cameraPermission": "ShardStash uses the camera to photograph Disney Lorcana cards and pins for AI-powered collection import."
+          "photosPermission": "ShardStash uses your photo library to choose pictures of cards and pins for AI-assisted stash import.",
+          "cameraPermission": "ShardStash uses the camera to photograph cards and pins for AI-assisted stash import."
         }
       ]
     ],

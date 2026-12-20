@@ -28,7 +28,7 @@ cd mobile
 npx eas-cli@latest init
 ```
 
-This writes `extra.eas.projectId` into `app.json` (or updates EAS project metadata). Commit that change once; CI builds require a linked project.
+This writes `extra.eas.projectId` into `app.json` (replacing the placeholder). Commit that change once; CI builds require a linked project.
 
 ### 2. Firebase config (EAS environment variables)
 
@@ -57,6 +57,14 @@ npx eas-cli@latest build --platform android --profile preview
 
 Follow prompts for Apple distribution certificate, provisioning profile, and Android keystore (EAS can generate and store them).
 
+**Development client** (native modules, internal QA):
+
+```bash
+npx eas-cli@latest build --profile development --platform ios
+```
+
+Requires `expo-dev-client` in `package.json`.
+
 ### 4. First store submit (optional, interactive)
 
 After a **production** build succeeds:
@@ -66,7 +74,7 @@ npx eas-cli@latest submit --platform ios --profile production --latest
 npx eas-cli@latest submit --platform android --profile production --latest
 ```
 
-`eas.json` defines `submit.production` with empty iOS defaults and Android `track: internal`. EAS will prompt for App Store Connect app record, ASC API key (recommended), and Play Console service account JSON on first submit—then cache choices for `--non-interactive` / CI.
+`eas.json` defines `submit.production` with empty iOS defaults and Android `track: production`. EAS will prompt for App Store Connect app record, ASC API key (recommended), and Play Console service account JSON on first submit—then cache choices for `--non-interactive` / CI.
 
 Tune `mobile/eas.json` `submit.production` after you have real ASC / Play metadata (app IDs, tracks). Never commit API keys or service account JSON into the repo.
 
@@ -111,6 +119,10 @@ npx eas-cli@latest update --channel production --message "Fix trade list copy"
 ```
 
 Configure [EAS Update](https://docs.expo.dev/eas-update/introduction/) and runtime version policy when you adopt OTA in production; until then, ship store builds for every release.
+
+## Export compliance
+
+`ITSAppUsesNonExemptEncryption: false` is set in `app.json` (HTTPS only). Confirm this still matches your compliance story before each App Store submission.
 
 ## Useful links
 
