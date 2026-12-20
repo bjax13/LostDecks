@@ -70,6 +70,10 @@ Stash → **Import from photos** (or `/photo-import`) uses `expo-image-picker` p
 
 **Emulator screenshots (maintainers):** use `firebase-tools@15` with Java 21 (`npx --yes firebase-tools@15 emulators:start --only auth,firestore,functions`), `npm run seed:local:wipe`, then `node mobile/scripts/seed-emulator-share.mjs`. Point `mobile/.env` at emulator hosts (see `.env.example`). Capture script: `/opt/cursor/artifacts/capture-mobile-signed-in.mjs`.
 
+## App Store / Play (EAS)
+
+Store builds and CI releases are documented in **[RELEASING.md](./RELEASING.md)** (Expo account, `eas init`, `EXPO_PUBLIC_FIREBASE_*` on EAS, `EXPO_TOKEN` for GitHub Actions).
+
 ## macOS / TestFlight checklist
 
 - [ ] `npx expo run:ios` — sign in, stash qty, ISO/UFT sync with web

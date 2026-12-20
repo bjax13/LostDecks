@@ -1,0 +1,92 @@
+name: Mobile EAS release
+
+# Manual store builds only — never on push or pull_request.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build (EAS)
+        type: choice
+        options:
+          - all
+          - ios
+          - android
+        default: all
+      profile:
+        description: EAS build profile
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+      submit:
+        description: After a production build, auto-submit to App Store / Play (production profile only)
+        type: boolean
+        default: false
+
+concurrency:
+  group: mobile-eas-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  eas:
+    name: EAS build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Require EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN is not configured for this repository."
+            echo "Add an Expo access token as the EXPO_TOKEN GitHub Actions secret."
+            echo "See mobile/RELEASING.md for one-time Expo / EAS setup."
+            exit 1
+          fi
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+          eas-cache: true
+
+      - name: Start EAS build
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          PLATFORM="${{ inputs.platform }}"
+          PROFILE="${{ inputs.profile }}"
+          SUBMIT="${{ inputs.submit }}"
+
+          ARGS=(build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait)
+
+          if [ "$SUBMIT" = "true" ]; then
+            if [ "$PROFILE" != "production" ]; then
+              echo "::error::Auto-submit is only supported with profile=production."
+              exit 1
+            fi
+            ARGS+=(--auto-submit)
+          fi
+
+          eas "${ARGS[@]}"

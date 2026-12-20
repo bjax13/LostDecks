@@ -146,18 +146,41 @@ export async function revokePublicShare({ userId, shareId }) {
   await updateUserPreferences(userId, { publicShareId: deleteField() });
 }
 
-export function formatShareUpdatedAt(value, formatter) {
+function shareUpdatedAtToDate(value) {
   if (!value) {
     return null;
   }
+  if (typeof value?.toDate === "function") {
+    return value.toDate();
+  }
+  if (value instanceof Date) {
+    return value;
+  }
+  if (typeof value === "string" || typeof value === "number") {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+  return null;
+}
 
-  const date =
-    typeof value?.toDate === "function" ? value.toDate() : value instanceof Date ? value : null;
-  if (!date || Number.isNaN(date.getTime())) {
+export function formatShareUpdatedAt(value, formatter) {
+  const date = shareUpdatedAtToDate(value);
+  if (!date) {
     return null;
   }
 
-  return typeof formatter === "function" ? formatter.format(date) : date.toISOString();
+  if (formatter && typeof formatter.format === "function") {
+    return formatter.format(date);
+  }
+  if (typeof formatter === "function") {
+    return formatter(date);
+  }
+
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
+    date,
+  );
 }
 
 export function isShareStale(updatedAt, nowMs = Date.now()) {
