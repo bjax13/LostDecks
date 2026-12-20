@@ -61,8 +61,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   btn: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 8,
     backgroundColor: colors.accentMuted,
     alignItems: "center",
