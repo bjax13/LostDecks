@@ -28,4 +28,4 @@ Preconditions:
 ## Gotchas
 
 - `admin-directory` is unreachable with the seeded users. Do not describe the denial paragraph as the collector list. Reaching the directory needs an Auth custom claim this harness does not grant.
-- Opening `/admin/:uid` while signed in as Collector One still shows the denial. It does not load that person's collection.
+- Opening `/admin/:uid` or `/admin/reports` while signed in as Collector One still shows the same denial. It does not load a collection or a report.
