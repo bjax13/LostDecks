@@ -45,7 +45,7 @@ Manual equivalent (two processes):
 1. **Firebase Emulators** (Auth on 9099, Firestore on 8080, Functions on 5001, UI on 4000):
 
    ```bash
-   npx firebase-tools emulators:start --project storydeck-16
+   npx --yes firebase-tools@15 emulators:start --project storydeck-16
    ```
 
    Requires Java 11+ (pre-installed in the VM). Wait for the **All emulators ready** banner (~10–15 s) before seeding or opening the app.
@@ -134,4 +134,5 @@ Credentials: `functions/seed.local.json` (gitignored) or fallback `functions/see
 - The `functions/` `package.json` declares `"node": "24"` in engines, but Node 22 works fine for local emulation; the Firebase CLI logs a warning and uses the host Node version.
 - Card metadata is a static JSON file bundled with the frontend (`frontend/src/data/storydeck-lt24-with-skus.json`), not stored in Firestore.
 - Firestore emulator data is ephemeral — it resets on every emulator restart. Registered users and listings disappear.
+- Emulator/deploy scripts pin `firebase-tools@15` (Java 21–compatible). Unpinned `firebase-tools@16+` requires Java 22+.
 - The `firebase emulators:start` command prints an "Unable to look up project number" warning when not authenticated; this is harmless for local development.
