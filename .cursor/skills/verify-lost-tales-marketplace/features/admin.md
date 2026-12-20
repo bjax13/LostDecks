@@ -11,6 +11,7 @@ Admin is a signed-in directory of every collector's saved collection. Seeded col
 ## How to get to it (user POV)
 
 - Open `/admin` directly.
+- Open `/admin/reports` directly. A non-admin still sees the denial, not the reports index.
 - Choose `Admin` in the primary navigation. That link is rendered only when the signed-in account is an admin, so Collector One does not see it.
 
 ## Driving it with verify-lost-tales
@@ -23,9 +24,10 @@ Preconditions:
 
 - **Signed-out gate.** Open Admin signed out. Run `$VERIFY drive logout` then `$VERIFY drive goto --path /admin`. The heading `Sign in to ShardStash` is visible.
 - **Non-admin denial.** Sign in as Collector One and open Admin. Run `$VERIFY drive login --email collector.one@example.com --password replace-me-local-only` then `$VERIFY drive goto --path /admin`. Heading `Admin` is visible and the page shows `You are not authorized to view collector collections.` The primary nav does not include an `Admin` link.
+- **Reports denial.** Still signed in as Collector One, open reports. Run `$VERIFY drive goto --path /admin/reports`. Heading `Admin` and `You are not authorized to view collector collections.` are visible. There is no navigation named `Admin sections`.
 - **Proof.** Capture the denial. Run `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/admin/denied.png --full-page` and `$VERIFY drive snapshot --path /tmp/lost-tales-verify/artifacts/admin/denied.aria.txt`. Artifacts show `Admin`, the denial sentence, and `Hi, Collector One`.
 
 ## Gotchas
 
 - `admin-directory` is unreachable with the seeded users. Do not describe the denial paragraph as the collector list. Reaching the directory needs an Auth custom claim this harness does not grant.
-- Opening `/admin/:uid` while signed in as Collector One still shows the denial. It does not load that person's collection.
+- Opening `/admin/:uid` or `/admin/reports` while signed in as Collector One still shows the denial. It does not load that person's collection or the reports index. The Collectors / Reports section nav is rendered only after the admin claim check.
