@@ -1,5 +1,6 @@
 "use strict";
 
+const { getFirestore } = require("firebase-admin/firestore");
 const { defineSecret } = require("firebase-functions/params");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 const { enforceCallCooldown } = require("./rateLimit");
@@ -44,14 +45,14 @@ function sanitizeErrorForLog(err) {
 /**
  * @param {import("firebase-functions/v2/https").CallableRequest} request
  */
-async function analyzeCollectionPhotosHandler(request, admin) {
+async function analyzeCollectionPhotosHandler(request, deps = {}) {
   const callerUid = uidOrEmpty(request.auth?.uid);
   if (!callerUid) {
     throw new HttpsError("unauthenticated", "Sign in to use AI photo import.");
   }
 
   const images = validateAnalyzeImagesInput(request.data?.images);
-  const db = admin.firestore();
+  const db = deps.db || getFirestore();
 
   await enforceCallCooldown(db, callerUid, {
     minIntervalMs: 2000,
@@ -103,10 +104,9 @@ const analyzeCollectionPhotos = onCall(
     timeoutSeconds: 120,
   },
   async (request) => {
-    const admin = require("firebase-admin");
     try {
       console.info(request.app ? "appcheck:ok" : "appcheck:missing");
-      return await analyzeCollectionPhotosHandler(request, admin);
+      return await analyzeCollectionPhotosHandler(request);
     } catch (err) {
       if (err instanceof HttpsError) {
         throw err;

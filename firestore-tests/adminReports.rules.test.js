@@ -14,7 +14,6 @@ const {
   getDocs,
   query,
   setDoc,
-  updateDoc,
   where,
   Timestamp,
 } = require("firebase/firestore");

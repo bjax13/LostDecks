@@ -2,7 +2,9 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const admin = require("firebase-admin");
+const { initializeApp, getApps } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 
 const DEFAULT_CONFIG_PATH = path.join(__dirname, "seed.local.json");
 const EXAMPLE_CONFIG_PATH = path.join(__dirname, "seed.local.example.json");
@@ -20,8 +22,8 @@ process.env.FIREBASE_AUTH_EMULATOR_HOST =
 process.env.GCLOUD_PROJECT = process.env.GCLOUD_PROJECT || DEFAULT_PROJECT_ID;
 process.env.GOOGLE_CLOUD_PROJECT = process.env.GOOGLE_CLOUD_PROJECT || DEFAULT_PROJECT_ID;
 
-if (!admin.apps.length) {
-  admin.initializeApp({ projectId: DEFAULT_PROJECT_ID });
+if (!getApps().length) {
+  initializeApp({ projectId: DEFAULT_PROJECT_ID });
 }
 
 function readSeedConfig() {
@@ -41,7 +43,7 @@ function sanitizeDocId(input) {
 }
 
 async function upsertAuthUser(userConfig) {
-  const auth = admin.auth();
+  const auth = getAuth();
   const email = String(userConfig.email || "")
     .trim()
     .toLowerCase();
@@ -143,7 +145,7 @@ async function seedUserData(db, uid, userConfig) {
         ownerUid: uid,
         skuId,
         quantity: Math.floor(quantity),
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
       });
     createdEntries += 1;
   }
@@ -153,7 +155,7 @@ async function seedUserData(db, uid, userConfig) {
 
 async function main() {
   const { sourcePath, config } = readSeedConfig();
-  const db = admin.firestore();
+  const db = getFirestore();
 
   console.log(`Using seed config: ${sourcePath}`);
   console.log(`Project id: ${DEFAULT_PROJECT_ID}`);
