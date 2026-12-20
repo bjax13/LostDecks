@@ -6,6 +6,8 @@ import { readAnalyticsItem, removeAnalyticsItem, writeAnalyticsItem } from "./an
 const key = process.env.EXPO_PUBLIC_POSTHOG_KEY?.trim() ?? "";
 const host = process.env.EXPO_PUBLIC_POSTHOG_HOST?.trim() || "https://us.i.posthog.com";
 
+export const AI_PHOTO_IMPORT_FLAG = "ai-photo-import";
+
 const POSTHOG_UID_KEY = "shardstash.posthogUid";
 const RECENT_SIGNUP_KEY = "shardstash.recentSignup";
 const RECENT_SIGNUP_MAX_MS = 30 * 60 * 1000;
@@ -34,6 +36,24 @@ export function initPostHog(): void {
 
 export function getPostHogClientForTests(): PostHog | null {
   return client;
+}
+
+/**
+ * PostHog feature flag `ai-photo-import` is on by default; only an explicit false disables it.
+ */
+export function isAiPhotoImportEnabled(): boolean {
+  if (!isPostHogConfigured() || !client) {
+    return true;
+  }
+  try {
+    const enabled = client.isFeatureEnabled(AI_PHOTO_IMPORT_FLAG);
+    if (enabled === false) {
+      return false;
+    }
+    return true;
+  } catch {
+    return true;
+  }
 }
 
 export function captureEvent(name: string, properties: PostHogEventProperties = {}): void {

@@ -1,6 +1,7 @@
 const captureMock = jest.fn();
 const identifyMock = jest.fn();
 const resetMock = jest.fn();
+const isFeatureEnabledMock = jest.fn(() => true);
 
 jest.mock("posthog-react-native", () => ({
   __esModule: true,
@@ -8,6 +9,7 @@ jest.mock("posthog-react-native", () => ({
     capture: captureMock,
     identify: identifyMock,
     reset: resetMock,
+    isFeatureEnabled: isFeatureEnabledMock,
   })),
 }));
 
@@ -23,6 +25,8 @@ describe("posthog analytics", () => {
     captureMock.mockClear();
     identifyMock.mockClear();
     resetMock.mockClear();
+    isFeatureEnabledMock.mockClear();
+    isFeatureEnabledMock.mockReturnValue(true);
     delete process.env.EXPO_PUBLIC_POSTHOG_KEY;
     delete process.env.EXPO_PUBLIC_POSTHOG_HOST;
   });
@@ -31,6 +35,19 @@ describe("posthog analytics", () => {
     if (originalKey !== undefined) {
       process.env.EXPO_PUBLIC_POSTHOG_KEY = originalKey;
     }
+  });
+
+  it("isAiPhotoImportEnabled defaults to true when PostHog is not configured", async () => {
+    const { isAiPhotoImportEnabled } = await import("./posthog");
+    expect(isAiPhotoImportEnabled()).toBe(true);
+  });
+
+  it("isAiPhotoImportEnabled respects explicit false from PostHog", async () => {
+    process.env.EXPO_PUBLIC_POSTHOG_KEY = "phc_test";
+    isFeatureEnabledMock.mockReturnValue(false);
+    const { initPostHog, isAiPhotoImportEnabled } = await import("./posthog");
+    initPostHog();
+    expect(isAiPhotoImportEnabled()).toBe(false);
   });
 
   it("does not init when the project key is missing", async () => {

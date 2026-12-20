@@ -9,6 +9,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import { isAiPhotoImportEnabled } from "@/src/analytics/posthog";
 import {
   buildStashRowsFromEntries,
   decorateCollectionEntries,
@@ -44,6 +45,7 @@ export default function CollectionScreen() {
     () => buildStashRowsFromEntries(decorated, tradeFilter),
     [decorated, tradeFilter],
   );
+  const showPhotoImport = isAiPhotoImportEnabled();
 
   if (authLoading && Platform.OS !== "web") {
     return (
@@ -81,11 +83,13 @@ export default function CollectionScreen() {
           ListHeaderComponent={
             <View style={{ gap: spacing.sm }}>
               <CollectionProgress summary={summary} />
-              <PrimaryButton
-                title="Import from photos"
-                variant="ghost"
-                onPress={() => router.push("/photo-import")}
-              />
+              {showPhotoImport ? (
+                <PrimaryButton
+                  title="Import from photos"
+                  variant="ghost"
+                  onPress={() => router.push("/photo-import")}
+                />
+              ) : null}
               <FilterChips chips={tradeChips} value={tradeFilter} onChange={setTradeFilter} />
             </View>
           }
@@ -125,11 +129,13 @@ export default function CollectionScreen() {
           ListHeaderComponent={
             <View style={{ gap: spacing.sm }}>
               <CollectionProgress summary={summary} />
-              <PrimaryButton
-                title="Import from photos"
-                variant="ghost"
-                onPress={() => router.push("/photo-import")}
-              />
+              {showPhotoImport ? (
+                <PrimaryButton
+                  title="Import from photos"
+                  variant="ghost"
+                  onPress={() => router.push("/photo-import")}
+                />
+              ) : null}
               <FilterChips chips={tradeChips} value={tradeFilter} onChange={setTradeFilter} />
             </View>
           }
