@@ -47,6 +47,18 @@ describe("posthog analytics", () => {
     expect(initMock).not.toHaveBeenCalled();
   });
 
+  it("returns an empty feedback survey id when unset", async () => {
+    vi.stubEnv("VITE_POSTHOG_SURVEY_ID", "");
+    const { getPostHogFeedbackSurveyId } = await import("./posthog.js");
+    expect(getPostHogFeedbackSurveyId()).toBe("");
+  });
+
+  it("returns the configured feedback survey id", async () => {
+    vi.stubEnv("VITE_POSTHOG_SURVEY_ID", "survey-test-id");
+    const { getPostHogFeedbackSurveyId } = await import("./posthog.js");
+    expect(getPostHogFeedbackSurveyId()).toBe("survey-test-id");
+  });
+
   it("inits when the project key is set", async () => {
     vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
     vi.stubEnv("VITE_POSTHOG_HOST", "https://us.i.posthog.com");
