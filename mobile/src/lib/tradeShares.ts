@@ -3,7 +3,10 @@ import { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "fi
 import { buildIsoUftSkuLists } from "../collection/isoUftPost";
 import { db } from "./firebase";
 import { encodeIsoSkuList, encodeUftSkuList } from "./shareListEncoding";
+import { formatShareUpdatedAt } from "./shareUpdatedAtFormat";
 import { updateUserPreferences } from "./userPreferences";
+
+export { formatShareUpdatedAt } from "./shareUpdatedAtFormat";
 
 const SHARE_ID_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 export const SHARE_DOC_VERSION = 2;
@@ -144,20 +147,6 @@ export async function revokePublicShare({ userId, shareId }) {
 
   await setDoc(doc(db, "shares", shareId), buildShareRevokeTombstone(userId));
   await updateUserPreferences(userId, { publicShareId: deleteField() });
-}
-
-export function formatShareUpdatedAt(value, formatter) {
-  if (!value) {
-    return null;
-  }
-
-  const date =
-    typeof value?.toDate === "function" ? value.toDate() : value instanceof Date ? value : null;
-  if (!date || Number.isNaN(date.getTime())) {
-    return null;
-  }
-
-  return typeof formatter === "function" ? formatter.format(date) : date.toISOString();
 }
 
 export function isShareStale(updatedAt, nowMs = Date.now()) {
