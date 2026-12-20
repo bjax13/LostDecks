@@ -11,7 +11,7 @@ const mockMatchExtractions = jest.fn();
 
 jest.mock("@/src/analytics/posthog", () => ({
   captureEvent: (...args: unknown[]) => mockCaptureEvent(...args),
-  isAiPhotoImportEnabled: () => mockIsEnabled(),
+  useAiPhotoImportEnabled: () => mockIsEnabled(),
 }));
 
 jest.mock("@/src/collection/analyzeCollectionPhotos", () => ({

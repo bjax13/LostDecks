@@ -9,7 +9,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import { isAiPhotoImportEnabled } from "@/src/analytics/posthog";
+import { useAiPhotoImportEnabled } from "@/src/analytics/posthog";
 import {
   buildStashRowsFromEntries,
   decorateCollectionEntries,
@@ -56,7 +56,7 @@ export default function CollectionScreen() {
     () => buildStashRowsFromEntries(decorated, tradeFilter),
     [decorated, tradeFilter],
   );
-  const showPhotoImport = isAiPhotoImportEnabled();
+  const showPhotoImport = useAiPhotoImportEnabled();
 
   if (authLoading && Platform.OS !== "web") {
     return (

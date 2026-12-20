@@ -2,6 +2,9 @@ const captureMock = jest.fn();
 const identifyMock = jest.fn();
 const resetMock = jest.fn();
 const isFeatureEnabledMock = jest.fn(() => true);
+const useFeatureFlagEnabledMock = jest.fn(
+  (_flag: string, defaultValue?: boolean) => defaultValue ?? true,
+);
 
 jest.mock("posthog-react-native", () => ({
   __esModule: true,
@@ -11,6 +14,7 @@ jest.mock("posthog-react-native", () => ({
     reset: resetMock,
     isFeatureEnabled: isFeatureEnabledMock,
   })),
+  useFeatureFlagEnabled: (...args: unknown[]) => useFeatureFlagEnabledMock(...args),
 }));
 
 jest.mock("@react-native-async-storage/async-storage", () =>
@@ -27,6 +31,10 @@ describe("posthog analytics", () => {
     resetMock.mockClear();
     isFeatureEnabledMock.mockClear();
     isFeatureEnabledMock.mockReturnValue(true);
+    useFeatureFlagEnabledMock.mockClear();
+    useFeatureFlagEnabledMock.mockImplementation(
+      (_flag: string, defaultValue?: boolean) => defaultValue ?? true,
+    );
     delete process.env.EXPO_PUBLIC_POSTHOG_KEY;
     delete process.env.EXPO_PUBLIC_POSTHOG_HOST;
   });
@@ -42,12 +50,22 @@ describe("posthog analytics", () => {
     expect(isAiPhotoImportEnabled()).toBe(true);
   });
 
+  it("isAiPhotoImportEnabled stays true while the flag is unresolved", async () => {
+    process.env.EXPO_PUBLIC_POSTHOG_KEY = "phc_test";
+    isFeatureEnabledMock.mockImplementation((_key, options) => options?.defaultValue ?? false);
+    const { initPostHog, isAiPhotoImportEnabled } = await import("./posthog");
+    initPostHog();
+    expect(isAiPhotoImportEnabled()).toBe(true);
+    expect(isFeatureEnabledMock).toHaveBeenCalledWith("ai-photo-import", { defaultValue: true });
+  });
+
   it("isAiPhotoImportEnabled respects explicit false from PostHog", async () => {
     process.env.EXPO_PUBLIC_POSTHOG_KEY = "phc_test";
     isFeatureEnabledMock.mockReturnValue(false);
     const { initPostHog, isAiPhotoImportEnabled } = await import("./posthog");
     initPostHog();
     expect(isAiPhotoImportEnabled()).toBe(false);
+    expect(isFeatureEnabledMock).toHaveBeenCalledWith("ai-photo-import", { defaultValue: true });
   });
 
   it("does not init when the project key is missing", async () => {

@@ -8,7 +8,7 @@ import {
   AI_PHOTO_IMPORT_ITEMS_FOUND,
   AI_PHOTO_IMPORT_PHOTOS_SENT,
 } from "@/src/analytics/events";
-import { captureEvent, isAiPhotoImportEnabled } from "@/src/analytics/posthog";
+import { captureEvent, useAiPhotoImportEnabled } from "@/src/analytics/posthog";
 import {
   mapImportIssuesToRowIds,
   mergeDraftRowsForImport,
@@ -54,7 +54,7 @@ export function AiPhotoImportPanel({
   disabled = false,
   onImportComplete,
 }: AiPhotoImportPanelProps) {
-  const featureEnabled = isAiPhotoImportEnabled();
+  const featureEnabled = useAiPhotoImportEnabled();
   const [status, setStatus] = useState<AiPhotoImportStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [draftRows, setDraftRows] = useState<AiPhotoDraftRow[]>([]);
