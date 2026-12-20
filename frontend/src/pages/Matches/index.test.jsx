@@ -6,6 +6,7 @@ import { MATCH_LOCATION_FILTER_NOTICE } from "../../lib/matchLocationFilter.js";
 import { TestMemoryRouter } from "../../test/router.jsx";
 
 const mockUseAuth = vi.hoisted(() => vi.fn());
+const mockUseGuestPreview = vi.hoisted(() => vi.fn());
 const mockUseTradeMatches = vi.hoisted(() => vi.fn());
 const mockGetSkuRecord = vi.hoisted(() => vi.fn());
 const mockSubscribeUserPreferences = vi.hoisted(() => vi.fn());
@@ -13,6 +14,10 @@ const mockCaptureEvent = vi.hoisted(() => vi.fn());
 
 vi.mock("../../contexts/AuthContext", () => ({
   useAuth: mockUseAuth,
+}));
+
+vi.mock("../../contexts/GuestPreviewContext.jsx", () => ({
+  useGuestPreview: mockUseGuestPreview,
 }));
 
 vi.mock("../../components/Auth/AuthGuard", () => ({
@@ -136,6 +141,7 @@ describe("MatchesPage", () => {
       user: { uid: "me", displayName: "Me", email: "me@example.com" },
       loading: false,
     });
+    mockUseGuestPreview.mockReturnValue({ isGuestPreview: false });
     mockGetSkuRecord.mockImplementation((skuId) => {
       const names = {
         "LT24-HLD-01-DUN": "Jezrien",
@@ -157,6 +163,15 @@ describe("MatchesPage", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("shows the guest matches preview when preview is active", () => {
+    mockUseAuth.mockReturnValue({ user: null, loading: false });
+    mockUseGuestPreview.mockReturnValue({ isGuestPreview: true });
+    renderMatches();
+    expect(screen.getByRole("heading", { name: "Matches" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "No reciprocal matches yet" })).toBeInTheDocument();
+    expect(mockUseTradeMatches).not.toHaveBeenCalled();
   });
 
   it("renders the hook error message including cooldown copy", () => {
