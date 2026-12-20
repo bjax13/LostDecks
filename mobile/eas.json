@@ -19,10 +19,10 @@
   },
   "submit": {
     "production": {
+      "ios": {},
       "android": {
         "track": "production"
-      },
-      "ios": {}
+      }
     }
   }
 }

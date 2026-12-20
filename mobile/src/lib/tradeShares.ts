@@ -3,7 +3,10 @@ import { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "fi
 import { buildIsoUftSkuLists } from "../collection/isoUftPost";
 import { db } from "./firebase";
 import { encodeIsoSkuList, encodeUftSkuList } from "./shareListEncoding";
+import { formatShareUpdatedAt } from "./shareUpdatedAtFormat";
 import { updateUserPreferences } from "./userPreferences";
+
+export { formatShareUpdatedAt } from "./shareUpdatedAtFormat";
 
 const SHARE_ID_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 export const SHARE_DOC_VERSION = 2;
@@ -144,43 +147,6 @@ export async function revokePublicShare({ userId, shareId }) {
 
   await setDoc(doc(db, "shares", shareId), buildShareRevokeTombstone(userId));
   await updateUserPreferences(userId, { publicShareId: deleteField() });
-}
-
-function shareUpdatedAtToDate(value) {
-  if (!value) {
-    return null;
-  }
-  if (typeof value?.toDate === "function") {
-    return value.toDate();
-  }
-  if (value instanceof Date) {
-    return value;
-  }
-  if (typeof value === "string" || typeof value === "number") {
-    const parsed = new Date(value);
-    if (!Number.isNaN(parsed.getTime())) {
-      return parsed;
-    }
-  }
-  return null;
-}
-
-export function formatShareUpdatedAt(value, formatter) {
-  const date = shareUpdatedAtToDate(value);
-  if (!date) {
-    return null;
-  }
-
-  if (formatter && typeof formatter.format === "function") {
-    return formatter.format(date);
-  }
-  if (typeof formatter === "function") {
-    return formatter(date);
-  }
-
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-    date,
-  );
 }
 
 export function isShareStale(updatedAt, nowMs = Date.now()) {

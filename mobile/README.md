@@ -70,9 +70,9 @@ Stash → **Import from photos** (or `/photo-import`) uses `expo-image-picker` p
 
 **Emulator screenshots (maintainers):** use `firebase-tools@15` with Java 21 (`npx --yes firebase-tools@15 emulators:start --only auth,firestore,functions`), `npm run seed:local:wipe`, then `node mobile/scripts/seed-emulator-share.mjs`. Point `mobile/.env` at emulator hosts (see `.env.example`). Capture script: `/opt/cursor/artifacts/capture-mobile-signed-in.mjs`.
 
-## App Store / Play (EAS)
+## Store releases (EAS Build + Submit)
 
-Store builds and CI releases are documented in **[RELEASING.md](./RELEASING.md)** (Expo account, `eas init`, `EXPO_PUBLIC_FIREBASE_*` on EAS, `EXPO_TOKEN` for GitHub Actions).
+Step-by-step setup for Apple App Store, Google Play, Expo credentials, `EXPO_TOKEN`, and the manual GitHub Actions workflow: **[RELEASING.md](./RELEASING.md)**.
 
 ## macOS / TestFlight checklist
 
@@ -80,7 +80,7 @@ Store builds and CI releases are documented in **[RELEASING.md](./RELEASING.md)*
 - [ ] Matches with Account “Include me in Matches” enabled
 - [ ] Account → enable public trade list, copy `/t/{publicShareId}`, open in app
 - [ ] Getting started pin picks → sign in → stash merge
-- [ ] EAS Build + production env if overriding Firebase
+- [ ] Follow [RELEASING.md](./RELEASING.md) for EAS Build + production Firebase env
 - [ ] App Store privacy (Firebase Auth / Firestore)
 
 ## Layout

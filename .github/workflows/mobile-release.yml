@@ -1,26 +1,26 @@
-name: Mobile EAS release
+name: Mobile release (EAS)
 
-# Manual store builds only — never on push or pull_request.
+# Manual store/preview builds only — not part of PR CI.
 on:
   workflow_dispatch:
     inputs:
       platform:
-        description: Platform to build (EAS)
+        description: Platform to build
         type: choice
+        default: all
         options:
           - all
           - ios
           - android
-        default: all
       profile:
         description: EAS build profile
         type: choice
+        default: preview
         options:
           - preview
           - production
-        default: preview
       submit:
-        description: After a production build, auto-submit to App Store / Play (production profile only)
+        description: Auto-submit after production build (production profile only)
         type: boolean
         default: false
 
@@ -29,8 +29,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  eas:
-    name: EAS build
+  eas-build:
+    name: EAS Build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -44,7 +44,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
-      - name: Install dependencies
+      - name: Install mobile dependencies
         run: npm ci
 
       - name: Typecheck
@@ -57,10 +57,8 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::EXPO_TOKEN is not configured for this repository."
-            echo "Add an Expo access token as the EXPO_TOKEN GitHub Actions secret."
-            echo "See mobile/RELEASING.md for one-time Expo / EAS setup."
+          if [ -z "${EXPO_TOKEN}" ]; then
+            echo "::error::EXPO_TOKEN is not set in repository secrets. Create an Expo access token and add it for the manual mobile release workflow. See mobile/RELEASING.md."
             exit 1
           fi
 
@@ -68,9 +66,10 @@ jobs:
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
           eas-cache: true
 
-      - name: Start EAS build
+      - name: EAS build
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
@@ -79,14 +78,18 @@ jobs:
           PROFILE="${{ inputs.profile }}"
           SUBMIT="${{ inputs.submit }}"
 
-          ARGS=(build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait)
-
-          if [ "$SUBMIT" = "true" ]; then
-            if [ "$PROFILE" != "production" ]; then
-              echo "::error::Auto-submit is only supported with profile=production."
+          EXTRA_ARGS=()
+          if [ "${SUBMIT}" = "true" ]; then
+            if [ "${PROFILE}" != "production" ]; then
+              echo "::error::submit=true requires profile=production"
               exit 1
             fi
-            ARGS+=(--auto-submit)
+            EXTRA_ARGS+=(--auto-submit)
           fi
 
-          eas "${ARGS[@]}"
+          npx eas-cli@latest build \
+            --platform "${PLATFORM}" \
+            --profile "${PROFILE}" \
+            --non-interactive \
+            --no-wait \
+            "${EXTRA_ARGS[@]}"
