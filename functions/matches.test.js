@@ -5,8 +5,10 @@ const assert = require("node:assert/strict");
 const {
   buildKeepByUserId,
   buildLanePrefsByUserId,
+  buildLocationsByUserId,
   buildMatchesForCaller,
   buildUserMatchProfile,
+  buildUserSkuFlags,
   buildUserSkuTotals,
   DEFAULT_DISCORD_CHANNEL,
   DEFAULT_MATCH_KEEP_BY_LANE,
@@ -41,6 +43,63 @@ test("buildUserSkuTotals aggregates duplicate sku documents", () => {
   assert.equal(totals.get("user-a").get("SKU-1"), 3);
   assert.equal(totals.get("user-a").has("SKU-2"), false);
   assert.equal(totals.get("user-b").get("SKU-2"), 3);
+});
+
+test("buildUserSkuTotals keeps flagged zero-quantity rows", () => {
+  const totals = buildUserSkuTotals([
+    { ownerUid: "user-a", skuId: "LT24-ELS-01-FOIL", quantity: 0, tradeFlag: "iso" },
+    { ownerUid: "user-a", skuId: "LT24-ELS-01-DUN", quantity: 0 },
+  ]);
+
+  assert.equal(totals.get("user-a").get("LT24-ELS-01-FOIL"), 0);
+  assert.equal(totals.get("user-a").has("LT24-ELS-01-DUN"), false);
+});
+
+test("ISO at keep matches a UFT copy held at keep in the same foil lane", () => {
+  const docs = [
+    { ownerUid: "collector-a", skuId: "LT24-ELS-01-FOIL", quantity: 1, tradeFlag: "iso" },
+    { ownerUid: "collector-a", skuId: "LT24-HLD-01-FOIL", quantity: 2 },
+    { ownerUid: "collector-b", skuId: "LT24-ELS-01-FOIL", quantity: 1, tradeFlag: "uft" },
+  ];
+  const keepByUserId = new Map([
+    ["collector-a", { dun: 1, foil: 1, pins: 1 }],
+    ["collector-b", { dun: 1, foil: 1, pins: 1 }],
+  ]);
+
+  const result = buildMatchesForCaller({
+    callerUid: "collector-a",
+    userSkuTotals: buildUserSkuTotals(docs),
+    userSkuFlags: buildUserSkuFlags(docs),
+    keepByUserId,
+    optedOutUserIds: new Set(),
+  });
+
+  assert.equal(result.matches.length, 1);
+  assert.equal(result.matches[0].userId, "collector-b");
+  assert.deepEqual(result.matches[0].lanes, [
+    {
+      id: "foil",
+      theyCanSend: [
+        {
+          skuId: "LT24-ELS-01-FOIL",
+          owned: 1,
+          extras: 1,
+          tradeFlags: ["uft", "iso"],
+        },
+      ],
+      youCanSend: [{ skuId: "LT24-HLD-01-FOIL", owned: 2, extras: 1 }],
+    },
+  ]);
+
+  const withoutReciprocal = docs.filter((entry) => entry.skuId !== "LT24-HLD-01-FOIL");
+  const blocked = buildMatchesForCaller({
+    callerUid: "collector-a",
+    userSkuTotals: buildUserSkuTotals(withoutReciprocal),
+    userSkuFlags: buildUserSkuFlags(withoutReciprocal),
+    keepByUserId,
+    optedOutUserIds: new Set(),
+  });
+  assert.deepEqual(blocked.matches, []);
 });
 
 test("buildUserMatchProfile tracks only extras", () => {
@@ -653,4 +712,80 @@ test("resolvePublicDisplayName never uses the Auth email", () => {
     "uid-2",
   );
   assert.equal(resolvePublicDisplayName({ email: "hidden@example.com" }), "Collector");
+});
+
+function locationMatchTotals() {
+  return new Map([
+    ["me", new Map([["LT24-ELS-01-DUN", 2]])],
+    ["utah", new Map([["LT24-HLD-01-DUN", 2]])],
+    ["texas", new Map([["LT24-ELS-02-DUN", 2]])],
+    ["country-only", new Map([["LT24-CHM-01-DUN", 2]])],
+    ["ontario", new Map([["LT24-LOP-01-DUN", 2]])],
+    ["nowhere", new Map([["LT24-ELS-04-DUN", 2]])],
+  ]);
+}
+
+function locationMap() {
+  return new Map([
+    ["me", { country: "US", region: "US-UT" }],
+    ["utah", { country: "US", region: "US-UT" }],
+    ["texas", { country: "US", region: "US-TX" }],
+    ["country-only", { country: "US", region: "" }],
+    ["ontario", { country: "CA", region: "CA-ON" }],
+    ["nowhere", { country: "", region: "" }],
+  ]);
+}
+
+function matchUserIds(result) {
+  return result.matches.map((match) => match.userId);
+}
+
+test("buildMatchesForCaller location filter is off by default and hides unset locations when on", () => {
+  const userSkuTotals = locationMatchTotals();
+  const locationsByUserId = locationMap();
+  const base = {
+    callerUid: "me",
+    userSkuTotals,
+    optedOutUserIds: new Set(),
+    locationsByUserId,
+  };
+
+  assert.deepEqual(matchUserIds(buildMatchesForCaller(base)).sort(), [
+    "country-only",
+    "nowhere",
+    "ontario",
+    "texas",
+    "utah",
+  ]);
+
+  assert.deepEqual(
+    matchUserIds(buildMatchesForCaller({ ...base, locationFilter: "country" })).sort(),
+    ["country-only", "texas", "utah"],
+  );
+
+  const stateFiltered = buildMatchesForCaller({ ...base, locationFilter: "state" });
+  assert.deepEqual(matchUserIds(stateFiltered), ["utah"]);
+  for (const match of stateFiltered.matches) {
+    assert.deepEqual(Object.keys(match).sort(), ["lanes", "userId"]);
+    assert.equal("country" in match, false);
+    assert.equal("region" in match, false);
+    assert.equal("matchCountry" in match, false);
+    assert.equal("matchRegion" in match, false);
+  }
+});
+
+test("buildLocationsByUserId keeps only short codes and drops a region from another country", () => {
+  const locations = buildLocationsByUserId(
+    new Map([
+      ["utah", { matchCountry: "us", matchRegion: "us-ut" }],
+      ["free-text", { matchCountry: "California", matchRegion: "Utah" }],
+      ["mismatch", { matchCountry: "CA", matchRegion: "US-UT" }],
+      ["blank", {}],
+    ]),
+  );
+
+  assert.deepEqual(locations.get("utah"), { country: "US", region: "US-UT" });
+  assert.deepEqual(locations.get("free-text"), { country: "", region: "" });
+  assert.deepEqual(locations.get("mismatch"), { country: "CA", region: "" });
+  assert.deepEqual(locations.get("blank"), { country: "", region: "" });
 });

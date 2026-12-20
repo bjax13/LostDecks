@@ -32,7 +32,6 @@ blocks Auth the same as a missing config.
    ```
 
    Required variables (see `src/lib/firebase.js`):
-
    - `VITE_FIREBASE_API_KEY`
    - `VITE_FIREBASE_AUTH_DOMAIN`
    - `VITE_FIREBASE_PROJECT_ID`

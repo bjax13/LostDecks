@@ -81,6 +81,33 @@ test("listAdminCollectorsHandler rejects signed-out and non-admin callers before
   assert.equal(reads, 0);
 });
 
+test("listAdminCollectorsHandler skips collection scan when directoryOnly is set", async () => {
+  let collectionReads = 0;
+  const result = await listAdminCollectorsHandler(
+    { auth: { uid: "admin", token: { admin: true } }, data: { directoryOnly: true } },
+    {
+      listAuthUsers: async () => [{ uid: "user-a", email: "a@example.com", displayName: "Ada" }],
+      listCollectionDocs: async () => {
+        collectionReads += 1;
+        return [{ ownerUid: "user-a", skuId: "LT24-HLD-01-FOIL", quantity: 2 }];
+      },
+    },
+  );
+
+  assert.equal(collectionReads, 0);
+  assert.deepEqual(result.users, [
+    {
+      uid: "user-a",
+      displayName: "Ada",
+      email: "a@example.com",
+      distinctItems: 0,
+      totalQuantity: 0,
+      dunCount: 0,
+      foilCount: 0,
+    },
+  ]);
+});
+
 test("listAdminCollectorsHandler returns sorted collector rows for an admin", async () => {
   const result = await listAdminCollectorsHandler(
     { auth: { uid: "admin", token: { admin: true } } },

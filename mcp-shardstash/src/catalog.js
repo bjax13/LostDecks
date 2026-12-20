@@ -37,7 +37,7 @@ function finishList(finishMap, cardId) {
 
 function buildIndex() {
   const dataset = loadJson("storydeck-lt24-with-skus.json");
-  const pinDataset = loadJson("chasmfriends-pins.json");
+  const pinDataset = loadJson("pins-catalog.json");
   const allSkus = [...dataset.skus, ...pinDataset.skus];
   const finishMap = finishesByCardId(allSkus);
   const skuMap = skuIdsByCardId(allSkus);

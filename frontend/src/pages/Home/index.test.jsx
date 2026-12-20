@@ -48,7 +48,7 @@ function renderHome() {
 beforeEach(() => {
   vi.clearAllMocks();
   mockUseAuth.mockReturnValue({ user: null, loading: false });
-  mockUseUserCollection.mockReturnValue({ entries: [], loading: false, error: null });
+  mockUseUserCollection.mockReturnValue({ entries: [], status: "ready", error: null });
 });
 
 describe("Home page", () => {
@@ -89,6 +89,23 @@ describe("Home page", () => {
       );
     });
 
+    it("links the hero Chasm Friend shortcut to the filtered pin review", () => {
+      renderHome();
+      const hero = screen
+        .getByRole("heading", { level: 1, name: /track your collectibles in one place/i })
+        .closest("section");
+      expect(hero).toBeTruthy();
+      const actions = within(hero).getByRole("link", { name: "Getting Started" }).parentElement;
+      const actionNames = within(actions)
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+      expect(actionNames.slice(0, 2)).toEqual(["Getting Started", "log my chasm friend pins"]);
+      expect(within(hero).getByRole("link", { name: "log my chasm friend pins" })).toHaveAttribute(
+        "href",
+        "/getting-started?pins=chasmfriends",
+      );
+    });
+
     it("links View Collectibles in hero to /collectibles", () => {
       renderHome();
       const hero = screen
@@ -124,7 +141,7 @@ describe("Home page", () => {
           { id: "e2", skuId: "LT24-ELS-01-FOIL", quantity: 1 },
           { id: "e3", skuId: "LT24-ELS-02-DUN", quantity: 1 },
         ],
-        loading: false,
+        status: "ready",
         error: null,
       });
     });
@@ -144,12 +161,23 @@ describe("Home page", () => {
       expect(within(snapshot).getByText("Pins")).toBeInTheDocument();
       expect(within(snapshot).getByText("2 / 215")).toBeInTheDocument();
       expect(within(snapshot).getByText("1 / 215")).toBeInTheDocument();
-      expect(within(snapshot).getByText("0 / 171")).toBeInTheDocument();
+      expect(within(snapshot).getByText("0 / 161")).toBeInTheDocument();
     });
 
-    it("shows Get Started as View Collection link", () => {
+    it("hides onboarding footer when the user already tracks items", () => {
       renderHome();
-      expect(screen.queryByRole("button", { name: "Get Started" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("heading", { name: "Start tracking your collection" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows onboarding footer with View Collection when signed in with no items", () => {
+      mockUseUserCollection.mockReturnValue({
+        entries: [],
+        status: "ready",
+        error: null,
+      });
+      renderHome();
       const footer = screen
         .getByRole("heading", { name: "Start tracking your collection" })
         .closest("section");
@@ -168,7 +196,11 @@ describe("Home page", () => {
       .closest("section");
     expect(section).toBeTruthy();
     const pinsTile = within(section).getByRole("link", { name: /^Pins/ });
-    expect(pinsTile).toHaveAttribute("href", "/collectibles");
+    expect(pinsTile).toHaveAttribute("href", "/collectibles?category=pins");
+    expect(within(section).getByRole("link", { name: /Story Deck Cards/ })).toHaveAttribute(
+      "href",
+      "/collectibles",
+    );
     expect(within(pinsTile).getAllByText("Pins")).toHaveLength(2);
     expect(pinDatasetMeta.setName).toBe("Pins");
     expect(within(pinsTile).getByText("Browse pins")).toBeInTheDocument();
@@ -198,11 +230,14 @@ describe("Home page", () => {
     });
     mockUseUserCollection.mockReturnValue({
       entries: [],
-      loading: true,
+      status: "loading",
       error: null,
     });
 
     renderHome();
     expect(screen.getByTestId("snapshot-loading")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Start tracking your collection" }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -1,10 +1,21 @@
 import { collection, doc, serverTimestamp, writeBatch } from "firebase/firestore";
-import { datasetSkus, getSkuRecord, toSkuId } from "../../../data/collectibles";
+import { datasetSkus, getSkuRecord, isRetiredPinId, toSkuId } from "../../../data/collectibles";
 import {
   MAX_COLLECTION_NOTES_LENGTH,
   MAX_COLLECTION_QUANTITY,
 } from "../../../lib/collectionLimits";
 import { db } from "../../../lib/firebase";
+import {
+  collectionEntryDocId,
+  ownedQuantityFromEntry,
+  resolveCollectionEntrySkuId,
+} from "./collectionEntrySku.js";
+
+export {
+  collectionEntryDocId,
+  ownedQuantityFromEntry,
+  resolveCollectionEntrySkuId,
+} from "./collectionEntrySku.js";
 
 const csvHeaders = ["skuId", "quantity", "notes"];
 
@@ -23,19 +34,6 @@ export function getStoryDeckCatalogSkus() {
   return datasetSkus.filter((sku) => !isPinSkuId(sku.skuId));
 }
 
-function normalizeQuantityValue(value) {
-  if (typeof value === "number" && Number.isFinite(value)) {
-    return Math.max(0, Math.floor(value));
-  }
-  if (typeof value === "string" && value.trim().length > 0) {
-    const parsed = Number(value.trim());
-    if (Number.isFinite(parsed)) {
-      return Math.max(0, Math.floor(parsed));
-    }
-  }
-  return 0;
-}
-
 /**
  * Group collection docs by uppercased skuId.
  * @returns {Map<string, { skuId: string, quantity: number, docs: Array<{id: string, notes?: string}> }>}
@@ -44,25 +42,22 @@ export function groupCollectionEntriesBySku(entries) {
   const grouped = new Map();
 
   for (const entry of entries ?? []) {
-    const rawSkuId = typeof entry?.skuId === "string" ? entry.skuId.trim() : "";
-    if (!rawSkuId) {
+    const key = resolveCollectionEntrySkuId(entry);
+    if (!key) {
       continue;
     }
-    const key = rawSkuId.toUpperCase();
-    const quantity = normalizeQuantityValue(
-      entry.quantity ?? entry.count ?? entry.copies ?? entry.total,
-    );
+    const quantity = ownedQuantityFromEntry(entry);
     const existing = grouped.get(key);
     if (!existing) {
       grouped.set(key, {
         skuId: key,
         quantity,
-        docs: [{ id: entry.id, notes: entry.notes }],
+        docs: [{ id: entry.id, notes: entry.notes, tradeFlag: entry.tradeFlag }],
       });
       continue;
     }
     existing.quantity += quantity;
-    existing.docs.push({ id: entry.id, notes: entry.notes });
+    existing.docs.push({ id: entry.id, notes: entry.notes, tradeFlag: entry.tradeFlag });
   }
 
   return grouped;
@@ -311,7 +306,7 @@ export async function applyBulkCollectionUpdate({
     }
 
     const skuRecord = getSkuRecord(skuId);
-    if (!skuRecord) {
+    if (!skuRecord || isRetiredPinId(skuId)) {
       issues.push({ line, message: `SKU "${skuId}" not found in catalog.` });
       return;
     }
@@ -352,6 +347,31 @@ export async function applyBulkCollectionUpdate({
     const existingDocs = existingGroup?.docs ?? [];
 
     if (normalizedQuantity === 0) {
+      const isoDoc = existingDocs.find((existingDoc) => existingDoc.tradeFlag === "iso");
+      if (isoDoc?.id) {
+        operations.push({
+          type: "set",
+          ref: doc(collectionRef, isoDoc.id),
+          data: {
+            ownerUid,
+            skuId,
+            quantity: 0,
+            tradeFlag: "iso",
+            updatedAt: serverTimestamp(),
+          },
+          merge: true,
+        });
+        updated += 1;
+        existingDocs.forEach((existingDoc) => {
+          if (!existingDoc.id || existingDoc.id === isoDoc.id) {
+            return;
+          }
+          operations.push({ type: "delete", ref: doc(collectionRef, existingDoc.id) });
+          deleted += 1;
+        });
+        return;
+      }
+
       existingDocs.forEach((existingDoc) => {
         if (!existingDoc.id) {
           return;
@@ -363,7 +383,17 @@ export async function applyBulkCollectionUpdate({
     }
 
     const keeper = existingDocs[0];
-    const docRef = keeper?.id ? doc(collectionRef, keeper.id) : doc(collectionRef);
+    let docRef;
+    if (keeper?.id) {
+      docRef = doc(collectionRef, keeper.id);
+    } else {
+      const newDocId = collectionEntryDocId(ownerUid, skuId);
+      if (!newDocId) {
+        issues.push({ line, message: "Could not resolve document id for SKU." });
+        return;
+      }
+      docRef = doc(collectionRef, newDocId);
+    }
     const payload = {
       ownerUid,
       skuId,

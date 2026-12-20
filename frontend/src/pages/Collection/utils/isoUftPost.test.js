@@ -4,10 +4,16 @@ import {
   buildIsoUftPostTree,
   buildIsoUftSkuLists,
   buildShareUrl,
+  DEFAULT_DISCORD_HEADING,
   DEFAULT_EXCLUDED_SECTION_IDS,
+  DISCORD_MESSAGE_CHAR_LIMIT,
+  escapeDiscordMarkdownContent,
   formatIsoUftPost,
+  formatIsoUftPostWithDiscordChunks,
   getDefaultExcludedIds,
   SHORTHAND_STORY_PREFIX,
+  splitDiscordIsoUftPost,
+  splitDiscordPostSegments,
 } from "./isoUftPost.js";
 
 const collectiblesState = vi.hoisted(() => ({
@@ -152,6 +158,30 @@ describe("isoUftPost", () => {
     expect(uftBlock).toMatch(/Chasm Dun: 2\b/);
     expect(uftBlock).not.toMatch(/Chasm Dun:.*\b1\b/);
     expect(uftBlock).not.toMatch(/Chasm Dun:.*\b3\b/);
+  });
+
+  it("includes flagged finishes once, even when keep counts would skip them", () => {
+    collectiblesState.skus = [
+      { skuId: "chm-01-dun", cardId: "c-chm-01", finish: "DUN" },
+      { skuId: "chm-01-foil", cardId: "c-chm-01", finish: "FOIL" },
+      { skuId: "chm-02-dun", cardId: "c-chm-02", finish: "DUN" },
+    ];
+    collectiblesState.cardById = {
+      "c-chm-01": { category: "story", number: 1, storyTitle: "Chasm" },
+      "c-chm-02": { category: "story", number: 2, storyTitle: "Chasm" },
+    };
+
+    const { text } = buildIsoUftPost([
+      { skuId: "chm-01-dun", quantity: 1, tradeFlag: "iso" },
+      { skuId: "chm-01-foil", quantity: 1, tradeFlag: "uft" },
+      { skuId: "chm-02-dun", quantity: 0, tradeFlag: "iso" },
+    ]);
+
+    const [isoBlock, uftBlock] = text.split("UFT:");
+    expect(isoBlock).toMatch(/Chasm Dun: 1, 2\b/);
+    expect(isoBlock.match(/\b1\b/g)).toHaveLength(1);
+    expect(uftBlock).toMatch(/Chasm Foils: 1\b/);
+    expect(uftBlock.match(/\b1\b/g)).toHaveLength(1);
   });
 
   it("omits other finishes of an owned card from ISO once that finish group is started", () => {
@@ -384,6 +414,215 @@ describe("isoUftPost", () => {
     const uftSectionIds = tree[1].children.map((section) => section.id);
     expect(uftSectionIds).toContain("uft:story-dun");
     expect(uftSectionIds).not.toContain("uft:story-foils");
+  });
+
+  it("formats Discord markdown with heading, bold mode labels, bullets, and masked footer link", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-19T12:00:00Z"));
+
+    const { tree } = buildIsoUftPostTree(entries);
+    const text = formatIsoUftPost(tree, new Set(), {
+      outputFormat: "discord",
+      footerUrl: buildShareUrl({ shareId: "abc123" }),
+    });
+
+    expect(text).toMatch(/^## My ShardStash trade list/);
+    expect(text).toContain("**ISO** (looking for)");
+    expect(text).toContain("**UFT** (up for trade)");
+    expect(text).toContain("- Alpha Foils: 9");
+    expect(text).toContain("-# Updated Nov 19, 2026 · [ShardStash]");
+    expect(text).toContain("/t/abc123");
+    expect(text).not.toContain("Trade with me on ShardStash:");
+
+    vi.useRealTimers();
+  });
+
+  it("keeps plain-text output unchanged when outputFormat is omitted", () => {
+    const { tree } = buildIsoUftPostTree(entries);
+    const text = formatIsoUftPost(tree);
+
+    expect(text).toContain("ISO:");
+    expect(text).toContain("UFT:");
+    expect(text).not.toContain("## ");
+    expect(text).not.toContain("**ISO**");
+  });
+
+  it("splits Discord posts at bullet boundaries under the character limit", () => {
+    const bullets = [];
+    for (let i = 0; i < 120; i += 1) {
+      bullets.push({
+        kind: "bullet",
+        modeId: i % 2 === 0 ? "iso" : "uft",
+        text: `- Story Foils: Alpha ${i}, ${i + 1}, ${i + 2}`,
+      });
+    }
+
+    const segments = [
+      { kind: "heading", text: `## ${DEFAULT_DISCORD_HEADING}` },
+      { kind: "modeHeader", modeId: "iso", text: "**ISO** (looking for)" },
+      ...bullets.filter((bullet) => bullet.modeId === "iso"),
+      { kind: "spacer" },
+      { kind: "modeHeader", modeId: "uft", text: "**UFT** (up for trade)" },
+      ...bullets.filter((bullet) => bullet.modeId === "uft"),
+      {
+        kind: "footer",
+        text: "-# Updated Nov 19, 2026 · [ShardStash](https://shardstash.web.app/getting-started)",
+      },
+    ];
+
+    const { chunks, exceedsLimit } = splitDiscordPostSegments(segments, {
+      limit: DISCORD_MESSAGE_CHAR_LIMIT,
+    });
+
+    expect(exceedsLimit).toBe(true);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) {
+      expect(chunk.length).toBeLessThanOrEqual(DISCORD_MESSAGE_CHAR_LIMIT);
+    }
+    expect(chunks[0]).toMatch(/\(1\/\d+\)/);
+    expect(chunks.at(-1)).toContain("[ShardStash]");
+  });
+
+  it("formatIsoUftPostWithDiscordChunks returns a single chunk when under the limit", () => {
+    const { chunks, exceedsLimit } = formatIsoUftPostWithDiscordChunks(
+      buildIsoUftPostTree(entries).tree,
+    );
+    expect(exceedsLimit).toBe(false);
+    expect(chunks).toHaveLength(1);
+  });
+
+  it("escapes Discord markdown special characters in catalog lines only", () => {
+    expect(escapeDiscordMarkdownContent("pins *bold* _x_ ~y~ `z` | #>[\\]")).toBe(
+      "pins \\*bold\\* \\_x\\_ \\~y\\~ \\`z\\` \\| \\#\\>\\[\\\\\\]",
+    );
+
+    collectiblesState.skus = [{ skuId: "uft-ns", cardId: "c-uft-ns", finish: "FOIL" }];
+    collectiblesState.cardById = {
+      "c-uft-ns": {
+        category: "nonsense",
+        number: 1,
+        detail: "variant: *Star*",
+        storyTitle: "Zeta",
+      },
+    };
+
+    const owned = [{ skuId: "owned-sf", quantity: 1 }];
+    collectiblesState.skus.unshift({ skuId: "owned-sf", cardId: "c-owned", finish: "FOIL" });
+    collectiblesState.cardById["c-owned"] = {
+      category: "story",
+      number: 1,
+      storyTitle: "Alpha",
+    };
+
+    const { tree } = buildIsoUftPostTree([...owned, { skuId: "uft-ns", quantity: 2 }]);
+    const discordText = formatIsoUftPost(tree, new Set(), { outputFormat: "discord" });
+    const plainText = formatIsoUftPost(tree, new Set(), { outputFormat: "plain" });
+
+    expect(discordText).toContain("\\*Star\\*");
+    expect(plainText).toContain("*Star*");
+    expect(plainText).not.toContain("\\*Star\\*");
+  });
+
+  it("keeps an oversized single bullet intact with heading, labels, and footer", () => {
+    const payload = "x".repeat(2400);
+    const bulletText = `- Alpha Foils: ${payload}`;
+    const segments = [
+      { kind: "heading", text: `## ${DEFAULT_DISCORD_HEADING}` },
+      { kind: "modeHeader", modeId: "iso", text: "**ISO** (looking for)" },
+      { kind: "bullet", modeId: "iso", text: bulletText },
+      {
+        kind: "footer",
+        text: "-# [ShardStash](https://shardstash.web.app)",
+      },
+    ];
+
+    const { chunks, hasOversizedChunk } = splitDiscordPostSegments(segments, { limit: 2000 });
+    expect(chunks).toHaveLength(1);
+    expect(hasOversizedChunk).toBe(true);
+    expect(chunks[0]).toMatch(/^## /);
+    expect(chunks[0]).toContain("**ISO** (looking for)");
+    expect(chunks[0]).toContain(payload);
+    expect(chunks[0]).toContain("[ShardStash]");
+    expect(chunks[0].length).toBeGreaterThan(2000);
+  });
+
+  it("preserves one short bullet with wrappers when the combined chunk exceeds the limit", () => {
+    const segments = [
+      { kind: "heading", text: `## ${DEFAULT_DISCORD_HEADING}` },
+      { kind: "modeHeader", modeId: "iso", text: "**ISO** (looking for)" },
+      { kind: "bullet", modeId: "iso", text: "- Alpha Foils: 9" },
+      {
+        kind: "footer",
+        text: `-# Updated · [ShardStash](${"https://shardstash.web.app/".repeat(80)})`,
+      },
+    ];
+
+    const { chunks, hasOversizedChunk } = splitDiscordPostSegments(segments, { limit: 120 });
+    expect(chunks).toHaveLength(1);
+    expect(hasOversizedChunk).toBe(true);
+    expect(chunks[0]).toContain("- Alpha Foils: 9");
+    expect(chunks[0]).toContain("**ISO**");
+    expect(chunks[0]).toContain("[ShardStash]");
+  });
+
+  it("returns a single chunk for over-limit posts with no bullet lines", () => {
+    const body = `## ${DEFAULT_DISCORD_HEADING}\n\n**ISO** (looking for)\nNone needed yet.`;
+    const { chunks, hasOversizedChunk } = splitDiscordIsoUftPost(body, { limit: 20 });
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toBe(body);
+    expect(hasOversizedChunk).toBe(true);
+
+    const longHeading = `## ${"title ".repeat(400)}`;
+    const { chunks: segmentChunks } = splitDiscordPostSegments(
+      [
+        { kind: "heading", text: longHeading },
+        { kind: "modeHeader", modeId: "iso", text: "**ISO** (looking for)" },
+      ],
+      { limit: 50 },
+    );
+    expect(segmentChunks).toHaveLength(1);
+    expect(segmentChunks[0]).toContain(longHeading);
+  });
+
+  it("puts the footer only on the last split part", () => {
+    const bullets = Array.from({ length: 40 }, (_, i) => ({
+      kind: "bullet",
+      modeId: "iso",
+      text: `- Alpha Foils: ${i}, ${i + 1}, ${i + 2}`,
+    }));
+
+    const { chunks } = splitDiscordPostSegments(
+      [
+        { kind: "heading", text: `## ${DEFAULT_DISCORD_HEADING}` },
+        { kind: "modeHeader", modeId: "iso", text: "**ISO** (looking for)" },
+        ...bullets,
+        { kind: "footer", text: "-# [ShardStash](https://example.test)" },
+      ],
+      { limit: 400 },
+    );
+
+    expect(chunks.length).toBeGreaterThan(1);
+    for (let i = 0; i < chunks.length - 1; i += 1) {
+      expect(chunks[i]).not.toContain("[ShardStash]");
+    }
+    expect(chunks.at(-1)).toContain("[ShardStash]");
+  });
+
+  it("splitDiscordIsoUftPost honors item boundaries from rendered markdown", () => {
+    const longBody = [
+      "## My ShardStash trade list",
+      "",
+      "**ISO** (looking for)",
+      ...Array.from({ length: 80 }, (_, i) => `- Alpha Foils: ${i}, ${i + 1}, ${i + 2}`),
+    ].join("\n");
+
+    const { chunks, exceedsLimit } = splitDiscordIsoUftPost(longBody, { limit: 500 });
+    expect(exceedsLimit).toBe(true);
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const chunk of chunks) {
+      expect(chunk.length).toBeLessThanOrEqual(500);
+      expect(chunk).toMatch(/^## /);
+    }
   });
 
   it("buildIsoUftSkuLists returns ISO sku ids and UFT quantity extras", () => {

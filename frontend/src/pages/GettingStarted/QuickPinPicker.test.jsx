@@ -89,6 +89,7 @@ describe("QuickPinPicker", () => {
     render(
       <QuickPinPicker
         isSignedIn
+        collectionReady
         entries={[
           { skuId: "PIN-CF-01", quantity: 1 },
           { skuId: "PIN-CF-02", quantity: 4 },
@@ -98,6 +99,32 @@ describe("QuickPinPicker", () => {
     );
 
     expect(screen.getByText(/2 marked Have/i)).toBeInTheDocument();
+  });
+
+  it("prefills when the catalog sku lives only on the Firestore document id", () => {
+    render(
+      <QuickPinPicker
+        isSignedIn
+        collectionReady
+        entries={[{ id: "PIN-CF-01", quantity: 1 }]}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/1 marked Have/i)).toBeInTheDocument();
+  });
+
+  it("waits for collection ready before hydrating signed-in picks", () => {
+    const entries = [{ id: "PIN-CF-01", quantity: 1 }];
+    const { rerender } = render(
+      <QuickPinPicker isSignedIn collectionReady={false} entries={entries} onSubmit={vi.fn()} />,
+    );
+
+    expect(screen.getByText(/0 marked Have/i)).toBeInTheDocument();
+
+    rerender(<QuickPinPicker isSignedIn collectionReady entries={entries} onSubmit={vi.fn()} />);
+
+    expect(screen.getByText(/1 marked Have/i)).toBeInTheDocument();
   });
 
   it("seeds quantities and expands only partially filled series from have= prefill", async () => {
@@ -153,6 +180,7 @@ describe("QuickPinPicker", () => {
     render(
       <QuickPinPicker
         isSignedIn
+        collectionReady
         prefill={prefill}
         entries={[
           { skuId: "PIN-CF-01", quantity: 1 },
@@ -177,6 +205,7 @@ describe("QuickPinPicker", () => {
     render(
       <QuickPinPicker
         isSignedIn
+        collectionReady
         prefill={prefill}
         entries={[
           { skuId: "PIN-CF-01", quantity: 1 },
@@ -200,6 +229,57 @@ describe("QuickPinPicker", () => {
     expect(haveAll).toHaveClass("is-active");
   });
 
+  it("keeps an explicit local Need when collection hydrates after loading", async () => {
+    const chasmSkuIds = ["PIN-CF-01", "PIN-CF-02", "PIN-CF-03", "PIN-CF-04", "PIN-CF-05"];
+    const prefill = decodeHavePrefill("PIN-CF-01", {
+      catalogSkuIds: chasmSkuIds,
+      seriesList: [{ id: "pins:ChasmFriends", skuIds: chasmSkuIds }],
+    });
+    const entries = [
+      { skuId: "PIN-CF-01", quantity: 1 },
+      { skuId: "PIN-CF-02", quantity: 1 },
+    ];
+
+    const { rerender } = render(
+      <QuickPinPicker
+        isSignedIn
+        collectionLoading
+        prefill={prefill}
+        entries={entries}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByPlaceholderText(/Search pins or series/i), "Shredhead");
+    const pinRow = screen.getByText("Shredhead").closest("li");
+    const modes = within(pinRow).getByRole("group", { name: /Shredhead ownership/i });
+    await user.click(within(modes).getByRole("button", { name: "Need" }));
+    expect(within(modes).getByRole("button", { name: "Need" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    rerender(
+      <QuickPinPicker
+        isSignedIn
+        collectionLoading={false}
+        collectionReady
+        prefill={prefill}
+        entries={entries}
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByPlaceholderText(/Search pins or series/i)).toHaveValue("Shredhead");
+    const pinRowAfter = screen.getByText("Shredhead").closest("li");
+    const modesAfter = within(pinRowAfter).getByRole("group", { name: /Shredhead ownership/i });
+    expect(within(modesAfter).getByRole("button", { name: "Need" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText(/1 marked Have/i)).toBeInTheDocument();
+  });
+
   it("keeps a series expanded when hydrate leaves it only partially Have", () => {
     const chasmSkuIds = ["PIN-CF-01", "PIN-CF-02", "PIN-CF-03", "PIN-CF-04", "PIN-CF-05"];
     const prefill = decodeHavePrefill("PIN-CF-01:2", {
@@ -210,6 +290,7 @@ describe("QuickPinPicker", () => {
     render(
       <QuickPinPicker
         isSignedIn
+        collectionReady
         prefill={prefill}
         entries={[
           { skuId: "PIN-CF-01", quantity: 1 },

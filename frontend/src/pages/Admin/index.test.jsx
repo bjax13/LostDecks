@@ -1,6 +1,55 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
+
+vi.mock("./reports/useCollectionDepthReport", () => ({
+  useCollectionDepthReport: () => ({
+    rows: [],
+    catalog: { totalCardSkus: 0, totalPinSkus: 0, totalCatalogSkus: 0 },
+    excludedCount: 0,
+    histogram: [],
+    loading: false,
+    refreshing: false,
+    loadError: null,
+    refresh: vi.fn(),
+    filterAndSortRows: () => [],
+  }),
+}));
+
+vi.mock("./reports/useGlobalIsoReport", () => ({
+  useGlobalIsoReport: () => ({
+    rows: [],
+    excludedUids: [],
+    loading: false,
+    isoError: null,
+    configSyncError: null,
+    configBusy: false,
+    displayNameForSku: (skuId) => skuId,
+    filterAndSortRows: () => [],
+    refreshing: false,
+    refresh: vi.fn(),
+    excludeAccount: vi.fn(),
+    unexcludeAccount: vi.fn(),
+  }),
+}));
+
+vi.mock("./reports/useGrowthReport", () => ({
+  useGrowthReport: () => ({
+    report: {
+      weeklySignups: [],
+      active7Day: 0,
+      active30Day: 0,
+      totalAccounts: 0,
+      accountsWithSignup: 0,
+      referenceMs: Date.now(),
+    },
+    loading: false,
+    refreshing: false,
+    error: null,
+    refresh: vi.fn(),
+  }),
+}));
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TestMemoryRouter } from "../../test/router.jsx";
 import AdminPage from "./index.jsx";
@@ -49,8 +98,7 @@ function renderAdmin(path = "/admin") {
   return render(
     <TestMemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/admin" element={<AdminPage />} />
-        <Route path="/admin/:uid" element={<AdminPage />} />
+        <Route path="/admin/*" element={<AdminPage />} />
         <Route path="/auth/login" element={<h1>Sign in</h1>} />
         <Route path="/collectibles/:cardId/:skuId" element={<h1>Card editor</h1>} />
       </Routes>
@@ -67,7 +115,7 @@ beforeEach(() => {
     isAdmin: true,
     adminLoading: false,
   });
-  mockUseUserCollection.mockReturnValue({ entries: [], loading: false, error: null });
+  mockUseUserCollection.mockReturnValue({ entries: [], status: "ready", error: null });
   mockHttpsCallable.mockReturnValue(async () => ({ data: { users: COLLECTORS } }));
 });
 
@@ -143,7 +191,7 @@ describe("AdminPage", () => {
     const user = userEvent.setup();
     mockUseUserCollection.mockImplementation((ownerUid) => {
       if (ownerUid !== "user-a") {
-        return { entries: [], loading: false, error: null };
+        return { entries: [], status: "ready", error: null };
       }
       return {
         entries: [
@@ -155,7 +203,7 @@ describe("AdminPage", () => {
             updatedAt: null,
           },
         ],
-        loading: false,
+        status: "ready",
         error: null,
       };
     });
@@ -183,12 +231,43 @@ describe("AdminPage", () => {
   it("reports a collection load failure for the selected user", async () => {
     mockUseUserCollection.mockReturnValue({
       entries: [],
-      loading: false,
+      status: "error",
       error: new Error("missing"),
     });
     renderAdmin("/admin/user-a");
     expect(await screen.findByText(/Failed to load this collection\. missing/)).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Ada" })).toBeInTheDocument();
+  });
+
+  it("lists site reports from the admin nav", async () => {
+    const user = userEvent.setup();
+    renderAdmin();
+    await user.click(screen.getByRole("link", { name: "Reports" }));
+    expect(screen.getByRole("heading", { name: "Reports" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Global In Search Of/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/iso",
+    );
+    expect(screen.getByRole("link", { name: /Collection depth/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/collection-depth",
+    );
+    expect(screen.getByRole("link", { name: /Growth.*Weekly new signups/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/growth",
+    );
+    expect(screen.getByRole("link", { name: /Imports \(CSV & AI photo\)/i })).toHaveAttribute(
+      "href",
+      "/admin/reports/imports",
+    );
+  });
+
+  it("requests directory-only collectors for the collection depth report", async () => {
+    const invoke = vi.fn().mockResolvedValue({ data: { users: COLLECTORS } });
+    mockHttpsCallable.mockReturnValue(invoke);
+    renderAdmin("/admin/reports/collection-depth");
+    expect(await screen.findByRole("heading", { name: "Collection depth" })).toBeInTheDocument();
+    expect(invoke).toHaveBeenCalledWith({ directoryOnly: true });
   });
 
   it("explains when Firebase is not configured", async () => {

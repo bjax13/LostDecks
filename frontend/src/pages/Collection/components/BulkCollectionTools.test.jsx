@@ -19,6 +19,27 @@ vi.mock("../utils/bulkImport", () => ({
 
 vi.mock("../../../analytics/posthog.js", () => ({
   captureEvent: (...args) => mockCaptureEvent(...args),
+  isAiPhotoImportEnabled: () => true,
+}));
+
+vi.mock("./AiPhotoImportPanel.jsx", () => ({
+  default: () => null,
+}));
+
+vi.mock("../../../contexts/AuthContext.jsx", () => ({
+  useAuth: () => ({
+    user: { uid: "user-abc", displayName: "Tester", email: "test@example.com" },
+  }),
+}));
+
+vi.mock("../../../hooks/useTradeShare.js", () => ({
+  useTradeShare: () => ({
+    busy: false,
+    error: null,
+    enableShare: vi.fn(),
+    refreshShare: vi.fn(),
+    revokeShare: vi.fn(),
+  }),
 }));
 
 const collectiblesState = vi.hoisted(() => ({
@@ -405,7 +426,7 @@ describe("BulkCollectionTools", () => {
 
     const preview = getPostDialog().querySelector(".collection-bulk-post-modal__preview");
     expect(preview).toHaveTextContent(/Elsecaller Foils: E40/);
-    expect(preview).toHaveTextContent(/Trade with me on ShardStash:/);
+    expect(preview).toHaveTextContent(/\[ShardStash\]/);
     expect(preview).toHaveTextContent(/utm_source=share/);
   });
 
@@ -713,10 +734,9 @@ describe("BulkCollectionTools", () => {
 
     expect(writeText).toHaveBeenCalledTimes(1);
     const copied = writeText.mock.calls[0][0];
-    expect(copied).toContain("ISO:");
-    expect(copied).toContain("Story Foils:");
-    expect(copied).toMatch(/9\b/);
-    expect(copied).toContain("UFT:");
+    expect(copied).toContain("**ISO** (looking for)");
+    expect(copied).toMatch(/- Alpha Foils: 9/);
+    expect(copied).toContain("**UFT** (up for trade)");
     expect(copied).toContain("10");
     expect(copied).toMatch(/7\s+Sparkle/);
     expect(copied).toMatch(/\b8\b/);
@@ -826,9 +846,9 @@ describe("BulkCollectionTools", () => {
     await user.click(screen.getByRole("button", { name: /copy to clipboard/i }));
 
     const copied = writeText.mock.calls[0][0];
-    expect(copied).not.toContain("ISO:");
-    expect(copied).toContain("UFT:");
-    expect(copied).toMatch(/Zeta Foils: 10/);
+    expect(copied).not.toContain("**ISO**");
+    expect(copied).toContain("**UFT** (up for trade)");
+    expect(copied).toMatch(/- Zeta Foils: 10/);
   });
 
   it("does not open ISO/UFT post modal while a CSV upload is still processing", async () => {
@@ -865,6 +885,56 @@ describe("BulkCollectionTools", () => {
     await waitFor(() => {
       expect(screen.queryByText(/uploading/i)).not.toBeInTheDocument();
     });
+  });
+
+  it("shows Discord over-limit warning, per-part copy buttons, and closes only after the last part", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Reflect.deleteProperty(globalThis.navigator, "clipboard");
+    Object.defineProperty(globalThis.navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+      writable: true,
+    });
+
+    localStorage.setItem(
+      "isoUftPostPrefs",
+      JSON.stringify({ format: "classic", includeLink: true }),
+    );
+    collectiblesState.stories = Array.from({ length: 150 }, (_, i) => ({ title: `Story${i}` }));
+    collectiblesState.skus = Array.from({ length: 150 }, (_, i) => ({
+      skuId: `uft-foil-${i}`,
+      cardId: `c-uft-${i}`,
+      finish: "FOIL",
+    }));
+    collectiblesState.cardById = Object.fromEntries(
+      Array.from({ length: 150 }, (_, i) => [
+        `c-uft-${i}`,
+        { category: "story", number: i + 1, storyTitle: `Story${i}` },
+      ]),
+    );
+    const entries = collectiblesState.skus.map((sku) => ({
+      skuId: sku.skuId,
+      quantity: 3,
+    }));
+
+    render(<BulkCollectionTools ownerUid={ownerUid} entries={entries} />);
+    await openPostModal(user);
+
+    expect(screen.getByText(/longer than Discord/i)).toBeInTheDocument();
+    const partButtons = screen.getAllByRole("button", { name: /copy part \d+/i });
+    expect(partButtons.length).toBeGreaterThan(1);
+    expect(screen.queryByRole("button", { name: /copy to clipboard/i })).not.toBeInTheDocument();
+
+    await user.click(partButtons[0]);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(getPostDialog()).toBeInTheDocument();
+
+    await user.click(partButtons[partButtons.length - 1]);
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByRole("dialog", { name: /iso\/uft post preview/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("does not open ISO/UFT post modal when disabled", () => {

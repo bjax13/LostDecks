@@ -2,13 +2,20 @@ const admin = require("firebase-admin");
 const { logger } = require("firebase-functions");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 const { listAdminCollectorsHandler } = require("./adminCollections");
+const { getAdminActivationReportHandler } = require("./adminActivationReport");
+const { getAdminGrowthReportHandler } = require("./adminGrowthReport");
+const { getAdminRetentionCohortsHandler } = require("./retentionCohorts");
+const { getAdminTradeMatchesReportHandler } = require("./adminTradeMatchesReport");
 const { deleteMyAccount, __test: deleteAccountTest } = require("./deleteAccount");
 const {
   buildKeepByUserId,
   buildLanePrefsByUserId,
+  buildLocationsByUserId,
   buildMatchesForCaller,
+  buildUserSkuFlags,
   buildUserSkuTotals,
   DEFAULT_MATCH_PAGE_SIZE,
+  normalizeLocationFilter,
   normalizeMatchCursor,
   normalizeMatchPageSize,
   paginateMatches,
@@ -16,6 +23,9 @@ const {
   resolvePublicDisplayName,
 } = require("./matches");
 const { enforceCallCooldown } = require("./rateLimit");
+const { analyzeCollectionPhotos } = require("./aiPhotoImport");
+const { getAdminImportsReportHandler } = require("./adminImportsReport");
+const { renderShareMeta } = require("./shareMeta");
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -92,6 +102,7 @@ exports.getTradeMatches = onCall(
         defaultSize: DEFAULT_MATCH_PAGE_SIZE,
       });
       const cursor = normalizeMatchCursor(request.data?.cursor);
+      const locationFilter = normalizeLocationFilter(request.data?.locationFilter);
 
       const db = admin.firestore();
       await enforceCallCooldown(db, callerUid);
@@ -102,6 +113,7 @@ exports.getTradeMatches = onCall(
 
       const collectionDocs = collectionsSnapshot.docs.map((snapshot) => snapshot.data());
       const userSkuTotals = buildUserSkuTotals(collectionDocs);
+      const userSkuFlags = buildUserSkuFlags(collectionDocs);
       const optedOutUserIds = new Set(
         optedOutSnapshot.docs.map((snapshot) => uidOrEmpty(snapshot.id)).filter(Boolean),
       );
@@ -109,6 +121,7 @@ exports.getTradeMatches = onCall(
       const preferencesByUserId = await loadPreferencesByUserId(db, preferenceUserIds);
       const lanePrefsByUserId = buildLanePrefsByUserId(preferencesByUserId);
       const keepByUserId = buildKeepByUserId(preferencesByUserId);
+      const locationsByUserId = buildLocationsByUserId(preferencesByUserId);
 
       const { isCallerOptedOut, matches } = buildMatchesForCaller({
         callerUid,
@@ -116,6 +129,9 @@ exports.getTradeMatches = onCall(
         optedOutUserIds,
         lanePrefsByUserId,
         keepByUserId,
+        userSkuFlags,
+        locationFilter,
+        locationsByUserId,
       });
 
       if (isCallerOptedOut) {
@@ -143,6 +159,7 @@ exports.getTradeMatches = onCall(
           trueEmail: profile.email,
         });
 
+        // Location stays on the owner's userPreferences doc. Do not add it here.
         return {
           userId: match.userId,
           displayName: profile.displayName,
@@ -178,7 +195,70 @@ exports.listAdminCollectors = onCall(
   (request) => listAdminCollectorsHandler(request),
 );
 
+exports.getAdminActivationReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  (request) => getAdminActivationReportHandler(request),
+);
+
+exports.getAdminGrowthReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  (request) => getAdminGrowthReportHandler(request),
+);
+
+exports.getAdminRetentionCohorts = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  (request) => getAdminRetentionCohortsHandler(request),
+);
+
+exports.getAdminTradeMatchesReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 120,
+  },
+  async (request) => {
+    try {
+      return await getAdminTradeMatchesReportHandler(request);
+    } catch (err) {
+      if (err instanceof HttpsError) {
+        throw err;
+      }
+      logger.error("getAdminTradeMatchesReport failed", {
+        uid: uidOrEmpty(request.auth?.uid),
+        err,
+      });
+      throw new HttpsError(
+        "internal",
+        "Could not load the trade matches report. Please try again.",
+      );
+    }
+  },
+);
+
+exports.getAdminImportsReport = onCall(
+  {
+    enforceAppCheck: ENFORCE_APP_CHECK,
+    maxInstances: 2,
+    timeoutSeconds: 30,
+  },
+  (request) => getAdminImportsReportHandler(request),
+);
+
 exports.deleteMyAccount = deleteMyAccount;
+exports.analyzeCollectionPhotos = analyzeCollectionPhotos;
+exports.renderShareMeta = renderShareMeta;
 
 exports.__test = {
   loadPreferencesByUserId,

@@ -1,5 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
-import { emptyHavePrefill } from "../../lib/havePrefill.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { emptyHavePrefill, mergeHydrationQuantities } from "../../lib/havePrefill.js";
+import {
+  ownedQuantityFromEntry,
+  resolveCollectionEntrySkuId,
+} from "../Collection/utils/collectionEntrySku.js";
 import { gettingStartedTree } from "./gettingStartedCatalog";
 import "./QuickPinPicker.css";
 
@@ -35,10 +39,9 @@ function buildSeriesFromTree(tree = gettingStartedTree) {
 function quantitiesFromEntries(entries, pinSkuIds) {
   const bySku = new Map();
   for (const entry of entries ?? []) {
-    const skuId = typeof entry?.skuId === "string" ? entry.skuId.trim().toUpperCase() : "";
+    const skuId = resolveCollectionEntrySkuId(entry);
     if (!skuId || !pinSkuIds.has(skuId)) continue;
-    const raw = entry.quantity ?? entry.count ?? entry.copies ?? entry.total;
-    const qty = typeof raw === "number" && Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
+    const qty = ownedQuantityFromEntry(entry);
     bySku.set(skuId, (bySku.get(skuId) ?? 0) + qty);
   }
   const quantities = {};
@@ -86,6 +89,7 @@ function partialHaveSeriesIds(seriesList, quantities) {
 export default function QuickPinPicker({
   entries = [],
   collectionLoading = false,
+  collectionReady = false,
   saving = false,
   error = null,
   isSignedIn = false,
@@ -107,27 +111,25 @@ export default function QuickPinPicker({
   const [search, setSearch] = useState("");
   const [expandedSeries, setExpandedSeries] = useState(() => new Set(prefill.expandedSeriesIds));
   const [hydratedFromCollection, setHydratedFromCollection] = useState(false);
+  const userTouchedSkuIdsRef = useRef(new Set());
 
   useEffect(() => {
-    if (collectionLoading || hydratedFromCollection || !isSignedIn) {
+    if (!collectionReady || hydratedFromCollection || !isSignedIn) {
       return;
     }
-    // Prefill expansion was seed-only; recompute after raiseMerge so a series
-    // that became fully Have (or fully Need) collapses.
-    const merged = prefill.raiseMerge(quantities, quantitiesFromEntries(entries, allPinSkuIds));
-    setQuantities(merged);
-    setExpandedSeries(new Set(partialHaveSeriesIds(seriesList, merged)));
+    // Prefill expansion was seed-only; recompute after merge so a series
+    // that became fully Have (or fully Need) collapses. Explicit local picks win.
+    setQuantities((prev) => {
+      const merged = mergeHydrationQuantities(
+        prev,
+        quantitiesFromEntries(entries, allPinSkuIds),
+        userTouchedSkuIdsRef.current,
+      );
+      setExpandedSeries(new Set(partialHaveSeriesIds(seriesList, merged)));
+      return merged;
+    });
     setHydratedFromCollection(true);
-  }, [
-    allPinSkuIds,
-    collectionLoading,
-    entries,
-    hydratedFromCollection,
-    isSignedIn,
-    prefill,
-    quantities,
-    seriesList,
-  ]);
+  }, [allPinSkuIds, collectionReady, entries, hydratedFromCollection, isSignedIn, seriesList]);
 
   const normalizedSearch = search.trim().toLowerCase();
 
@@ -161,11 +163,15 @@ export default function QuickPinPicker({
   }, [expandedSeries, normalizedSearch, visibleSeries]);
 
   const setPinQuantity = (skuId, nextQty) => {
+    userTouchedSkuIdsRef.current.add(skuId);
     const clamped = Math.max(0, Math.min(MAX_QTY, Math.floor(nextQty)));
     setQuantities((prev) => ({ ...prev, [skuId]: clamped }));
   };
 
   const setSeriesQuantities = (series, qty) => {
+    for (const pin of series.pins) {
+      userTouchedSkuIdsRef.current.add(pin.skuId);
+    }
     setQuantities((prev) => {
       const next = { ...prev };
       for (const pin of series.pins) {

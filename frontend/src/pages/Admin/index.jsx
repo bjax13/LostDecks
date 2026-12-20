@@ -1,20 +1,35 @@
 import { httpsCallable } from "firebase/functions";
-import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import * as firebaseClient from "../../lib/firebase";
 import { CollectionSummary, CollectionTable } from "../Collection/collectionPresentation.jsx";
 import { buildCollectionSummary, decorateCollectionEntries } from "../Collection/collectionSummary";
 import { useUserCollection } from "../Collection/hooks/useUserCollection";
 import "../Collection/Collection.css";
+import { AdminNav } from "./AdminNav";
 import "./Admin.css";
+import { ActivationReport } from "./reports/ActivationReport";
+import { AdminReportsIndex } from "./reports/AdminReportsIndex";
+import { CollectionDepthReport } from "./reports/CollectionDepthReport";
+import { DataQualityReport } from "./reports/DataQualityReport";
+import { GlobalIsoReport } from "./reports/GlobalIsoReport";
+import { GrowthReport } from "./reports/GrowthReport";
+import { ImportsReport } from "./reports/ImportsReport";
+import { OwnedVsWantedReport } from "./reports/OwnedVsWantedReport";
+import { RetentionCohortsReport } from "./reports/RetentionCohortsReport";
+import { TradeMatchesReport } from "./reports/TradeMatchesReport";
 
-function useAdminCollectors(enabled) {
+function useAdminCollectors(enabled, options = {}) {
+  const directoryOnly = options.directoryOnly === true;
+  const [reloadToken, setReloadToken] = useState(0);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(Boolean(enabled));
   const [error, setError] = useState(null);
+  const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
   useEffect(() => {
+    void reloadToken;
     if (!enabled) {
       setUsers([]);
       setLoading(false);
@@ -33,7 +48,8 @@ function useAdminCollectors(enabled) {
     setLoading(true);
     setError(null);
     const callable = httpsCallable(firebaseClient.functions, "listAdminCollectors");
-    callable()
+    const payload = directoryOnly ? { directoryOnly: true } : {};
+    callable(payload)
       .then((result) => {
         if (cancelled) {
           return;
@@ -54,9 +70,9 @@ function useAdminCollectors(enabled) {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, directoryOnly, reloadToken]);
 
-  return { users, loading, error };
+  return { users, loading, error, reload };
 }
 
 function formatCollectorStats(user) {
@@ -101,6 +117,7 @@ function AdminDirectory() {
   return (
     <section className="collection-page">
       <header className="collection-page__header">
+        <AdminNav />
         <h1>Admin</h1>
         <p>Every collector’s saved collection. Opening a person is read-only.</p>
       </header>
@@ -134,7 +151,8 @@ function AdminDirectory() {
 
 function AdminUserCollection({ uid }) {
   const { users, loading: directoryLoading } = useAdminCollectors(true);
-  const { entries, loading, error } = useUserCollection(uid);
+  const { entries, status, error } = useUserCollection(uid);
+  const loading = status === "loading";
   const collector = users.find((user) => user.uid === uid) ?? null;
   const dateFormatter = useMemo(
     () => new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }),
@@ -150,6 +168,7 @@ function AdminUserCollection({ uid }) {
   return (
     <section className="collection-page">
       <header className="collection-page__header">
+        <AdminNav />
         <Link className="admin-page__back" to="/admin">
           All collectors
         </Link>
@@ -185,7 +204,68 @@ function AdminUserCollection({ uid }) {
   );
 }
 
-export default function AdminPage() {
+function AdminUserCollectionRoute() {
   const { uid } = useParams();
-  return <AdminGate>{uid ? <AdminUserCollection uid={uid} /> : <AdminDirectory />}</AdminGate>;
+  if (!uid || uid === "reports") {
+    return <Navigate to="/admin" replace />;
+  }
+  return <AdminUserCollection uid={uid} />;
+}
+
+function GlobalIsoReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return <GlobalIsoReport collectors={users} collectorsLoading={loading} collectorsError={error} />;
+}
+
+function CollectionDepthReportRoute() {
+  const { users, loading, error, reload } = useAdminCollectors(true, { directoryOnly: true });
+  return (
+    <CollectionDepthReport
+      collectors={users}
+      collectorsLoading={loading}
+      collectorsError={error}
+      reloadCollectors={reload}
+    />
+  );
+}
+
+function TradeMatchesReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return (
+    <TradeMatchesReport collectors={users} collectorsLoading={loading} collectorsError={error} />
+  );
+}
+
+function DataQualityReportRoute() {
+  const { users, loading, error } = useAdminCollectors(true);
+  return (
+    <DataQualityReport collectors={users} collectorsLoading={loading} collectorsError={error} />
+  );
+}
+
+function AdminRoutes() {
+  return (
+    <Routes>
+      <Route index element={<AdminDirectory />} />
+      <Route path="reports" element={<AdminReportsIndex />} />
+      <Route path="reports/iso" element={<GlobalIsoReportRoute />} />
+      <Route path="reports/retention-cohorts" element={<RetentionCohortsReport />} />
+      <Route path="reports/collection-depth" element={<CollectionDepthReportRoute />} />
+      <Route path="reports/owned-vs-wanted" element={<OwnedVsWantedReport />} />
+      <Route path="reports/growth" element={<GrowthReport />} />
+      <Route path="reports/trade-matches" element={<TradeMatchesReportRoute />} />
+      <Route path="reports/activation" element={<ActivationReport />} />
+      <Route path="reports/data-quality" element={<DataQualityReportRoute />} />
+      <Route path="reports/imports" element={<ImportsReport />} />
+      <Route path=":uid" element={<AdminUserCollectionRoute />} />
+    </Routes>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <AdminGate>
+      <AdminRoutes />
+    </AdminGate>
+  );
 }

@@ -18,14 +18,25 @@ service cloud.firestore {
     }
     function validQuantity(v) { return v is int && v >= 0 && v <= 999; }
     function validNotes(d) { return !("notes" in d) || (d.notes is string && d.notes.size() <= 500); }
+    function validTradeFlag(d) {
+      return !("tradeFlag" in d) || d.tradeFlag == "iso" || d.tradeFlag == "uft";
+    }
     function validCollectionEntry(d) {
-      return d.keys().hasOnly(["ownerUid", "skuId", "quantity", "updatedAt", "notes"])
+      return d.keys().hasOnly(["ownerUid", "skuId", "quantity", "updatedAt", "notes", "tradeFlag"])
         && d.keys().hasAll(["ownerUid", "skuId", "quantity", "updatedAt"])
         && d.ownerUid is string
         && validSkuId(d.skuId)
         && validQuantity(d.quantity)
         && d.updatedAt is timestamp
-        && validNotes(d);
+        && validNotes(d)
+        && validTradeFlag(d);
+    }
+
+    // Catalog SKUs use hyphens only (validSkuId); auto-ids and legacy sku-only paths have no underscore.
+    // Block squatting on collections/{victimUid}_{sku} by requiring auth uid as the prefix.
+    function collectionCreateEntryIdAllowed(entryId) {
+      return !entryId.matches('^[^_]+_.*')
+        || entryId.matches('^' + request.auth.uid + '_.*');
     }
 
     // Collections collection - user's card collection entries
@@ -34,16 +45,18 @@ service cloud.firestore {
         || (signedIn() && request.auth.uid == resource.data.ownerUid);
       allow create: if signedIn()
         && request.auth.uid == request.resource.data.ownerUid
-        && validCollectionEntry(request.resource.data);
+        && validCollectionEntry(request.resource.data)
+        && collectionCreateEntryIdAllowed(entryId);
       allow update: if signedIn()
         && request.auth.uid == resource.data.ownerUid
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.skuId == resource.data.skuId
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(["quantity", "updatedAt", "notes", "skuId", "ownerUid"])
+             .hasOnly(["quantity", "updatedAt", "notes", "skuId", "ownerUid", "tradeFlag"])
         && validQuantity(request.resource.data.quantity)
         && request.resource.data.updatedAt is timestamp
-        && validNotes(request.resource.data);
+        && validNotes(request.resource.data)
+        && validTradeFlag(request.resource.data);
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
     }
 
@@ -80,6 +93,98 @@ service cloud.firestore {
           && (!("pins" in data.matchKeep) || validMatchKeepCount(data.matchKeep.pins)));
     }
 
+    // Optional ISO codes. Writes stay owner-only because the preferences doc is owner-only.
+    function validMatchCountry(data) {
+      return !("matchCountry" in data)
+        || (data.matchCountry is string
+          && (data.matchCountry == ""
+            || (data.matchCountry.size() == 2 && data.matchCountry.matches('^[A-Z]{2}$'))));
+    }
+
+    function validMatchRegion(data) {
+      return !("matchRegion" in data)
+        || (data.matchRegion is string
+          && (data.matchRegion == ""
+            || (data.matchRegion.size() >= 4
+              && data.matchRegion.size() <= 6
+              && data.matchCountry is string
+              && data.matchCountry.size() == 2
+              && data.matchRegion.matches('^' + data.matchCountry + '-[A-Z0-9]{1,3}$'))));
+    }
+
+    function validShareId(id) {
+      return id is string
+        && id.size() >= 8
+        && id.size() <= 32
+        && id.matches('^[A-Za-z0-9_-]+$');
+    }
+
+    function validPublicShareIdField(data) {
+      return !("publicShareId" in data)
+        || validShareId(data.publicShareId);
+    }
+
+    function shareSkuRegexAlt() {
+      return 'LT[0-9]{2}-(ELS|LOP|CHM|HLD)-[0-9]{2}-(DUN|FOIL)|LT[0-9]{2}-NS-(ELS|LOP|CHM)-[0-9]{2}-(DUN|FOIL)(-[A-Z]+)?|PIN-[A-Z0-9]{2,6}-[0-9]{2,3}';
+    }
+
+    function validShareIsoField(iso) {
+      let sku = shareSkuRegexAlt();
+      return iso is string
+        && iso.size() <= 16384
+        && (iso.size() == 0
+          || iso.matches('^(' + sku + ')(,(' + sku + '))*$'));
+    }
+
+    function validShareUftField(uft) {
+      let sku = shareSkuRegexAlt();
+      return uft is string
+        && uft.size() <= 20000
+        && (uft.size() == 0
+          || uft.matches('^(' + sku + '):[1-9][0-9]{0,2}(,(' + sku + '):[1-9][0-9]{0,2})*$'));
+    }
+
+    function validShareSnapshot(data) {
+      return data.keys().hasOnly([
+          "ownerUid",
+          "displayName",
+          "iso",
+          "uft",
+          "updatedAt",
+          "version",
+          "discordHandle",
+          "region",
+        ])
+        && data.keys().hasAll(["ownerUid", "displayName", "iso", "uft", "updatedAt", "version"])
+        && !("revokedAt" in data)
+        && data.ownerUid is string
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 60
+        && validShareIsoField(data.iso)
+        && validShareUftField(data.uft)
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time
+        && data.version is int
+        && data.version == 2
+        && (!("discordHandle" in data)
+          || (data.discordHandle is string && data.discordHandle.size() <= 100))
+        && (!("region" in data)
+          || (data.region is string && data.region.size() <= 60));
+    }
+
+    function validShareOwnerTombstone(data) {
+      return data.keys().hasOnly(["ownerUid", "revokedAt", "updatedAt", "version"])
+        && data.keys().hasAll(["ownerUid", "revokedAt", "updatedAt", "version"])
+        && data.ownerUid is string
+        && data.revokedAt is timestamp
+        && data.revokedAt == request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt == request.time
+        && data.version is int
+        && data.version == 2;
+    }
+
     function validUserPreferences(data) {
       return (!("matchingOptOut" in data) || data.matchingOptOut is bool)
         && validMatchLanes(data)
@@ -92,6 +197,9 @@ service cloud.firestore {
           || (data.discordHandle is string && data.discordHandle.size() <= 100))
         && (!("discordChannel" in data)
           || (data.discordChannel is string && data.discordChannel.size() <= 100))
+        && validMatchCountry(data)
+        && validMatchRegion(data)
+        && validPublicShareIdField(data)
         && contactSharingComplete(data);
     }
 
@@ -107,6 +215,93 @@ service cloud.firestore {
     // Server-only (Admin SDK). Clients never read or write rate-limit state.
     match /rateLimits/{userId} {
       allow read, write: if false;
+    }
+
+    // AI photo import usage counters — callable Cloud Functions only (Admin SDK).
+    match /aiPhotoImportUsage/{userId} {
+      allow read, write: if false;
+    }
+
+    match /aiPhotoImportGlobal/{docId} {
+      allow read, write: if false;
+    }
+
+    match /config/aiPhotoImport {
+      allow read, write: if false;
+    }
+
+    function validIsoReportExcludedUid(uid) {
+      return uid is string && uid.size() > 0 && uid.size() <= 128;
+    }
+
+    // Map of uid string -> true (list.all is unavailable in rules).
+    function validIsoReportExcludedUids(data) {
+      let excluded = data.isoReportExcludedUids;
+      return !("isoReportExcludedUids" in data)
+        || (excluded is map
+          && excluded.size() <= 500
+          && excluded.values().hasOnly([true]));
+    }
+
+    // Clients add or remove one uid per write; bound newly added key length via joined key lengths.
+    function validIsoReportExcludedUidsMapDelta(before, after) {
+      let beforeMap = !("isoReportExcludedUids" in before) ? {} : before.isoReportExcludedUids;
+      let afterMap = !("isoReportExcludedUids" in after) ? {} : after.isoReportExcludedUids;
+      let addedCount = afterMap.diff(beforeMap).addedKeys().size();
+      let joinGrowth = afterMap.keys().join('').size() - beforeMap.keys().join('').size();
+      return !("isoReportExcludedUids" in after)
+        || (afterMap is map
+          && addedCount <= 1
+          && (addedCount == 0
+            || (afterMap.size() == beforeMap.size() + 1
+              && joinGrowth >= 1
+              && joinGrowth <= 128
+              && (beforeMap.size() > 0 || validIsoReportExcludedUid(afterMap.keys().join(''))))));
+    }
+
+    function validAdminReportsConfig(data) {
+      return data.keys().hasOnly(["isoReportExcludedUids", "updatedAt"])
+        && validIsoReportExcludedUids(data);
+    }
+
+    function validAdminReportsConfigUpdate(before, after) {
+      return validAdminReportsConfig(after)
+        && after.diff(before).affectedKeys().hasOnly(["isoReportExcludedUids", "updatedAt"]);
+    }
+
+    // Site admin ISO report settings (account exclusions). No other clients.
+    match /config/adminReports {
+      allow read: if isSiteAdmin();
+      allow create: if isSiteAdmin()
+        && validAdminReportsConfig(request.resource.data)
+        && validIsoReportExcludedUidsMapDelta({}, request.resource.data);
+      allow update: if isSiteAdmin()
+        && validAdminReportsConfigUpdate(resource.data, request.resource.data)
+        && validIsoReportExcludedUidsMapDelta(resource.data, request.resource.data);
+      allow delete: if false;
+    }
+
+    // Opt-in public ISO/UFT snapshots for /t/:shareId (ownerUid is world-readable).
+    match /shares/{shareId} {
+      allow get: if !("revokedAt" in resource.data)
+        || (signedIn()
+          && ("ownerUid" in resource.data)
+          && request.auth.uid == resource.data.ownerUid);
+      allow list: if false;
+      allow create: if signedIn()
+        && request.auth.uid == request.resource.data.ownerUid
+        && validShareSnapshot(request.resource.data)
+        && !exists(/databases/$(database)/documents/shares/$(shareId));
+      allow update: if signedIn()
+        && request.auth.uid == resource.data.ownerUid
+        && !("revokedAt" in resource.data)
+        && (
+          (request.resource.data.ownerUid == resource.data.ownerUid
+            && validShareSnapshot(request.resource.data))
+          || (validShareOwnerTombstone(request.resource.data)
+            && request.resource.data.ownerUid == resource.data.ownerUid)
+        );
+      allow delete: if false;
     }
 
     match /{document=**} {

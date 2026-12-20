@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node ../scripts/generate-sitemap.js",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -13,24 +13,28 @@
     "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
-    "firebase": "12.13.0",
-    "posthog-js": "1.374.2",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "react-router-dom": "7.18.3"
+    "firebase": "12.19.0",
+    "posthog-js": "1.467.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.8"
   },
   "devDependencies": {
-    "@playwright/test": "1.60.0",
-    "@testing-library/jest-dom": "6.9.1",
+    "@playwright/test": "1.66.1",
+    "@testing-library/dom": "10.4.1",
+    "@testing-library/jest-dom": "6.10.0",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.1",
-    "@vitejs/plugin-react": "6.0.5",
-    "@vitest/coverage-v8": "4.1.11",
+    "@testing-library/user-event": "14.6.15",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-v8": "4.1.12",
     "jsdom": "29.1.1",
-    "vite": "8.0.16",
-    "vitest": "4.1.11"
+    "vite": "8.4.4",
+    "vitest": "4.1.12"
   },
   "optionalDependencies": {
     "@rollup/rollup-darwin-arm64": "4.60.4"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.13.7"
   }
 }

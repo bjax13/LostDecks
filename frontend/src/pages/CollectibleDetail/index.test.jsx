@@ -22,6 +22,14 @@ vi.mock("../../contexts/AuthContext", () => ({
 vi.mock("../../data/collectibles", () => ({
   getCollectibleRecord: vi.fn(() => null),
   getSkuRecord: vi.fn(() => null),
+  resolveSkuId: (collectible, finish) => {
+    if (!collectible?.id) return null;
+    if (collectible.collectibleType === "pin" || collectible.category === "pin") {
+      return collectible.id;
+    }
+    if (!finish) return null;
+    return `${collectible.id}-${String(finish).toUpperCase()}`;
+  },
 }));
 
 vi.mock("./hooks/useCollectibleCollectionEntry", () => ({
@@ -33,7 +41,24 @@ vi.mock("./hooks/useCollectibleCollectionEntry", () => ({
 }));
 
 vi.mock("../Collectibles/components/AddToCollectionButton", () => ({
-  default: ({ collectible }) => <div data-testid="add-to-collection">{collectible?.id}</div>,
+  formatFinishLabel: (finish) => {
+    const lower = String(finish ?? "").toLowerCase();
+    return `${lower.charAt(0).toUpperCase()}${lower.slice(1)}`;
+  },
+  default: ({ collectible, interactionDisabled }) => (
+    <div
+      data-testid="add-to-collection"
+      data-interaction-disabled={String(Boolean(interactionDisabled))}
+    >
+      {collectible?.id}
+    </div>
+  ),
+}));
+
+vi.mock("../Collectibles/hooks/useCollectionQuantityMutations", () => ({
+  useCollectionQuantityMutations: () => ({
+    setCollectionTradeFlag: vi.fn(),
+  }),
 }));
 
 /* ------------------------------------------------------------------ */
@@ -75,11 +100,20 @@ function setDefaults({
   user = null,
   entry = null,
   loading = false,
+  status = null,
+  error = null,
 } = {}) {
   getCollectibleRecord.mockReturnValue(card);
   getSkuRecord.mockReturnValue(skuRecord);
   useAuth.mockReturnValue({ user });
-  useCollectibleCollectionEntry.mockReturnValue({ entry, loading, error: null });
+  const resolvedStatus = status ?? (loading ? "loading" : "ready");
+  useCollectibleCollectionEntry.mockReturnValue({
+    entry,
+    entries: entry ? [entry] : [],
+    loading: resolvedStatus === "loading",
+    status: resolvedStatus,
+    error,
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -266,25 +300,50 @@ describe("CollectibleDetailPage – finish from collectionEntry", () => {
 
 describe("CollectibleDetailPage – collection section", () => {
   it("shows loading state while collection data loads", () => {
-    setDefaults({ card: CARD, user: USER, loading: true });
+    setDefaults({ card: CARD, user: USER, status: "loading" });
     renderWithRoute("/collectibles/LT24-ELS-01");
 
     expect(screen.getByText(/your collection/i)).toBeInTheDocument();
     expect(screen.getByText(/loading collection data/i)).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+    for (const add of screen.getAllByTestId("add-to-collection")) {
+      expect(add).toHaveAttribute("data-interaction-disabled", "true");
+    }
+    expect(screen.getAllByRole("radio", { name: "None" })[0]).toBeDisabled();
   });
 
-  it("shows 'Not in your collection' when no entry exists", () => {
+  it("shows an error instead of empty owned quantities when collection load fails", () => {
+    setDefaults({
+      card: CARD,
+      user: USER,
+      status: "error",
+      error: new Error("permission-denied"),
+    });
+    renderWithRoute("/collectibles/LT24-ELS-01");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/could not load your collection/i);
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+    for (const add of screen.getAllByTestId("add-to-collection")) {
+      expect(add).toHaveAttribute("data-interaction-disabled", "true");
+    }
+    expect(screen.getAllByRole("radio", { name: "None" })[0]).toBeDisabled();
+    expect(screen.queryByText(/^0$/)).not.toBeInTheDocument();
+  });
+
+  it("shows a trade status switch for each finish when nothing is owned", () => {
     setDefaults({ card: CARD, user: USER });
     renderWithRoute("/collectibles/LT24-ELS-01");
 
-    expect(screen.getByText(/not in your collection/i)).toBeInTheDocument();
+    expect(screen.getAllByRole("radio", { name: "ISO" })).toHaveLength(2);
+    expect(screen.getAllByRole("radio", { name: "UFT" })[0]).toBeDisabled();
+    expect(screen.getAllByText(/own at least 1 to mark up for trade/i).length).toBeGreaterThan(0);
   });
 
   it("renders AddToCollectionButton for authenticated users", () => {
     setDefaults({ card: CARD, user: USER });
     renderWithRoute("/collectibles/LT24-ELS-01");
 
-    expect(screen.getByTestId("add-to-collection")).toBeInTheDocument();
+    expect(screen.getAllByTestId("add-to-collection")).toHaveLength(2);
   });
 });
 
@@ -297,7 +356,8 @@ describe("normalizeQuantity (via component)", () => {
 
   it("reads entry.quantity", () => {
     useCollectibleCollectionEntry.mockReturnValue({
-      entry: { quantity: 5 },
+      entry: { skuId: "LT24-ELS-01-DUN", quantity: 5 },
+      entries: [{ skuId: "LT24-ELS-01-DUN", quantity: 5 }],
       loading: false,
       error: null,
     });
@@ -307,7 +367,8 @@ describe("normalizeQuantity (via component)", () => {
 
   it("falls back to entry.count when quantity is absent", () => {
     useCollectibleCollectionEntry.mockReturnValue({
-      entry: { count: 3 },
+      entry: { skuId: "LT24-ELS-01-DUN", count: 3 },
+      entries: [{ skuId: "LT24-ELS-01-DUN", count: 3 }],
       loading: false,
       error: null,
     });
@@ -317,7 +378,8 @@ describe("normalizeQuantity (via component)", () => {
 
   it("falls back to entry.copies", () => {
     useCollectibleCollectionEntry.mockReturnValue({
-      entry: { copies: 7 },
+      entry: { skuId: "LT24-ELS-01-DUN", copies: 7 },
+      entries: [{ skuId: "LT24-ELS-01-DUN", copies: 7 }],
       loading: false,
       error: null,
     });
@@ -327,7 +389,8 @@ describe("normalizeQuantity (via component)", () => {
 
   it("falls back to entry.total", () => {
     useCollectibleCollectionEntry.mockReturnValue({
-      entry: { total: 12 },
+      entry: { skuId: "LT24-ELS-01-DUN", total: 12 },
+      entries: [{ skuId: "LT24-ELS-01-DUN", total: 12 }],
       loading: false,
       error: null,
     });
@@ -337,17 +400,19 @@ describe("normalizeQuantity (via component)", () => {
 
   it("returns 0 for entry with no recognized numeric field", () => {
     useCollectibleCollectionEntry.mockReturnValue({
-      entry: { foo: "bar" },
+      entry: { skuId: "LT24-ELS-01-DUN", foo: "bar" },
+      entries: [{ skuId: "LT24-ELS-01-DUN", foo: "bar" }],
       loading: false,
       error: null,
     });
     renderWithRoute("/collectibles/LT24-ELS-01");
-    expect(screen.getByText("0")).toBeInTheDocument();
+    expect(screen.getAllByText("0").length).toBeGreaterThan(0);
   });
 
   it("skips NaN and falls through to next candidate", () => {
     useCollectibleCollectionEntry.mockReturnValue({
-      entry: { quantity: Number.NaN, count: 4 },
+      entry: { skuId: "LT24-ELS-01-DUN", quantity: Number.NaN, count: 4 },
+      entries: [{ skuId: "LT24-ELS-01-DUN", quantity: Number.NaN, count: 4 }],
       loading: false,
       error: null,
     });
@@ -357,7 +422,8 @@ describe("normalizeQuantity (via component)", () => {
 
   it("skips Infinity and falls through to next candidate", () => {
     useCollectibleCollectionEntry.mockReturnValue({
-      entry: { quantity: Number.POSITIVE_INFINITY, copies: 2 },
+      entry: { skuId: "LT24-ELS-01-DUN", quantity: Number.POSITIVE_INFINITY, copies: 2 },
+      entries: [{ skuId: "LT24-ELS-01-DUN", quantity: Number.POSITIVE_INFINITY, copies: 2 }],
       loading: false,
       error: null,
     });
@@ -717,6 +783,273 @@ describe("resolveTimestamp – null entry", () => {
 });
 
 /* ---------- formatDate with null ---------- */
+
+describe("CollectibleDetailPage – Dragonsteel store link", () => {
+  const exactPin = {
+    id: "PIN-CPS1-00",
+    collectibleType: "pin",
+    category: "pin",
+    storyTitle: "Character Pin Series 1",
+    number: 0,
+    displayName: "Brandon",
+    detail: "Character Pin Series 1 · US",
+    country: "US",
+    catalogName: "Sanderson Collectors Guild Pins",
+    storeUrl: "https://www.dragonsteelbooks.com/products/brandon-character-pin-series-1-000",
+    storeMatch: "exact",
+  };
+  const bundlePin = {
+    id: "PIN-MBWA-01",
+    collectibleType: "pin",
+    category: "pin",
+    storyTitle: "Mistborn Word Art",
+    number: 1,
+    displayName: "Hemalurgy",
+    detail: "Mistborn Word Art · US",
+    country: "US",
+    catalogName: "Sanderson Collectors Guild Pins",
+    storeUrl: "https://www.dragonsteelbooks.com/products/mistborn-word-art-pin-set",
+    storeMatch: "bundle",
+  };
+  const unmappedPin = {
+    id: "PIN-CF-01",
+    collectibleType: "pin",
+    category: "pin",
+    storyTitle: "ChasmFriends",
+    number: 1,
+    displayName: "Shredhead",
+    detail: "ChasmFriends enamel pin",
+    country: "US",
+    catalogName: "ChasmFriends Pins",
+  };
+
+  it("shows Dragonsteel store for an exact pin match", () => {
+    setDefaults({ card: exactPin });
+    renderWithRoute("/collectibles/PIN-CPS1-00");
+
+    const link = screen.getByRole("link", { name: "Dragonsteel store" });
+    expect(link).toHaveAttribute("href", exactPin.storeUrl);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(
+      screen.queryByRole("link", { name: "Sold in a bundle on the Dragonsteel store" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("labels a bundle match as sold in a bundle", () => {
+    setDefaults({ card: bundlePin });
+    renderWithRoute("/collectibles/PIN-MBWA-01");
+
+    const link = screen.getByRole("link", { name: "Sold in a bundle on the Dragonsteel store" });
+    expect(link).toHaveAttribute("href", bundlePin.storeUrl);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.queryByRole("link", { name: "Dragonsteel store" })).not.toBeInTheDocument();
+  });
+
+  it("shows no store link or label for an unmapped pin", () => {
+    setDefaults({ card: unmappedPin });
+    renderWithRoute("/collectibles/PIN-CF-01");
+
+    expect(screen.getByRole("heading", { name: "Shredhead" })).toBeInTheDocument();
+    expect(screen.getByText("CF")).toBeInTheDocument();
+    expect(screen.getByText(/No photo yet\. Have this pin\?/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Send us a photo." })).toHaveAttribute(
+      "href",
+      "/about",
+    );
+    expect(screen.queryByRole("link", { name: "Dragonsteel store" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Store")).not.toBeInTheDocument();
+    expect(screen.queryByText(/dragonsteel/i)).not.toBeInTheDocument();
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("shows no Dragonsteel store link on a card page", () => {
+    setDefaults({
+      card: {
+        ...CARD,
+        collectibleType: "card",
+        storeUrl: "https://www.dragonsteelbooks.com/products/dragonsteel-pin",
+        storeMatch: "exact",
+      },
+    });
+    renderWithRoute("/collectibles/LT24-ELS-01");
+
+    expect(screen.getByRole("heading", { name: CARD.displayName })).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText("No photo yet. Have this pin?")).not.toBeInTheDocument();
+    expect(screen.queryByText("Store")).not.toBeInTheDocument();
+    expect(screen.queryByText("Dragonsteel store")).not.toBeInTheDocument();
+  });
+
+  it("ignores a pin store URL that is not https on www.dragonsteelbooks.com", () => {
+    setDefaults({
+      card: {
+        ...exactPin,
+        storeUrl: "http://www.dragonsteelbooks.com/products/brandon-character-pin-series-1-000",
+      },
+    });
+    renderWithRoute("/collectibles/PIN-CPS1-00");
+
+    expect(screen.queryByRole("link", { name: "Dragonsteel store" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Send us a photo." })).toHaveAttribute(
+      "href",
+      "/about",
+    );
+    expect(screen.queryByText("Store")).not.toBeInTheDocument();
+  });
+});
+
+describe("CollectibleDetailPage – archived store link", () => {
+  const mBotArchive =
+    "https://web.archive.org/web/20220520175820/https://www.dragonsteelbooks.com/products/m-bot-pin";
+  const bundleArchive =
+    "https://web.archive.org/web/20231124201557/https://www.dragonsteelbooks.com/products/cytoverse-defiant-ships-pin-bundle";
+  const exactArchiveLabel = "Archived Dragonsteel store page (Wayback Machine, May 2022)";
+  const bundleArchiveLabel = "Archived bundle page (Wayback Machine, Nov 2023)";
+
+  const livePin = {
+    id: "PIN-CPS4-01",
+    collectibleType: "pin",
+    category: "pin",
+    storyTitle: "Character Pin Series 4",
+    number: 1,
+    displayName: "Sazed",
+    detail: "Character Pin Series 4 · US",
+    country: "US",
+    catalogName: "Sanderson Collectors Guild Pins",
+    storeUrl: "https://www.dragonsteelbooks.com/products/dcp-series-4-001-sazed",
+    storeMatch: "exact",
+    archiveUrl: mBotArchive,
+    archiveMatch: "exact",
+  };
+  const archivePin = {
+    id: "PIN-CYTO-06",
+    collectibleType: "pin",
+    category: "pin",
+    storyTitle: "Cytoverse",
+    number: 6,
+    displayName: "M-Bot",
+    detail: "Cytoverse · US",
+    country: "US",
+    catalogName: "Sanderson Collectors Guild Pins",
+    archiveUrl: mBotArchive,
+    archiveMatch: "exact",
+  };
+  const bundlePin = {
+    id: "PIN-CYTDS-01",
+    collectibleType: "pin",
+    category: "pin",
+    storyTitle: "Cytoverse Defiant Ships",
+    number: 1,
+    displayName: "Kitsen Ship",
+    detail: "Cytoverse Defiant Ships · US",
+    country: "US",
+    catalogName: "Sanderson Collectors Guild Pins",
+    archiveUrl: bundleArchive,
+    archiveMatch: "bundle",
+  };
+  const unlinkedPin = {
+    id: "PIN-CONV-04",
+    collectibleType: "pin",
+    category: "pin",
+    storyTitle: "Convention",
+    number: 4,
+    displayName: "Dragonsteel 2023",
+    detail: "Convention · US",
+    country: "US",
+    catalogName: "Sanderson Collectors Guild Pins",
+  };
+
+  function blankLinks() {
+    return screen.getAllByRole("link").filter((link) => link.getAttribute("target") === "_blank");
+  }
+
+  it("keeps the live store link and does not also show the archive link", () => {
+    setDefaults({ card: livePin });
+    renderWithRoute("/collectibles/PIN-CPS4-01");
+
+    const link = screen.getByRole("link", { name: "Dragonsteel store" });
+    expect(link).toHaveAttribute("href", livePin.storeUrl);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(blankLinks()).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: exactArchiveLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Wayback Machine/ })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href*="web.archive.org"]')).toBeNull();
+  });
+
+  it("shows one archived Dragonsteel link with the capture month and year", () => {
+    setDefaults({ card: archivePin });
+    renderWithRoute("/collectibles/PIN-CYTO-06");
+
+    const link = screen.getByRole("link", { name: exactArchiveLabel });
+    expect(link).toHaveAttribute("href", mBotArchive);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(blankLinks()).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: exactArchiveLabel })).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: "Dragonsteel store" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: bundleArchiveLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Sold in a bundle/ })).not.toBeInTheDocument();
+  });
+
+  it("labels a bundle capture as an archived bundle page", () => {
+    setDefaults({ card: bundlePin });
+    renderWithRoute("/collectibles/PIN-CYTDS-01");
+
+    const link = screen.getByRole("link", { name: bundleArchiveLabel });
+    expect(link).toHaveAttribute("href", bundleArchive);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(blankLinks()).toHaveLength(1);
+    expect(screen.queryByRole("link", { name: exactArchiveLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Dragonsteel store" })).not.toBeInTheDocument();
+  });
+
+  it("shows no store or archive link when a pin has neither", () => {
+    setDefaults({ card: unlinkedPin });
+    renderWithRoute("/collectibles/PIN-CONV-04");
+
+    expect(screen.getByRole("heading", { name: "Dragonsteel 2023" })).toBeInTheDocument();
+    expect(screen.queryByText("Store")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Wayback Machine/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Dragonsteel store" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Sold in a bundle/ })).not.toBeInTheDocument();
+    expect(document.querySelector('a[target="_blank"]')).toBeNull();
+  });
+
+  it("does not show an archive link on a card page", () => {
+    setDefaults({
+      card: {
+        ...CARD,
+        collectibleType: "card",
+        archiveUrl: mBotArchive,
+        archiveMatch: "exact",
+      },
+    });
+    renderWithRoute("/collectibles/LT24-ELS-01");
+
+    expect(screen.getByRole("heading", { name: CARD.displayName })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: exactArchiveLabel })).not.toBeInTheDocument();
+    expect(screen.queryByText("Store")).not.toBeInTheDocument();
+    expect(document.querySelector('a[href*="web.archive.org"]')).toBeNull();
+  });
+
+  it("does not show a reseller archive link", () => {
+    setDefaults({
+      card: {
+        ...archivePin,
+        archiveUrl: "https://web.archive.org/web/20220520175820/https://www.ebay.com/itm/m-bot-pin",
+      },
+    });
+    renderWithRoute("/collectibles/PIN-CYTO-06");
+
+    expect(screen.queryByRole("link", { name: /Wayback Machine/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Store")).not.toBeInTheDocument();
+    expect(document.querySelector('a[target="_blank"]')).toBeNull();
+  });
+});
 
 describe("formatDate – null input", () => {
   it("returns null when no timestamp in entry (formatDate receives null)", () => {

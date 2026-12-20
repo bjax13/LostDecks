@@ -105,6 +105,10 @@ creates the `shardstash` Hosting site if it is missing, and deploys Hosting to
 that site. The default `storydeck-16.web.app` site is not deleted and may go
 stale.
 
+### Pin photos
+
+Adding a pin photo (file names, rights, the version map, and catalog regen) is documented in [`frontend/public/pin-images/README.md`](frontend/public/pin-images/README.md).
+
 ### MCP bot PoC (optional)
 
 `mcp-shardstash/` is a side PoC MCP server for Grok/Cursor bot access (catalog

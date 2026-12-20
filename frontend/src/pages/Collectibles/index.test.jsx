@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TestMemoryRouter } from "../../test/router.jsx";
 import "./Collectibles.css";
@@ -9,7 +10,7 @@ const mockOpenAuthModal = vi.hoisted(() => vi.fn());
 const authState = vi.hoisted(() => ({ user: null }));
 const collectionState = vi.hoisted(() => ({
   entries: [],
-  loading: false,
+  status: "ready",
   error: null,
 }));
 const mutationsState = vi.hoisted(() => ({
@@ -100,9 +101,11 @@ const { testCollectibles, testDatasetMeta, testDatasetStories } = vi.hoisted(() 
 });
 
 vi.mock("../../data/collectibles", () => ({
+  isRetiredPinId: () => false,
   collectiblesIndex: testCollectibles,
   datasetMeta: testDatasetMeta,
   datasetStories: testDatasetStories,
+  pinSeriesOptions: [],
   toSkuId(cardId, finish) {
     if (!cardId || !finish) return null;
     return `${cardId}-${String(finish).toUpperCase()}`;
@@ -117,8 +120,18 @@ vi.mock("../../data/collectibles", () => ({
   },
 }));
 
-function renderWithRouter(ui) {
-  return render(<TestMemoryRouter>{ui}</TestMemoryRouter>);
+function SearchProbe() {
+  const { search } = useLocation();
+  return <div data-testid="search">{search}</div>;
+}
+
+function renderWithRouter(ui, { path = "/collectibles" } = {}) {
+  return render(
+    <TestMemoryRouter initialEntries={[path]}>
+      {ui}
+      <SearchProbe />
+    </TestMemoryRouter>,
+  );
 }
 
 function setupUser() {
@@ -129,7 +142,7 @@ describe("CollectiblesPage (integration)", () => {
   beforeEach(() => {
     authState.user = null;
     collectionState.entries = [];
-    collectionState.loading = false;
+    collectionState.status = "ready";
     collectionState.error = null;
     mutationsState.addToCollection = vi.fn().mockResolvedValue({
       skuId: "LT24-ELS-01-DUN",
@@ -157,6 +170,13 @@ describe("CollectiblesPage (integration)", () => {
     expect(screen.getByRole("heading", { name: "Collectibles" })).toBeInTheDocument();
     expect(screen.getByText(/Browse the/)).toBeInTheDocument();
     expect(screen.getByLabelText("Sort by")).toHaveValue("grouped");
+    expect(screen.queryByLabelText("Trade status")).not.toBeInTheDocument();
+  });
+
+  it("shows the trade status filter only after sign-in", () => {
+    authState.user = { uid: "user-1" };
+    renderWithRouter(<CollectiblesPage />);
+    expect(screen.getByLabelText("Trade status")).toBeInTheDocument();
   });
 
   it("toggles between grid and table view", async () => {
@@ -369,5 +389,73 @@ describe("CollectiblesPage (integration)", () => {
         expect.objectContaining({ id: "zero-1", quantity: 0 }),
       ]);
     });
+  });
+
+  it("honors ?category=pins as the Pins category", () => {
+    renderWithRouter(<CollectiblesPage />, { path: "/collectibles?category=pins" });
+    expect(screen.getByLabelText("Category")).toHaveValue("pin");
+    expect(screen.queryByRole("heading", { name: "Test Story #01" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Herald One" })).not.toBeInTheDocument();
+  });
+
+  it("honors the Pins option value and other category params", () => {
+    const { unmount } = renderWithRouter(<CollectiblesPage />, {
+      path: "/collectibles?category=pin",
+    });
+    expect(screen.getByLabelText("Category")).toHaveValue("pin");
+    unmount();
+
+    renderWithRouter(<CollectiblesPage />, { path: "/collectibles?category=herald" });
+    expect(screen.getByLabelText("Category")).toHaveValue("herald");
+    expect(screen.getByRole("heading", { name: "Herald One" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Test Story #01" })).not.toBeInTheDocument();
+  });
+
+  it("ignores an unknown category query", () => {
+    renderWithRouter(<CollectiblesPage />, { path: "/collectibles?category=relics" });
+    expect(screen.getByLabelText("Category")).toHaveValue("all");
+    expect(screen.getByRole("heading", { name: "Test Story #01" })).toBeInTheDocument();
+  });
+
+  it("writes the category query from the Category control and clears it on reset", async () => {
+    const user = setupUser();
+    renderWithRouter(<CollectiblesPage />);
+
+    await user.selectOptions(screen.getByLabelText("Category"), "pin");
+    expect(screen.getByLabelText("Category")).toHaveValue("pin");
+    expect(screen.getByTestId("search")).toHaveTextContent("?category=pins");
+
+    await user.selectOptions(screen.getByLabelText("Category"), "story");
+    expect(screen.getByTestId("search")).toHaveTextContent("?category=story");
+    expect(screen.getByRole("heading", { name: "Test Story #01" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Herald One" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reset filters" }));
+    expect(screen.getByLabelText("Category")).toHaveValue("all");
+    expect(screen.getByTestId("search")).toHaveTextContent("");
+    expect(screen.getByRole("heading", { name: "Herald One" })).toBeInTheDocument();
+  });
+
+  it("keeps Category stable after change (no URL sync revert flicker)", async () => {
+    const user = setupUser();
+    renderWithRouter(<CollectiblesPage />);
+
+    await user.selectOptions(screen.getByLabelText("Category"), "story");
+    expect(screen.getByLabelText("Category")).toHaveValue("story");
+    expect(screen.getByTestId("search")).toHaveTextContent("?category=story");
+    expect(screen.getByRole("heading", { name: "Test Story #01" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Herald One" })).not.toBeInTheDocument();
+
+    // Flush any deferred URL→state sync; Category must not bounce back to all.
+    await waitFor(() => {
+      expect(screen.getByLabelText("Category")).toHaveValue("story");
+    });
+    expect(screen.queryByRole("heading", { name: "Herald One" })).not.toBeInTheDocument();
+  });
+
+  it("labels Sub Category default as All sub categories", () => {
+    renderWithRouter(<CollectiblesPage />);
+    const select = screen.getByLabelText("Sub Category");
+    expect(select).toHaveDisplayValue("All sub categories");
   });
 });

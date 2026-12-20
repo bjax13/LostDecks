@@ -23,7 +23,9 @@ import PrivacyPolicy from "./pages/Legal/PrivacyPolicy.jsx";
 import Terms from "./pages/Legal/Terms.jsx";
 import MatchesPage from "./pages/Matches";
 import NotFound from "./pages/NotFound";
+import PublicTradeListPage from "./pages/PublicTradeList";
 import { ROUTER_FUTURE_FLAGS } from "./routerFuture.js";
+import RouteSeo from "./seo/RouteSeo.jsx";
 
 function MainNav() {
   const { user, logout, loading, isAdmin } = useAuth();
@@ -111,6 +113,7 @@ function App() {
       {/* AuthModal (SignupConsent Links) must render inside the router. */}
       <AuthModalProvider>
         <PostHogPageviews />
+        <RouteSeo />
         <PendingPicksApplier />
         <MainNav />
         <hr />
@@ -123,10 +126,10 @@ function App() {
             <Route path="/collectibles/:collectibleId/:skuId" element={<CollectibleDetailPage />} />
             <Route path="/collections" element={<CollectionPage />} />
             <Route path="/getting-started" element={<GettingStartedPage />} />
+            <Route path="/t/:shareId" element={<PublicTradeListPage />} />
             <Route path="/matches" element={<MatchesPage />} />
             <Route path="/account" element={<AccountPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="/admin/:uid" element={<AdminPage />} />
+            <Route path="/admin/*" element={<AdminPage />} />
             <Route path="/auth/login" element={<Login />} />
             <Route path="/auth/register" element={<Register />} />
             <Route path="/auth/forgot" element={<ForgotPassword />} />

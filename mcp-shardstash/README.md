@@ -8,13 +8,13 @@ See the project plan: `docs/grok-bot-mcp-plan.md` (Cursor Project store) for aut
 
 ## Tools
 
-| Tool | Behavior |
-|------|----------|
-| `search_catalog` | Real substring search on `frontend/src/storyData/*.json` |
+| Tool             | Behavior                                                                   |
+| ---------------- | -------------------------------------------------------------------------- |
+| `search_catalog` | Real substring search on `frontend/src/storyData/*.json`                   |
 | `get_collection` | Stub bag (or Firestore emulator Admin when `SHARDSTASH_MCP_MODE=emulator`) |
-| `set_quantity` | Absolute qty set / delete-at-0 (stub or emulator) |
-| `get_matches` | Stub mutual-trade payload (emulator callable wiring = TODO) |
-| `server_info` | Mode + catalog counts |
+| `set_quantity`   | Absolute qty set / delete-at-0 (stub or emulator)                          |
+| `get_matches`    | Stub mutual-trade payload (emulator callable wiring = TODO)                |
+| `server_info`    | Mode + catalog counts                                                      |
 
 ## Quick start (stub, no Firebase)
 

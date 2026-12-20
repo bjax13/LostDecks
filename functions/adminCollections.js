@@ -100,11 +100,19 @@ async function listCollectionDocs() {
   return snapshot.docs.map((snapshotDoc) => snapshotDoc.data());
 }
 
+function wantsDirectoryOnly(request) {
+  return request?.data?.directoryOnly === true;
+}
+
 async function listAdminCollectorsHandler(request, deps = {}) {
   assertSiteAdmin(request);
   const loadUsers = deps.listAuthUsers || listAuthUsers;
+  const authUsers = await loadUsers();
+  if (wantsDirectoryOnly(request)) {
+    return { users: buildAdminUserRows(authUsers, []) };
+  }
   const loadCollections = deps.listCollectionDocs || listCollectionDocs;
-  const [authUsers, collectionDocs] = await Promise.all([loadUsers(), loadCollections()]);
+  const collectionDocs = await loadCollections();
   return { users: buildAdminUserRows(authUsers, collectionDocs) };
 }
 

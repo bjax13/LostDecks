@@ -44,7 +44,12 @@ function renderSocialLogin(ui) {
 describe("SocialLoginButtons", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    signInWithPopup.mockResolvedValue(undefined);
+    signInWithPopup.mockResolvedValue({
+      user: {
+        uid: "google-test",
+        metadata: { creationTime: "old", lastSignInTime: "newer" },
+      },
+    });
   });
 
   it("renders social login heading and provider buttons", () => {
