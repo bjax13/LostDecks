@@ -79,8 +79,13 @@ export default function CollectionScreen() {
           data={rows}
           keyExtractor={(row) => row.id}
           ListHeaderComponent={
-            <View>
+            <View style={{ gap: spacing.sm }}>
               <CollectionProgress summary={summary} />
+              <PrimaryButton
+                title="Import from photos"
+                variant="ghost"
+                onPress={() => router.push("/photo-import")}
+              />
               <FilterChips chips={tradeChips} value={tradeFilter} onChange={setTradeFilter} />
             </View>
           }
@@ -118,8 +123,13 @@ export default function CollectionScreen() {
           data={rows}
           keyExtractor={(row) => row.id}
           ListHeaderComponent={
-            <View>
+            <View style={{ gap: spacing.sm }}>
               <CollectionProgress summary={summary} />
+              <PrimaryButton
+                title="Import from photos"
+                variant="ghost"
+                onPress={() => router.push("/photo-import")}
+              />
               <FilterChips chips={tradeChips} value={tradeFilter} onChange={setTradeFilter} />
             </View>
           }

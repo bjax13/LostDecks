@@ -59,8 +59,8 @@ export function PublicSharePanel({ user, preferences }: Props) {
     <View style={styles.card}>
       <AppText variant="label">Public trade list</AppText>
       <AppText variant="caption">
-        Share ISO and UFT from your stash using the same Firestore `shares` documents as the web app
-        (`/t/:shareId`).
+        Share your ISO and UFT lists publicly. Uses the same trade list links as the website
+        (shardstash.web.app/t/…).
       </AppText>
       {publicShareId ? (
         <>

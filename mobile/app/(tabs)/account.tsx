@@ -66,9 +66,9 @@ export default function AccountScreen() {
           <AppText variant="label">Session</AppText>
           {!hasFirebaseConfig ? (
             <AppText variant="body">
-              Browse works offline. Copy `mobile/.env.example` to `.env`, set
-              `EXPO_PUBLIC_FIREBASE_*`, then restart Expo to enable sign-in, stash sync, and
-              matches.
+              Browse works offline. Copy mobile/.env.example to .env, add your Firebase web app
+              settings (EXPO_PUBLIC_FIREBASE_*), then restart Expo to enable sign-in, stash sync,
+              and matches.
             </AppText>
           ) : loading ? (
             <SmallSpinner />
@@ -127,8 +127,8 @@ export default function AccountScreen() {
           <AppText variant="label">Firebase</AppText>
           <AppText variant="body">
             {hasFirebaseConfig
-              ? "Configured via EXPO_PUBLIC_FIREBASE_* environment variables"
-              : "Not configured — set EXPO_PUBLIC_FIREBASE_* in mobile/.env"}
+              ? "Configured via environment variables in mobile/.env"
+              : "Not configured — add your Firebase web app keys to mobile/.env"}
           </AppText>
         </View>
 

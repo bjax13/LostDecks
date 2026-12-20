@@ -57,8 +57,9 @@ export default function GettingStartedScreen() {
       <Stack.Screen options={{ title: "Getting started" }} />
       <AppText variant="title">Welcome to {SITE_NAME}</AppText>
       <AppText variant="body">
-        Mark pins you already own. We'll save picks on this device and merge them into your stash
-        when you sign in (same `pendingPinPicks` rules as the web Getting Started flow).
+        Mark pins you already own. Your selections stay on this device for up to seven days and
+        merge into your stash automatically when you sign in—the same onboarding flow as the
+        website.
       </AppText>
 
       <AppText variant="label">ChasmFriends pins</AppText>

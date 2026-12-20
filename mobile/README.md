@@ -64,9 +64,11 @@ From repo root: `cd frontend && npm test -- --run` (web regression).
 
 **Still web-first:** admin, full Getting Started card wizard, CSV bulk import UI, PostHog surveys, App Check, native Google/Apple sign-in.
 
-### AI photo import (not on mobile)
+### AI photo import
 
-The web stash uses the `analyzeCollectionPhotos` Cloud Function (`httpsCallable` with base64 JPEG/PNG payloads from file input). Mobile has no shipped `expo-image-picker` flow yet: adding one would need image resize/base64 encoding, the same callable contract as `frontend/src/pages/Collection/utils/analyzeCollectionPhotos.js`, and UX for reviewing model suggestions before write. Until that lands, use web or CSV bulk import.
+Stash → **Import from photos** (or `/photo-import`) uses `expo-image-picker` plus `expo-image-manipulator` to send up to six JPEG images to the `analyzeCollectionPhotos` callable—the same `{ images: [{ mimeType, dataBase64 }] }` payload as the web stash AI importer. Review detected SKUs, adjust quantities, then apply via the shared `bulkImport` helper. Requires signed-in Firebase (production or emulators). Vision needs the Cloud Function/Gemini configuration; emulators return errors without `GEMINI_API_KEY`, but the screen is still testable offline.
+
+**Emulator screenshots (maintainers):** use `firebase-tools@15` with Java 21 (`npx --yes firebase-tools@15 emulators:start --only auth,firestore,functions`), `npm run seed:local:wipe`, then `node mobile/scripts/seed-emulator-share.mjs`. Point `mobile/.env` at emulator hosts (see `.env.example`). Capture script: `/opt/cursor/artifacts/capture-mobile-signed-in.mjs`.
 
 ## macOS / TestFlight checklist
 

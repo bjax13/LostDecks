@@ -41,6 +41,7 @@ export default function RootLayout() {
             <Stack.Screen name="collectible/[id]" options={{ title: "Collectible" }} />
             <Stack.Screen name="auth/login" options={{ title: "Sign in", presentation: "modal" }} />
             <Stack.Screen name="getting-started" options={{ title: "Getting started" }} />
+            <Stack.Screen name="photo-import" options={{ title: "Photo import" }} />
             <Stack.Screen name="t/[shareId]" options={{ title: "Trade list" }} />
           </Stack>
         </AuthProvider>

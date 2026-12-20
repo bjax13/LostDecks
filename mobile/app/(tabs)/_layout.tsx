@@ -9,8 +9,9 @@ import { colors } from "@/src/theme/colors";
 export default function TabLayout() {
   const hydrated = useWebHydrated();
   const insets = useSafeAreaInsets();
-  const tabBarBottomPad = Platform.OS === "web" ? 12 : Math.max(insets.bottom, 8);
-  const tabBarHeight = 52 + tabBarBottomPad;
+  const tabBarBottomPad = Platform.OS === "web" ? 10 : Math.max(insets.bottom, 6);
+  const tabBarContentHeight = Platform.OS === "web" ? 58 : 50;
+  const tabBarHeight = tabBarContentHeight + tabBarBottomPad;
 
   if (!hydrated) {
     return (
@@ -38,14 +39,22 @@ export default function TabLayout() {
           borderTopWidth: 1,
           height: tabBarHeight,
           paddingBottom: tabBarBottomPad,
-          paddingTop: 6,
+          paddingTop: Platform.OS === "web" ? 6 : 4,
         },
-        tabBarItemStyle: { paddingVertical: 2 },
+        tabBarItemStyle: {
+          height: tabBarContentHeight,
+          paddingVertical: 0,
+          justifyContent: "center",
+        },
+        tabBarIconStyle: { marginBottom: 0 },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
+          lineHeight: 12,
           fontWeight: "600",
-          marginBottom: Platform.OS === "web" ? 2 : 0,
+          marginTop: 2,
+          marginBottom: 0,
         },
+        tabBarAllowFontScaling: false,
         headerStyle: { backgroundColor: colors.surface },
         headerTintColor: colors.text,
         headerTitleStyle: { fontWeight: "700", color: colors.text },
