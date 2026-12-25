@@ -102,8 +102,8 @@ function usage() {
 
 Commands:
   launch     Start Firebase emulators, UI (Vite or Expo Web), seed data, and the Playwright driver
-  launch --surface mobile   Expo Web at 390×844 on port ${PORTS.mobile} (firebase-tools@15 + Java 21)
-  launch --surface web      Default Vite SPA on port ${PORTS.frontend}
+  launch --surface mobile   Expo Web at 390×844 on port ${PORTS.mobile} (firebase-tools@15)
+  launch --surface web      Default Vite SPA on port ${PORTS.frontend} (firebase-tools@15)
   doctor     Read-only health check of the instance this run started
   seed       Re-run functions/seed-local.js --wipe against the emulators
   drive      Send one user-facing action to the Playwright driver
@@ -455,11 +455,14 @@ async function cmdLaunch(launchArgv = []) {
   fs.writeFileSync(emulatorLog, "");
   fs.writeFileSync(uiLog, "");
 
-  const emulatorArgs =
-    surface === "mobile"
-      ? ["--yes", "firebase-tools@15", "emulators:start", "--project", "storydeck-16"]
-      : ["emulators:start", "--project", "storydeck-16"];
-  const emulatorCmd = surface === "mobile" ? "npx" : "firebase";
+  const emulatorArgs = [
+    "--yes",
+    "firebase-tools@15",
+    "emulators:start",
+    "--project",
+    "storydeck-16",
+  ];
+  const emulatorCmd = "npx";
   const emulator = spawnLogged(emulatorCmd, emulatorArgs, emulatorLog);
 
   const startedAt = new Date().toISOString();
@@ -617,7 +620,7 @@ function runSeed() {
 function runMobileShareSeed() {
   const result = spawnSync(
     process.execPath,
-    [path.join(repoRoot, "mobile/scripts/seed-emulator-share.mjs")],
+    [path.join(skillDir, "scripts/seed-emulator-share.mjs")],
     {
       cwd: repoRoot,
       stdio: "inherit",
@@ -629,7 +632,7 @@ function runMobileShareSeed() {
     },
   );
   if (result.status !== 0) {
-    throw new Error("mobile/scripts/seed-emulator-share.mjs failed");
+    throw new Error("scripts/seed-emulator-share.mjs failed");
   }
 }
 
