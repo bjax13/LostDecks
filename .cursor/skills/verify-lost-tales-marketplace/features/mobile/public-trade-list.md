@@ -20,7 +20,7 @@ Preconditions:
 
 - Mobile launch completed `mobile/scripts/seed-emulator-share.mjs`; share id `mobilescreens` exists.
 
-- **Deep link.** Run `$VERIFY drive goto --path /t/mobilescreens`. Body includes collector display name and ISO/UFT headings or list text derived from seed (`LT24-ELS-02-DUN`, etc.).
+- **Deep link.** Run `$VERIFY drive goto --path /t/mobilescreens`. Body includes `Collector One's trade list`, headings `ISO (looking for)` and `UFT (up for trade)`, and collectible names from seed (`Elsecaller #02`, `Elsecaller #01 (×2)`, `Elsecaller #03`). `Last updated` is a formatted local timestamp on mobile.
 - **Proof.** `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/mobile/public-trade-list.png --full-page` and `$VERIFY drive snapshot --path /tmp/lost-tales-verify/artifacts/mobile/public-trade-list.aria.txt`.
 - **Missing id.** Run `$VERIFY drive goto --path /t/does-not-exist-xyz`. User-visible missing copy appears without a crash.
 

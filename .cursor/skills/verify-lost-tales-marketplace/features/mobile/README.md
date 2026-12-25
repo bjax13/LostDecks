@@ -5,12 +5,15 @@ Expo/React Native app in `mobile/` verified on **Expo Web** at **390×844** (pho
 ## Baseline preconditions
 
 - Launch with `node .cursor/skills/verify-lost-tales-marketplace/scripts/verify-lost-tales.mjs launch --surface mobile`.
-- App URL is `http://127.0.0.1:8081` against Firebase emulators (Auth 9099, Firestore 8080, Functions 5001). Mobile launch uses `npx --yes firebase-tools@15` and requires **Java 21+**.
+- App URL is `http://127.0.0.1:8081` against Firebase emulators (Auth 9099, Firestore 8080, Functions 5001). Launch uses `npx --yes firebase-tools@15`.
 - Harness injects `EXPO_PUBLIC_FIREBASE_*` and `EXPO_PUBLIC_USE_EMULATORS=true` into the Expo process (it does not write `mobile/.env`).
-- After `seed-local.js --wipe`, mobile launch also runs `mobile/scripts/seed-emulator-share.mjs` (`shares/mobilescreens` for public-trade-list proof).
+- After `seed-local.js --wipe`, mobile launch also runs the skill helper `scripts/seed-emulator-share.mjs` (`shares/mobilescreens` for public-trade-list proof).
 - Seed users: `collector.one@example.com` / `collector.two@example.com` with password `replace-me-local-only`.
 - Browser session starts signed out. `login` / `logout` drive the real `/auth/login` screen and Account → Sign out.
 - Run `doctor` and require `ok=true` before the first `drive` command.
+- Expo Web keeps inactive tab screens mounted. Accessible names such as `All` and `ISO` can match Browse and Stash at once; use `--exact` and `--nth`.
+- Stack routes hide the tab bar. `goto --path /` before `--scope tab` clicks.
+- A PostHog `useFeatureFlagEnabled` toast can intercept tab clicks on Expo Web. Prefer `goto` to the destination path when that overlay is visible.
 
 ## Native-only (verified-unreachable on Linux CI / cloud VMs)
 

@@ -22,10 +22,11 @@ Preconditions:
 - `doctor` reports `ok=true`.
 
 - **Signed-out gate.** Open Admin signed out. Run `$VERIFY drive logout` then `$VERIFY drive goto --path /admin`. The heading `Sign in to ShardStash` is visible.
-- **Non-admin denial.** Sign in as Collector One and open Admin. Run `$VERIFY drive login --email collector.one@example.com --password replace-me-local-only` then `$VERIFY drive goto --path /admin`. Heading `Admin` is visible and the page shows `You are not authorized to view collector collections.` The primary nav does not include an `Admin` link.
+- **Non-admin denial.** Sign in as Collector One and open Admin. Run `$VERIFY drive login --email collector.one@example.com --password replace-me-local-only` then `$VERIFY drive goto --path /admin`. Heading `Admin` is visible and the page shows `You are not authorized to view collector collections.` The primary nav does not include an `Admin` link. `$VERIFY drive goto --path /admin/reports` shows the same denial; reports stay behind the admin gate.
 - **Proof.** Capture the denial. Run `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/admin/denied.png --full-page` and `$VERIFY drive snapshot --path /tmp/lost-tales-verify/artifacts/admin/denied.aria.txt`. Artifacts show `Admin`, the denial sentence, and `Hi, Collector One`.
 
 ## Gotchas
 
 - `admin-directory` is unreachable with the seeded users. Do not describe the denial paragraph as the collector list. Reaching the directory needs an Auth custom claim this harness does not grant.
 - Opening `/admin/:uid` while signed in as Collector One still shows the denial. It does not load that person's collection.
+- `/admin/reports` is a real admin surface (Collectors / Reports). Seed users cannot open it; prove the shared denial, not a reports dashboard.

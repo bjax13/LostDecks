@@ -1,6 +1,6 @@
 # Mobile Matches
 
-Matches tab (`mobile/app/(tabs)/matches.tsx`) lists reciprocal trade matches with search, location chips, lane chips, sort controls, pull-to-refresh, and expandable rows. Native share uses `Share.share` (device-only).
+Matches tab (`mobile/app/(tabs)/matches.tsx`) lists reciprocal trade matches with search, location chips, lane chips, pull-to-refresh, and expandable rows. Native share uses `Share.share` (device-only).
 
 ## Sub-features
 
@@ -21,9 +21,10 @@ Preconditions:
 
 - Signed in as `collector.one@example.com`; Account matching opt-out is off (seed default).
 
-- **Open.** Run `$VERIFY drive click --role tab --name Matches`. Search placeholder `Search collectors or SKUs` is visible; location and lane chip rows render.
+- **Open.** Run `$VERIFY drive goto --path /` then `$VERIFY drive click --role tab --name Matches --scope tab`. Search placeholder `Search collectors or SKUs` is visible; location chips are `Any location`, `Same country`, and `Same state/region`; lane chips are `All lanes`, `Dun`, `Foil`, and `Pins`.
+- **Loaded list.** Wait until the skeleton clears. Collector One vs seed Collector Two shows heading text `Collector Two` and a Dun cards lane.
 - **Search.** Run `$VERIFY drive fill --placeholder "Search collectors or SKUs" --value Collector`. Visible rows or empty copy react to the term without crashing.
-- **Location chip.** Run `$VERIFY drive click --text Off` or the first location label from seed (`Off` disables location filter). Chip selection toggles highlighted state.
+- **Location chip.** Run `$VERIFY drive click --role button --name "Any location" --exact`. There is no `Off` chip.
 - **Proof.** `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/mobile/matches-toolbar.png --full-page`.
 
 ## Gotchas

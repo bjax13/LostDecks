@@ -45,9 +45,10 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Home](./home.md) covers the landing page, primary nav, catalog tiles, and getting-started CTAs.
 - [Collectibles](./collectibles.md) covers catalog search, filters, grid/table, and collectible detail.
 - [Sign in](./auth.md) covers login, register, the in-page auth modal, and auth-gated redirects.
-- [Collection](./collection.md) covers the signed-in collection, getting-started save, and bulk tools.
+- [Collection](./collection.md) covers the signed-in collection, getting-started save, bulk tools, and AI photo import.
 - [Matches](./matches.md) covers reciprocal trade matches and the Account matching opt-out.
 - [Admin](./admin.md) covers the admin collector directory and the non-admin denial.
+- [Public trade list](./public-trade-list.md) covers the read-only `/t/:shareId` page and enabling a share from Collection.
 
 ## Features (mobile — Expo `mobile/`)
 
