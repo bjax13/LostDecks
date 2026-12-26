@@ -567,6 +567,18 @@ describe("AccountPage", () => {
     });
   });
 
+  it("lets a user stop sharing contact details", async () => {
+    const user = userEvent.setup();
+    renderAccountPage();
+
+    await user.click(screen.getByRole("radio", { name: "Don't share contact details" }));
+
+    expect(screen.getByRole("radio", { name: "Don't share contact details" })).toBeChecked();
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith("abc-123", {
+      matchContactSharing: "none",
+    });
+  });
+
   it("defaults contact sharing to no email until the user chooses a method", () => {
     mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
       onNext({
@@ -584,6 +596,60 @@ describe("AccountPage", () => {
 
     expect(screen.getByRole("radio", { name: "Don't share contact details" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "My true email" })).not.toBeChecked();
+  });
+
+  it("saves a cleared trading email without changing sharing when another method is selected", async () => {
+    const user = userEvent.setup();
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext({
+        matchingOptOut: false,
+        matchLanes: { dun: true, foil: true, pins: true },
+        matchContactSharing: "trueEmail",
+        tradingEmail: "trade@example.com",
+        discordHandle: "",
+        discordChannel: "Sanderson Collectors Guild",
+      });
+      return () => {};
+    });
+
+    renderAccountPage();
+
+    await user.clear(screen.getByLabelText("Trading email"));
+    await user.tab();
+
+    expect(screen.getByRole("radio", { name: "My true email" })).toBeChecked();
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith("abc-123", {
+      tradingEmail: "",
+    });
+  });
+
+  it("rejects an invalid trading email on blur", async () => {
+    const user = userEvent.setup();
+    renderAccountPage();
+
+    const tradingEmailInput = screen.getByLabelText("Trading email");
+    await user.clear(tradingEmailInput);
+    await user.type(tradingEmailInput, "not-an-email");
+    await user.tab();
+
+    expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(mockUpdateUserPreferences).not.toHaveBeenCalledWith("abc-123", {
+      tradingEmail: "not-an-email",
+    });
+  });
+
+  it("restores the default Discord channel when the channel field is cleared", async () => {
+    const user = userEvent.setup();
+    renderAccountPage();
+
+    const channelInput = screen.getByLabelText("Discord channel");
+    await user.clear(channelInput);
+    await user.tab();
+
+    expect(channelInput).toHaveValue("Sanderson Collectors Guild");
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith("abc-123", {
+      discordChannel: "Sanderson Collectors Guild",
+    });
   });
 
   it("resets sharing to no contact details when the selected trading email is cleared", async () => {

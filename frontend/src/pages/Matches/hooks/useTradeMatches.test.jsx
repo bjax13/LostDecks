@@ -491,6 +491,58 @@ describe("useTradeMatches cache + cooldown", () => {
     expect(cached.totalOnPage).toBe(1);
   });
 
+  it("strips contact details when a match has no sharing method", () => {
+    writeMatchesCache("uid-1", {
+      cachedAtMs: Date.now(),
+      callerOptedOut: false,
+      matches: [
+        {
+          userId: "user-none",
+          displayName: "Private Collector",
+          contact: {
+            method: "none",
+            email: "hidden@example.com",
+            discordHandle: "hidden",
+            fallbackReason: "This collector has not chosen a contact method.",
+          },
+          lanes: [
+            {
+              id: "dun",
+              theyCanSend: [{ skuId: "SKU-2", extras: 1 }],
+              youCanSend: [{ skuId: "SKU-1", extras: 1 }],
+            },
+          ],
+        },
+        {
+          userId: "user-missing-contact",
+          displayName: "Missing Contact",
+          lanes: [
+            {
+              id: "dun",
+              theyCanSend: [{ skuId: "SKU-4", extras: 1 }],
+              youCanSend: [{ skuId: "SKU-1", extras: 1 }],
+            },
+          ],
+        },
+      ],
+      pageSize: 20,
+      nextCursor: null,
+      hasMore: false,
+      totalOnPage: 2,
+    });
+
+    const cached = readMatchesCache("uid-1");
+    expect(cached.matches[0].contact).toMatchObject({
+      method: "none",
+      email: "",
+      discordHandle: "",
+    });
+    expect(cached.matches[1].contact).toMatchObject({
+      method: "none",
+      email: "",
+    });
+  });
+
   it("clears state without a user and waits when not ready", async () => {
     const signedOut = renderHook(() => useTradeMatches(null));
     expect(signedOut.result.current.loading).toBe(false);

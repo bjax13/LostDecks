@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_DISCORD_CHANNEL,
   DEFAULT_USER_PREFERENCES,
@@ -6,6 +6,8 @@ import {
   MATCH_CONTACT_SHARING,
   normalizeMatchContactSharing,
   normalizeUserPreferences,
+  subscribeUserPreferences,
+  updateUserPreferences,
 } from "./userPreferences.js";
 
 describe("userPreferences normalization", () => {
@@ -133,5 +135,19 @@ describe("userPreferences normalization", () => {
     expect(normalizeMatchContactSharing("trueEmail")).toBe(MATCH_CONTACT_SHARING.TRUE_EMAIL);
     expect(normalizeMatchContactSharing("none")).toBe(MATCH_CONTACT_SHARING.NONE);
     expect(normalizeMatchContactSharing(undefined)).toBe(MATCH_CONTACT_SHARING.NONE);
+    expect(isValidTradingEmail(null)).toBe(false);
+  });
+
+  it("returns default preferences when there is no signed-in user", () => {
+    const onNext = vi.fn();
+    const unsubscribe = subscribeUserPreferences("", onNext);
+    expect(onNext).toHaveBeenCalledWith(DEFAULT_USER_PREFERENCES);
+    expect(unsubscribe()).toBeUndefined();
+  });
+
+  it("rejects preference updates without a user id", async () => {
+    await expect(updateUserPreferences("", { matchingOptOut: true })).rejects.toThrow(
+      /Firestore is not configured|User is required/,
+    );
   });
 });
