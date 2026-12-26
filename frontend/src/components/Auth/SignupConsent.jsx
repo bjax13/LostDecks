@@ -25,8 +25,8 @@ export default function SignupConsent({ onNavigate } = {}) {
       <Link to="/privacy" className="signup-consent__link" {...linkProps}>
         Privacy Policy
       </Link>
-      . If you match with another collector, they&apos;ll see your contact (your email by default;
-      change it in Account).
+      . If you match with another collector, they see your display name. Contact details stay
+      private until you choose a method in Account.
     </p>
   );
 }

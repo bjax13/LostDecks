@@ -305,12 +305,12 @@ function AccountPage() {
       if (matchContactSharing === MATCH_CONTACT_SHARING.TRADING_EMAIL) {
         setTradingEmailError("Enter a trading email before selecting this option.");
         setContactSharingError(
-          "Trading email is empty, so Matches will use your true email until you fill this in and select this option again.",
+          "Trading email is empty, so Matches will not share contact details until you fill this in and select this option again.",
         );
-        setMatchContactSharing(MATCH_CONTACT_SHARING.TRUE_EMAIL);
+        setMatchContactSharing(MATCH_CONTACT_SHARING.NONE);
         await persistPreferences({
           tradingEmail: "",
-          matchContactSharing: MATCH_CONTACT_SHARING.TRUE_EMAIL,
+          matchContactSharing: MATCH_CONTACT_SHARING.NONE,
         });
         return;
       }
@@ -340,12 +340,12 @@ function AccountPage() {
       if (matchContactSharing === MATCH_CONTACT_SHARING.DISCORD) {
         setDiscordError("Enter a Discord name before selecting this option.");
         setContactSharingError(
-          "Discord name is empty, so Matches will use your true email until you add a Discord name and select this option again.",
+          "Discord name is empty, so Matches will not share contact details until you add a Discord name and select this option again.",
         );
-        setMatchContactSharing(MATCH_CONTACT_SHARING.TRUE_EMAIL);
+        setMatchContactSharing(MATCH_CONTACT_SHARING.NONE);
         await persistPreferences({
           discordHandle: "",
-          matchContactSharing: MATCH_CONTACT_SHARING.TRUE_EMAIL,
+          matchContactSharing: MATCH_CONTACT_SHARING.NONE,
         });
         return;
       }
@@ -584,6 +584,25 @@ function AccountPage() {
                 disabled={controlsDisabled}
               >
                 <legend>When something I have matches someone else, share with them…</legend>
+
+                <div className="account-radio-option">
+                  <input
+                    id="match-contact-none"
+                    type="radio"
+                    name="matchContactSharing"
+                    value={MATCH_CONTACT_SHARING.NONE}
+                    checked={matchContactSharing === MATCH_CONTACT_SHARING.NONE}
+                    onChange={handleContactSharingChange}
+                  />
+                  <div className="account-radio-option__body">
+                    <label htmlFor="match-contact-none" className="account-radio-option__label">
+                      Don't share contact details
+                    </label>
+                    <span className="account-radio-option__detail">
+                      Matches can still see your display name
+                    </span>
+                  </div>
+                </div>
 
                 <div className="account-radio-option">
                   <input

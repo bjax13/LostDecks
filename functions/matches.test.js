@@ -22,6 +22,8 @@ const {
   normalizeMatchPageSize,
   normalizeQuantity,
   paginateMatches,
+  MATCH_CONTACT_SHARING,
+  normalizeMatchContactSharing,
   resolveMatchContact,
   resolvePublicDisplayName,
 } = require("./matches");
@@ -609,10 +611,31 @@ test("buildMatchesForCaller ignores lane prefs when the caller is fully opted ou
   assert.deepEqual(result.matches, []);
 });
 
-test("resolveMatchContact shares true email by default", () => {
+test("normalizeMatchContactSharing defaults missing or unknown values to none", () => {
+  assert.equal(normalizeMatchContactSharing(undefined), MATCH_CONTACT_SHARING.NONE);
+  assert.equal(normalizeMatchContactSharing("sms"), MATCH_CONTACT_SHARING.NONE);
+  assert.equal(normalizeMatchContactSharing("trueEmail"), MATCH_CONTACT_SHARING.TRUE_EMAIL);
+  assert.equal(normalizeMatchContactSharing("none"), MATCH_CONTACT_SHARING.NONE);
+});
+
+test("resolveMatchContact shares no contact details by default", () => {
   assert.deepEqual(
     resolveMatchContact({
       preferences: {},
+      trueEmail: "true@example.com",
+    }),
+    {
+      method: "none",
+      usedFallback: false,
+      fallbackReason: "This collector has not chosen a contact method.",
+    },
+  );
+});
+
+test("resolveMatchContact keeps a saved trueEmail preference", () => {
+  assert.deepEqual(
+    resolveMatchContact({
+      preferences: { matchContactSharing: "trueEmail" },
       trueEmail: "true@example.com",
     }),
     {

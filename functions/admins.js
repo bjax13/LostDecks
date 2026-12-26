@@ -14,12 +14,14 @@ function normalizeEmail(email) {
 /**
  * Decide which Auth users need a custom-claim write so `admin: true` matches ADMIN_EMAILS exactly.
  * Other claims on the same user are preserved.
- * @param {Array<{ uid?: string, email?: string, customClaims?: Record<string, unknown> }>} users
+ * Admin is granted only when the Auth email is verified.
+ * @param {Array<{ uid?: string, email?: string, emailVerified?: boolean, customClaims?: Record<string, unknown> }>} users
  * @param {readonly string[]} [adminEmails]
  */
 function planAdminClaimUpdates(users, adminEmails = ADMIN_EMAILS) {
   const wanted = new Set(adminEmails.map((email) => normalizeEmail(email)).filter(Boolean));
   const found = new Set();
+  const unverified = new Set();
   const updates = [];
 
   for (const user of users) {
@@ -32,9 +34,14 @@ function planAdminClaimUpdates(users, adminEmails = ADMIN_EMAILS) {
     const claims =
       user.customClaims && typeof user.customClaims === "object" ? { ...user.customClaims } : {};
     const hasAdmin = claims.admin === true;
-    const shouldAdmin = Boolean(email) && wanted.has(email);
-    if (shouldAdmin) {
+    const emailOnAdminList = Boolean(email) && wanted.has(email);
+    const emailVerified = user.emailVerified === true;
+    const shouldAdmin = emailOnAdminList && emailVerified;
+    if (emailOnAdminList) {
       found.add(email);
+      if (!emailVerified) {
+        unverified.add(email);
+      }
     }
     if (hasAdmin === shouldAdmin) {
       continue;
@@ -49,7 +56,7 @@ function planAdminClaimUpdates(users, adminEmails = ADMIN_EMAILS) {
   }
 
   const missing = [...wanted].filter((email) => !found.has(email));
-  return { updates, missing };
+  return { updates, missing, unverified: [...unverified] };
 }
 
 function callerIsSiteAdmin(request) {

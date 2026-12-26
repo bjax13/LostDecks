@@ -48,7 +48,7 @@ describe("userPreferences normalization", () => {
       matchingOptOut: false,
       matchLanes: { dun: true, foil: true, pins: true },
       matchKeep: { dun: 1, foil: 1, pins: 1 },
-      matchContactSharing: MATCH_CONTACT_SHARING.TRUE_EMAIL,
+      matchContactSharing: MATCH_CONTACT_SHARING.NONE,
       tradingEmail: "",
       discordHandle: "",
       discordChannel: DEFAULT_DISCORD_CHANNEL,
@@ -130,5 +130,8 @@ describe("userPreferences normalization", () => {
     expect(isValidTradingEmail("name:alias@example.com")).toBe(false);
     expect(isValidTradingEmail("a%3Battacker@example.com")).toBe(false);
     expect(normalizeMatchContactSharing("discord")).toBe(MATCH_CONTACT_SHARING.DISCORD);
+    expect(normalizeMatchContactSharing("trueEmail")).toBe(MATCH_CONTACT_SHARING.TRUE_EMAIL);
+    expect(normalizeMatchContactSharing("none")).toBe(MATCH_CONTACT_SHARING.NONE);
+    expect(normalizeMatchContactSharing(undefined)).toBe(MATCH_CONTACT_SHARING.NONE);
   });
 });

@@ -25,6 +25,7 @@ const {
   resolvePublicDisplayName,
 } = require("./matches");
 const { enforceCallCooldown } = require("./rateLimit");
+const { matchScanCache } = require("./matchScanCache");
 const { analyzeCollectionPhotos } = require("./aiPhotoImport");
 const { getAdminImportsReportHandler } = require("./adminImportsReport");
 const { renderShareMeta } = require("./shareMeta");
@@ -34,9 +35,26 @@ if (!getApps().length) {
 }
 
 const RUNNING_IN_EMULATOR = process.env.FUNCTIONS_EMULATOR === "true";
-// Ship with enforcement off until App Check metrics show ~100% verified requests.
-// Set ENFORCE_APP_CHECK=true in functions/.env.storydeck-16 and redeploy to flip.
+// Leave enforcement off until production Hosting bakes a reCAPTCHA Enterprise site key
+// and App Check metrics show verified requests. Setting ENFORCE_APP_CHECK=true before
+// that would reject live callable traffic from browsers that still have no token.
 const ENFORCE_APP_CHECK = process.env.ENFORCE_APP_CHECK === "true" && !RUNNING_IN_EMULATOR;
+
+async function loadMatchScanInputs(db) {
+  return matchScanCache.load(async () => {
+    const [collectionsSnapshot, optedOutSnapshot] = await Promise.all([
+      db.collection("collections").get(),
+      db.collection("userPreferences").where("matchingOptOut", "==", true).get(),
+    ]);
+
+    return {
+      collectionDocs: collectionsSnapshot.docs.map((snapshot) => snapshot.data()),
+      optedOutUserIds: new Set(
+        optedOutSnapshot.docs.map((snapshot) => uidOrEmpty(snapshot.id)).filter(Boolean),
+      ),
+    };
+  });
+}
 
 async function resolveAuthProfiles(userIds) {
   if (!userIds.length) {
@@ -108,17 +126,9 @@ exports.getTradeMatches = onCall(
 
       const db = getFirestore();
       await enforceCallCooldown(db, callerUid);
-      const [collectionsSnapshot, optedOutSnapshot] = await Promise.all([
-        db.collection("collections").get(),
-        db.collection("userPreferences").where("matchingOptOut", "==", true).get(),
-      ]);
-
-      const collectionDocs = collectionsSnapshot.docs.map((snapshot) => snapshot.data());
+      const { collectionDocs, optedOutUserIds } = await loadMatchScanInputs(db);
       const userSkuTotals = buildUserSkuTotals(collectionDocs);
       const userSkuFlags = buildUserSkuFlags(collectionDocs);
-      const optedOutUserIds = new Set(
-        optedOutSnapshot.docs.map((snapshot) => uidOrEmpty(snapshot.id)).filter(Boolean),
-      );
       const preferenceUserIds = [callerUid, ...userSkuTotals.keys()];
       const preferencesByUserId = await loadPreferencesByUserId(db, preferenceUserIds);
       const lanePrefsByUserId = buildLanePrefsByUserId(preferencesByUserId);
@@ -264,6 +274,7 @@ exports.renderShareMeta = renderShareMeta;
 
 exports.__test = {
   loadPreferencesByUserId,
+  loadMatchScanInputs,
   resolveAuthProfiles,
   resolveMatchContact,
   ...deleteAccountTest,

@@ -43,10 +43,11 @@ async function main() {
 
   const auth = getAuth();
   const users = await listAllUsers(auth);
-  const { updates, missing } = planAdminClaimUpdates(users, ADMIN_EMAILS);
+  const { updates, missing, unverified } = planAdminClaimUpdates(users, ADMIN_EMAILS);
 
   for (const update of updates) {
     await auth.setCustomUserClaims(update.uid, update.claims);
+    await auth.revokeRefreshTokens(update.uid);
     const action = update.claims.admin === true ? "granted" : "revoked";
     console.log(`${action} admin for ${update.email || update.uid}`);
   }
@@ -57,6 +58,13 @@ async function main() {
 
   if (missing.length > 0) {
     console.error(`No Auth user for admin email(s): ${missing.join(", ")}`);
+    process.exitCode = 1;
+  }
+
+  if (unverified.length > 0) {
+    console.error(
+      `Admin email(s) exist but are not verified, so the admin claim was not granted: ${unverified.join(", ")}`,
+    );
     process.exitCode = 1;
   }
 }

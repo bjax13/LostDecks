@@ -18,7 +18,7 @@ function normalizeOptionalString(value) {
 export function normalizeMatchContact(rawContact) {
   if (!rawContact || typeof rawContact !== "object") {
     return {
-      method: MATCH_CONTACT_SHARING.TRUE_EMAIL,
+      method: MATCH_CONTACT_SHARING.NONE,
       email: "",
       discordHandle: "",
       discordChannel: DEFAULT_DISCORD_CHANNEL,
@@ -41,6 +41,17 @@ export function normalizeMatchContact(rawContact) {
       email: "",
       discordHandle,
       discordChannel,
+      usedFallback,
+      fallbackReason,
+    };
+  }
+
+  if (method === MATCH_CONTACT_SHARING.NONE) {
+    return {
+      method,
+      email: "",
+      discordHandle: "",
+      discordChannel: DEFAULT_DISCORD_CHANNEL,
       usedFallback,
       fallbackReason,
     };

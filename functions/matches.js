@@ -1,6 +1,7 @@
 "use strict";
 
 const MATCH_CONTACT_SHARING = Object.freeze({
+  NONE: "none",
   TRUE_EMAIL: "trueEmail",
   TRADING_EMAIL: "tradingEmail",
   DISCORD: "discord",
@@ -484,13 +485,14 @@ function paginateMatches(matches, { pageSize, cursor } = {}) {
 
 function normalizeMatchContactSharing(value) {
   if (
+    value === MATCH_CONTACT_SHARING.NONE ||
     value === MATCH_CONTACT_SHARING.TRUE_EMAIL ||
     value === MATCH_CONTACT_SHARING.TRADING_EMAIL ||
     value === MATCH_CONTACT_SHARING.DISCORD
   ) {
     return value;
   }
-  return MATCH_CONTACT_SHARING.TRUE_EMAIL;
+  return MATCH_CONTACT_SHARING.NONE;
 }
 
 function trimOptionalString(value) {
@@ -548,11 +550,19 @@ function resolveMatchContact({ preferences, trueEmail }) {
     };
   }
 
+  if (sharing === MATCH_CONTACT_SHARING.TRUE_EMAIL) {
+    return {
+      method: MATCH_CONTACT_SHARING.TRUE_EMAIL,
+      email,
+      usedFallback: false,
+      fallbackReason: null,
+    };
+  }
+
   return {
-    method: MATCH_CONTACT_SHARING.TRUE_EMAIL,
-    email,
+    method: MATCH_CONTACT_SHARING.NONE,
     usedFallback: false,
-    fallbackReason: null,
+    fallbackReason: "This collector has not chosen a contact method.",
   };
 }
 

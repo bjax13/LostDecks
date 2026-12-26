@@ -9,6 +9,7 @@ const authFns = vi.hoisted(() => ({
     callback(null);
     return vi.fn();
   }),
+  sendEmailVerification: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   signInWithPopup: vi.fn(),

@@ -3,6 +3,7 @@ import { db } from "./firebase";
 import { normalizeMatchCountry, normalizeMatchRegion } from "./matchLocations";
 
 export const MATCH_CONTACT_SHARING = Object.freeze({
+  NONE: "none",
   TRUE_EMAIL: "trueEmail",
   TRADING_EMAIL: "tradingEmail",
   DISCORD: "discord",
@@ -40,7 +41,7 @@ export const DEFAULT_USER_PREFERENCES = Object.freeze({
   matchingOptOut: false,
   matchLanes: DEFAULT_MATCH_LANES,
   matchKeep: DEFAULT_MATCH_KEEP_BY_LANE,
-  matchContactSharing: MATCH_CONTACT_SHARING.TRUE_EMAIL,
+  matchContactSharing: MATCH_CONTACT_SHARING.NONE,
   tradingEmail: "",
   discordHandle: "",
   discordChannel: DEFAULT_DISCORD_CHANNEL,
@@ -89,6 +90,7 @@ export function normalizeMatchKeep(value) {
 
 export function normalizeMatchContactSharing(value) {
   if (
+    value === MATCH_CONTACT_SHARING.NONE ||
     value === MATCH_CONTACT_SHARING.TRUE_EMAIL ||
     value === MATCH_CONTACT_SHARING.TRADING_EMAIL ||
     value === MATCH_CONTACT_SHARING.DISCORD

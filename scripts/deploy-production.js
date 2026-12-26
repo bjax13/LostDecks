@@ -6,6 +6,10 @@ const {
   assertProductionPostHogConfig,
   resolveProductionPostHogConfig,
 } = require("./production-posthog-env");
+const {
+  resolveProductionAppCheckConfig,
+  warnIfAppCheckSiteKeyMissing,
+} = require("./production-appcheck-env");
 
 const repoRoot = path.resolve(__dirname, "..");
 const isWindows = process.platform === "win32";
@@ -135,6 +139,12 @@ async function main() {
       frontendDir: path.join(repoRoot, "frontend"),
     }),
   );
+  const appCheck = warnIfAppCheckSiteKeyMissing(
+    resolveProductionAppCheckConfig({
+      env: process.env,
+      frontendDir: path.join(repoRoot, "frontend"),
+    }),
+  );
   const deployScript = getDeployMode();
   const appId = getWebAppId();
   const sdk = getSdkConfig(appId);
@@ -176,6 +186,10 @@ async function main() {
     VITE_POSTHOG_SURVEY_ID: posthog.surveyId,
     ...required,
   };
+
+  if (appCheck.present) {
+    deployEnv.VITE_APPCHECK_RECAPTCHA_ENTERPRISE_SITE_KEY = appCheck.siteKey;
+  }
 
   console.log(
     `Deploying project ${projectId} using Firebase WEB app ${appId} to Hosting site ${hosting.siteId} (${hosting.publicUrl})...`,

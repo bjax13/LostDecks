@@ -62,6 +62,7 @@ service cloud.firestore {
 
     function contactSharingComplete(data) {
       return !("matchContactSharing" in data)
+        || data.matchContactSharing == "none"
         || data.matchContactSharing == "trueEmail"
         || (data.matchContactSharing == "tradingEmail"
           && data.tradingEmail is string
@@ -190,7 +191,7 @@ service cloud.firestore {
         && validMatchLanes(data)
         && validMatchKeep(data)
         && (!("matchContactSharing" in data)
-          || data.matchContactSharing in ["trueEmail", "tradingEmail", "discord"])
+          || data.matchContactSharing in ["none", "trueEmail", "tradingEmail", "discord"])
         && (!("tradingEmail" in data)
           || (data.tradingEmail is string && data.tradingEmail.size() <= 320))
         && (!("discordHandle" in data)
