@@ -1,218 +1,225 @@
 {
   "sourceBase": "scripts/.import-work/sources",
-  "grids": [
-    {
-      "source": "All-orders-1.jpg",
-      "sourceLabel": "All-orders-1.jpg — Knight Radiant order row (Windrunner→Bondsmith)",
-      "region": { "x0": 0.01, "y0": 0.025, "x1": 0.99, "y1": 0.175 },
-      "padFrac": 0.06,
-      "pinIds": [
-        "PIN-KRO-10",
-        "PIN-KRO-06",
-        "PIN-KRO-02",
-        "PIN-KRO-03",
-        "PIN-KRO-08",
-        "PIN-KRO-05",
-        "PIN-KRO-04",
-        "PIN-KRO-09",
-        "PIN-KRO-07",
-        "PIN-KRO-01"
-      ]
-    },
-    {
-      "source": "pin-strip.jpg",
-      "sourceLabel": "pin-strip.jpg — Character Pin Series 2 spren (Windrunner order)",
-      "region": { "x0": 0.02, "y0": 0.08, "x1": 0.98, "y1": 0.92 },
-      "padFrac": 0.08,
-      "pinIds": [
-        "PIN-CPS2-01",
-        "PIN-CPS2-02",
-        "PIN-CPS2-03",
-        "PIN-CPS2-04",
-        "PIN-CPS2-05",
-        "PIN-CPS2-06",
-        "PIN-CPS2-07",
-        "PIN-CPS2-08",
-        "PIN-CPS2-09",
-        "PIN-CPS2-10"
-      ]
-    },
-    {
-      "source": "20261205_173024.jpg",
-      "sourceLabel": "Chasm diorama (convention) — ChasmFriends row L→R",
-      "region": { "x0": 0.26, "y0": 0.56, "x1": 0.74, "y1": 0.73 },
-      "padFrac": 0.05,
-      "pinIds": ["PIN-CF-01", "PIN-CF-02", "PIN-CF-03", "PIN-CF-04", "PIN-CF-05"]
-    }
-  ],
   "boxes": [
+    {
+      "pinId": "PIN-KRO-02",
+      "source": "All-orders-1.jpg",
+      "sourceLabel": "All-orders-1.jpg — Knight Radiant order row (Windrunner→Bondsmith) — PIN-KRO-02",
+      "box": {
+        "cx": 0.2548227904890085,
+        "cy": 0.10032537960954446,
+        "size": 0.13232104121475055
+      }
+    },
+    {
+      "pinId": "PIN-KRO-03",
+      "source": "All-orders-1.jpg",
+      "sourceLabel": "All-orders-1.jpg — Knight Radiant order row (Windrunner→Bondsmith) — PIN-KRO-03",
+      "box": {
+        "cx": 0.35262449528936746,
+        "cy": 0.10032537960954446,
+        "size": 0.13232104121475055
+      }
+    },
+    {
+      "pinId": "PIN-KRO-04",
+      "source": "All-orders-1.jpg",
+      "sourceLabel": "All-orders-1.jpg — Knight Radiant order row (Windrunner→Bondsmith) — PIN-KRO-04",
+      "box": {
+        "cx": 0.6469268730372364,
+        "cy": 0.10032537960954446,
+        "size": 0.13232104121475055
+      }
+    },
+    {
+      "pinId": "PIN-KRO-05",
+      "source": "All-orders-1.jpg",
+      "sourceLabel": "All-orders-1.jpg — Knight Radiant order row (Windrunner→Bondsmith) — PIN-KRO-05",
+      "box": {
+        "cx": 0.5486765365634814,
+        "cy": 0.10032537960954446,
+        "size": 0.13232104121475055
+      }
+    },
+    {
+      "pinId": "PIN-KRO-08",
+      "source": "All-orders-1.jpg",
+      "sourceLabel": "All-orders-1.jpg — Knight Radiant order row (Windrunner→Bondsmith) — PIN-KRO-08",
+      "box": {
+        "cx": 0.4508748317631225,
+        "cy": 0.10032537960954446,
+        "size": 0.13232104121475055
+      }
+    },
+    {
+      "pinId": "PIN-KRO-09",
+      "source": "All-orders-1.jpg",
+      "sourceLabel": "All-orders-1.jpg — Knight Radiant order row (Windrunner→Bondsmith) — PIN-KRO-09",
+      "box": {
+        "cx": 0.7447285778375954,
+        "cy": 0.10032537960954446,
+        "size": 0.13232104121475055
+      }
+    },
+    {
+      "pinId": "PIN-CPS2-03",
+      "source": "pin-strip.jpg",
+      "sourceLabel": "pin-strip.jpg — Character Pin Series 2 spren (Windrunner order) — PIN-CPS2-03",
+      "box": {
+        "cx": 0.2601656626506024,
+        "cy": 0.5,
+        "size": 0.7045454545454546
+      }
+    },
+    {
+      "pinId": "PIN-CPS2-04",
+      "source": "pin-strip.jpg",
+      "sourceLabel": "pin-strip.jpg — Character Pin Series 2 spren (Windrunner order) — PIN-CPS2-04",
+      "box": {
+        "cx": 0.3565512048192771,
+        "cy": 0.5,
+        "size": 0.7045454545454546
+      }
+    },
+    {
+      "pinId": "PIN-CPS2-05",
+      "source": "pin-strip.jpg",
+      "sourceLabel": "pin-strip.jpg — Character Pin Series 2 spren (Windrunner order) — PIN-CPS2-05",
+      "box": {
+        "cx": 0.45218373493975905,
+        "cy": 0.5,
+        "size": 0.7045454545454546
+      }
+    },
+    {
+      "pinId": "PIN-CPS2-06",
+      "source": "pin-strip.jpg",
+      "sourceLabel": "pin-strip.jpg — Character Pin Series 2 spren (Windrunner order) — PIN-CPS2-06",
+      "box": {
+        "cx": 0.5485692771084337,
+        "cy": 0.5,
+        "size": 0.7045454545454546
+      }
+    },
+    {
+      "pinId": "PIN-CPS2-07",
+      "source": "pin-strip.jpg",
+      "sourceLabel": "pin-strip.jpg — Character Pin Series 2 spren (Windrunner order) — PIN-CPS2-07",
+      "box": {
+        "cx": 0.6442018072289156,
+        "cy": 0.5,
+        "size": 0.7045454545454546
+      }
+    },
     {
       "pinId": "PIN-CPS1-01",
       "source": "20260602_184810.jpg",
       "sourceLabel": "Mistborn Era 1 diorama — Vin (spire)",
-      "box": { "x0": 0.34, "y0": 0.0, "x1": 0.66, "y1": 0.34 }
+      "box": {
+        "x0": 0.34,
+        "y0": 0,
+        "x1": 0.66,
+        "y1": 0.34
+      }
     },
     {
       "pinId": "PIN-CPS1-12",
       "source": "20260602_184810.jpg",
       "sourceLabel": "Mistborn Era 1 diorama — Kelsier",
-      "box": { "x0": 0.0, "y0": 0.1, "x1": 0.3, "y1": 0.42 }
+      "box": {
+        "x0": 0,
+        "y0": 0.1,
+        "x1": 0.3,
+        "y1": 0.42
+      }
     },
     {
       "pinId": "PIN-CPS3-01",
       "source": "20260602_184810.jpg",
       "sourceLabel": "Mistborn Era 1 diorama — Emperor Elend",
-      "box": { "x0": 0.12, "y0": 0.52, "x1": 0.48, "y1": 0.98 }
+      "box": {
+        "x0": 0.12,
+        "y0": 0.52,
+        "x1": 0.48,
+        "y1": 0.98
+      }
     },
     {
       "pinId": "PIN-CPS3-03",
       "source": "20260602_185124-rotated.jpg",
       "sourceLabel": "Mistborn Era 2 train diorama — Marasi",
-      "box": { "x0": 0.22, "y0": 0.42, "x1": 0.58, "y1": 0.88 }
-    },
-    {
-      "pinId": "PIN-CPS1-04",
-      "source": "20260602_185440-rotated.jpg",
-      "sourceLabel": "Warbreaker diorama — Vasher",
-      "box": { "x0": 0.0, "y0": 0.4, "x1": 0.24, "y1": 0.9 }
-    },
-    {
-      "pinId": "PIN-CPS1-09",
-      "source": "20260602_185440-rotated.jpg",
-      "sourceLabel": "Warbreaker diorama — Vivenna",
-      "box": { "x0": 0.26, "y0": 0.38, "x1": 0.48, "y1": 0.88 }
+      "box": {
+        "x0": 0.22,
+        "y0": 0.42,
+        "x1": 0.58,
+        "y1": 0.88
+      }
     },
     {
       "pinId": "PIN-CPS3-08",
       "source": "20260602_185440-rotated.jpg",
       "sourceLabel": "Warbreaker diorama — Blushweaver",
-      "box": { "x0": 0.68, "y0": 0.38, "x1": 0.95, "y1": 0.9 }
-    },
-    {
-      "pinId": "PIN-CPS3-07",
-      "source": "20260602_185618-rotated.jpg",
-      "sourceLabel": "Warbreaker — Lightsong (standalone product photo)",
-      "box": { "x0": 0.04, "y0": 0.12, "x1": 0.46, "y1": 0.95 }
-    },
-    {
-      "pinId": "PIN-CPS1-06",
-      "source": "20260602_185247-rotated.jpg",
-      "sourceLabel": "Elantris diorama — Raoden",
-      "box": { "x0": 0.32, "y0": 0.02, "x1": 0.68, "y1": 0.36 }
+      "box": {
+        "x0": 0.68,
+        "y0": 0.38,
+        "x1": 0.95,
+        "y1": 0.9
+      }
     },
     {
       "pinId": "PIN-CPS3-05",
       "source": "20260602_185247-rotated.jpg",
       "sourceLabel": "Elantris diorama — Hrathen",
-      "box": { "x0": 0.02, "y0": 0.52, "x1": 0.36, "y1": 0.98 }
+      "box": {
+        "x0": 0.02,
+        "y0": 0.52,
+        "x1": 0.36,
+        "y1": 0.98
+      }
     },
     {
       "pinId": "PIN-CPS4-05",
       "source": "20260602_185341-rotated.jpg",
       "sourceLabel": "Tress ship diorama — Captain Tress",
-      "box": { "x0": 0.05, "y0": 0.32, "x1": 0.4, "y1": 0.88 }
+      "box": {
+        "x0": 0.05,
+        "y0": 0.32,
+        "x1": 0.4,
+        "y1": 0.88
+      }
     },
     {
       "pinId": "PIN-CPS2-13",
       "source": "20260602_185341-rotated.jpg",
       "sourceLabel": "Tress ship diorama — Tress",
-      "box": { "x0": 0.42, "y0": 0.38, "x1": 0.78, "y1": 0.92 }
+      "box": {
+        "x0": 0.42,
+        "y0": 0.38,
+        "x1": 0.78,
+        "y1": 0.92
+      }
     },
     {
       "pinId": "PIN-CPS3-06",
       "source": "20260602_184922-rotated.jpg",
       "sourceLabel": "Isles of Emberdark diorama — Sixth of the Dusk",
-      "box": { "x0": 0.0, "y0": 0.32, "x1": 0.28, "y1": 0.88 }
-    },
-    {
-      "pinId": "PIN-CPS3-10",
-      "source": "20260602_184922-rotated.jpg",
-      "sourceLabel": "Isles of Emberdark diorama — Starling (human)",
-      "box": { "x0": 0.46, "y0": 0.44, "x1": 0.74, "y1": 0.94 }
-    },
-    {
-      "pinId": "PIN-CPS3-11",
-      "source": "20260602_184922-rotated.jpg",
-      "sourceLabel": "Isles of Emberdark diorama — Starling (dragon)",
-      "box": { "x0": 0.52, "y0": 0.18, "x1": 0.92, "y1": 0.56 }
-    },
-    {
-      "pinId": "PIN-CPS2-11",
-      "source": "20260619_151235-rotated.jpg",
-      "sourceLabel": "Highstorm diorama — Dalinar",
-      "box": { "x0": 0.0, "y0": 0.54, "x1": 0.22, "y1": 0.94 }
-    },
-    {
-      "pinId": "PIN-CPS2-12",
-      "source": "20260619_151235-rotated.jpg",
-      "sourceLabel": "Highstorm diorama — Adolin",
-      "box": { "x0": 0.16, "y0": 0.56, "x1": 0.4, "y1": 0.96 }
-    },
-    {
-      "pinId": "PIN-CPS1-10",
-      "source": "20260619_151235-rotated.jpg",
-      "sourceLabel": "Highstorm diorama — Kaladin",
-      "box": { "x0": 0.36, "y0": 0.12, "x1": 0.58, "y1": 0.46 }
-    },
-    {
-      "pinId": "PIN-CPS2-22",
-      "source": "20260619_151235-rotated.jpg",
-      "sourceLabel": "Highstorm diorama — Jasnah",
-      "box": { "x0": 0.52, "y0": 0.58, "x1": 0.76, "y1": 0.96 }
-    },
-    {
-      "pinId": "PIN-CPS2-18",
-      "source": "20260619_151235-rotated.jpg",
-      "sourceLabel": "Highstorm diorama — Szeth",
-      "box": { "x0": 0.6, "y0": 0.34, "x1": 0.84, "y1": 0.64 }
-    },
-    {
-      "pinId": "PIN-CPS1-11",
-      "source": "20260619_151235-rotated.jpg",
-      "sourceLabel": "Highstorm diorama — Syl",
-      "box": { "x0": 0.7, "y0": 0.06, "x1": 0.94, "y1": 0.34 }
-    },
-    {
-      "pinId": "PIN-CPS2-23",
-      "source": "20260602_182407.jpg",
-      "sourceLabel": "Urithiru diorama — Navani (tier 2 left)",
-      "box": { "x0": 0.28, "y0": 0.22, "x1": 0.46, "y1": 0.38 }
-    },
-    {
-      "pinId": "PIN-CPS2-25",
-      "source": "20260602_182407.jpg",
-      "sourceLabel": "Urithiru diorama — Lift (tier 3 left)",
-      "box": { "x0": 0.2, "y0": 0.36, "x1": 0.38, "y1": 0.52 }
-    },
-    {
-      "pinId": "PIN-CPS1-07",
-      "source": "20260602_182407.jpg",
-      "sourceLabel": "Urithiru diorama — Shallan (tier 3 center)",
-      "box": { "x0": 0.4, "y0": 0.36, "x1": 0.58, "y1": 0.52 }
+      "box": {
+        "x0": 0,
+        "y0": 0.32,
+        "x1": 0.28,
+        "y1": 0.88
+      }
     },
     {
       "pinId": "PIN-CPS2-21",
       "source": "20260602_182407.jpg",
       "sourceLabel": "Urithiru diorama — Renarin (tier 4 left)",
-      "box": { "x0": 0.26, "y0": 0.48, "x1": 0.44, "y1": 0.64 }
-    },
-    {
-      "pinId": "PIN-CPS2-24",
-      "source": "20260602_181606.jpg",
-      "sourceLabel": "Urithiru diorama (alt angle) — Venli",
-      "box": { "x0": 0.54, "y0": 0.62, "x1": 0.76, "y1": 0.88 }
-    },
-    {
-      "pinId": "PIN-CPS4-07",
-      "source": "20260602_181606.jpg",
-      "sourceLabel": "Urithiru diorama (alt angle) — Maya",
-      "box": { "x0": 0.2, "y0": 0.6, "x1": 0.42, "y1": 0.86 }
-    },
-    {
-      "pinId": "PIN-CPS3-04",
-      "source": "20260602_182407.jpg",
-      "sourceLabel": "Urithiru diorama — Rysn (base center)",
-      "box": { "x0": 0.4, "y0": 0.8, "x1": 0.58, "y1": 0.98 }
+      "box": {
+        "x0": 0.26,
+        "y0": 0.48,
+        "x1": 0.44,
+        "y1": 0.64
+      }
     }
   ]
 }

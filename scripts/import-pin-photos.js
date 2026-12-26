@@ -5,6 +5,7 @@
  *
  * Usage:
  *   node scripts/import-pin-photos.js --manifest scripts/data/pin-photo-import-manifest.json
+ *   node scripts/import-pin-photos.js --contact-sheet-from-webp /path/sheet.png
  */
 const sharp = require("sharp");
 const fs = require("node:fs");
@@ -17,13 +18,15 @@ const OUT_DIR = path.join(ROOT, "frontend/public/pin-images");
 const IMAGE_MAP_PATH = path.join(ROOT, "scripts/data/pin-images.json");
 const CATALOG_PATH = path.join(ROOT, "frontend/src/storyData/pins-catalog.json");
 const WEBP_SIZES = [96, 320, 800];
-const DEFAULT_MIN_LONG_EDGE = 120;
+const DEFAULT_MIN_LONG_EDGE = 96;
+const PAD_RGBA = { r: 0, g: 0, b: 0, alpha: 0 };
 
 function parseArgs(argv) {
   const opts = {
     manifest: null,
     dryRun: false,
     contactSheet: null,
+    contactSheetFromWebp: null,
     version: 1,
     minLongEdge: DEFAULT_MIN_LONG_EDGE,
     generateCatalog: true,
@@ -33,13 +36,13 @@ function parseArgs(argv) {
     if (a === "--manifest") opts.manifest = argv[++i];
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--contact-sheet") opts.contactSheet = argv[++i];
+    else if (a === "--contact-sheet-from-webp") opts.contactSheetFromWebp = argv[++i];
     else if (a === "--version") opts.version = Number(argv[++i]);
     else if (a === "--min-long-edge") opts.minLongEdge = Number(argv[++i]);
     else if (a === "--no-generate-catalog") opts.generateCatalog = false;
     else if (a === "--help" || a === "-h") process.exit(0);
     else throw new Error(`Unknown argument: ${a}`);
   }
-  if (!opts.manifest) throw new Error("--manifest is required");
   return opts;
 }
 
@@ -55,63 +58,74 @@ function clampExtract(meta, extract) {
   return { left: l, top: t, width: w, height: h };
 }
 
-function regionPixels(meta, region) {
-  const W = meta.width;
-  const H = meta.height;
-  return {
-    left: (region.x0 ?? 0) * W,
-    top: (region.y0 ?? 0) * H,
-    width: ((region.x1 ?? 1) - (region.x0 ?? 0)) * W,
-    height: ((region.y1 ?? 1) - (region.y0 ?? 0)) * H,
-  };
+/** Load image with EXIF orientation applied; all geometry uses the oriented bitmap. */
+async function loadOrientedSource(filePath) {
+  const buffer = await sharp(filePath).rotate().toBuffer();
+  const meta = await sharp(buffer).metadata();
+  return { buffer, meta };
 }
 
-function boxPixels(meta, box) {
+function squareSidePixels(meta, sizeFrac) {
+  const base = Math.min(meta.width, meta.height);
+  return sizeFrac * base;
+}
+
+/** Resolve manifest box to a square extract in oriented pixel space. */
+function squareExtractFromBox(meta, box) {
+  if (box.cx != null && box.cy != null && box.size != null) {
+    const side = squareSidePixels(meta, box.size);
+    return clampExtract(meta, {
+      left: box.cx * meta.width - side / 2,
+      top: box.cy * meta.height - side / 2,
+      width: side,
+      height: side,
+    });
+  }
   if (box.left != null && box.top != null && box.width != null && box.height != null) {
-    return box;
+    const side = Math.max(box.width, box.height);
+    const cx = box.left + box.width / 2;
+    const cy = box.top + box.height / 2;
+    return clampExtract(meta, {
+      left: cx - side / 2,
+      top: cy - side / 2,
+      width: side,
+      height: side,
+    });
   }
   const W = meta.width;
   const H = meta.height;
-  return {
-    left: (box.x0 ?? 0) * W,
-    top: (box.y0 ?? 0) * H,
-    width: ((box.x1 ?? box.x0 + 0.1) - (box.x0 ?? 0)) * W,
-    height: ((box.y1 ?? box.y0 + 0.1) - (box.y0 ?? 0)) * H,
-  };
+  const left = (box.x0 ?? 0) * W;
+  const top = (box.y0 ?? 0) * H;
+  const w = ((box.x1 ?? 1) - (box.x0 ?? 0)) * W;
+  const h = ((box.y1 ?? 1) - (box.y0 ?? 0)) * H;
+  const side = Math.max(w, h);
+  const cx = left + w / 2;
+  const cy = top + h / 2;
+  return clampExtract(meta, { left: cx - side / 2, top: cy - side / 2, width: side, height: side });
 }
 
-function gridCellPixels(meta, region, col, cols, padFrac = 0.08) {
-  const { left: rLeft, top: rTop, width: rW, height: rH } = regionPixels(meta, region);
-  const cellW = rW / cols;
-  const cx = rLeft + col * cellW;
-  const padX = cellW * padFrac;
-  const padY = rH * padFrac;
-  return clampExtract(meta, {
-    left: cx + padX,
-    top: rTop + padY,
-    width: cellW - 2 * padX,
-    height: rH - 2 * padY,
-  });
+async function extractSquareCrop(orientedBuffer, meta, box) {
+  const region = squareExtractFromBox(meta, box);
+  let cropped = await sharp(orientedBuffer).extract(region).toBuffer();
+  const cm = await sharp(cropped).metadata();
+  if (cm.width !== cm.height) {
+    const side = Math.max(cm.width, cm.height);
+    cropped = await sharp(cropped)
+      .resize(side, side, { fit: "contain", background: PAD_RGBA })
+      .png()
+      .toBuffer();
+  }
+  return cropped;
 }
 
-async function cropToBuffer(filePath, extract) {
-  const meta = await sharp(filePath).metadata();
-  const region = clampExtract(meta, extract);
-  return sharp(filePath).rotate().extract(region).toBuffer();
-}
-
-async function makeSquareWebps(pinId, srcBuffer, outDir, dryRun) {
-  const meta = await sharp(srcBuffer).metadata();
+async function makeSquareWebps(pinId, squareBuffer, outDir, dryRun) {
+  const meta = await sharp(squareBuffer).metadata();
   const longEdge = Math.max(meta.width, meta.height);
   for (const size of WEBP_SIZES) {
     const outPath = path.join(outDir, `${pinId}-${size}.webp`);
     if (dryRun) continue;
-    await sharp(srcBuffer)
-      .rotate()
-      .resize(size, size, {
-        fit: "contain",
-        background: { r: 255, g: 255, b: 255, alpha: 1 },
-      })
+    await sharp(squareBuffer)
+      .resize(size, size, { fit: "fill" })
       .webp({ quality: 75 })
       .toFile(outPath);
   }
@@ -153,7 +167,7 @@ async function buildContactSheet(entries, outPath, tileSize = 220) {
     const thumb = await sharp(e.previewBuffer)
       .resize(tileSize, tileSize, {
         fit: "contain",
-        background: { r: 245, g: 245, b: 245, alpha: 1 },
+        background: { r: 32, g: 32, b: 32, alpha: 1 },
       })
       .png()
       .toBuffer();
@@ -188,44 +202,76 @@ async function buildContactSheet(entries, outPath, tileSize = 220) {
     .toFile(outPath);
 }
 
+async function buildContactSheetFromWebp(pinEntries, outPath, tileSize = 220) {
+  const withBuffers = [];
+  for (const e of pinEntries) {
+    const webpPath = path.join(OUT_DIR, `${e.pinId}-320.webp`);
+    if (!fs.existsSync(webpPath)) {
+      throw new Error(`Missing committed WebP: ${webpPath}`);
+    }
+    withBuffers.push({
+      ...e,
+      previewBuffer: await fsp.readFile(webpPath),
+    });
+  }
+  await buildContactSheet(withBuffers, outPath, tileSize);
+}
+
+function collectManifestPinIds(manifest) {
+  const ids = [];
+  for (const grid of manifest.grids ?? []) ids.push(...grid.pinIds);
+  for (const box of manifest.boxes ?? []) ids.push(box.pinId);
+  return ids;
+}
+
+function planJobs(manifest, sourceBase) {
+  const planned = [];
+  for (const grid of manifest.grids ?? []) {
+    throw new Error(
+      `Grid source ${grid.source} is deprecated; use per-pin square boxes with cx/cy/size`,
+    );
+  }
+  for (const box of manifest.boxes ?? []) {
+    const filePath = path.join(sourceBase, box.source);
+    if (!fs.existsSync(filePath)) throw new Error(`Missing source: ${filePath}`);
+    planned.push({
+      pinId: box.pinId,
+      source: box.source,
+      sourceLabel: box.sourceLabel ?? box.source,
+      box: box.box,
+      filePath,
+    });
+  }
+  return planned;
+}
+
 async function main() {
   const opts = parseArgs(process.argv);
+
+  if (opts.contactSheetFromWebp) {
+    const imageMap = JSON.parse(await fsp.readFile(IMAGE_MAP_PATH, "utf8"));
+    const catalogNames = loadCatalogNames();
+    const pinIds = Object.keys(imageMap.pins ?? {}).filter((id) => imageMap.pins[id] > 0);
+    pinIds.sort();
+    const entries = pinIds.map((pinId) => ({
+      pinId,
+      name: catalogNames.get(pinId) ?? pinId,
+      sourceLabel: "frontend/public/pin-images/{id}-320.webp",
+    }));
+    await buildContactSheetFromWebp(entries, opts.contactSheetFromWebp);
+    console.log(`Wrote contact sheet from committed 320px WebPs: ${opts.contactSheetFromWebp}`);
+    return;
+  }
+
+  if (!opts.manifest) throw new Error("--manifest or --contact-sheet-from-webp is required");
   const manifestPath = path.isAbsolute(opts.manifest)
     ? opts.manifest
     : path.join(ROOT, opts.manifest);
   const manifest = JSON.parse(await fsp.readFile(manifestPath, "utf8"));
   const sourceBase = path.join(ROOT, manifest.sourceBase ?? "scripts/.import-work/sources");
   const catalogNames = loadCatalogNames();
-  const planned = [];
-
-  for (const grid of manifest.grids ?? []) {
-    const filePath = path.join(sourceBase, grid.source);
-    if (!fs.existsSync(filePath)) throw new Error(`Missing source: ${filePath}`);
-    const meta = await sharp(filePath).metadata();
-    const cols = grid.pinIds.length;
-    for (let col = 0; col < cols; col++) {
-      planned.push({
-        pinId: grid.pinIds[col],
-        source: grid.source,
-        sourceLabel: grid.sourceLabel ?? grid.source,
-        extract: gridCellPixels(meta, grid.region, col, cols, grid.padFrac ?? 0.08),
-        filePath,
-      });
-    }
-  }
-
-  for (const box of manifest.boxes ?? []) {
-    const filePath = path.join(sourceBase, box.source);
-    if (!fs.existsSync(filePath)) throw new Error(`Missing source: ${filePath}`);
-    const meta = await sharp(filePath).metadata();
-    planned.push({
-      pinId: box.pinId,
-      source: box.source,
-      sourceLabel: box.sourceLabel ?? box.source,
-      extract: clampExtract(meta, boxPixels(meta, box.box)),
-      filePath,
-    });
-  }
+  const manifestIds = collectManifestPinIds(manifest);
+  const planned = planJobs(manifest, sourceBase);
 
   const seen = new Set();
   for (const p of planned) {
@@ -233,14 +279,22 @@ async function main() {
     seen.add(p.pinId);
   }
 
+  const orientedCache = new Map();
+  async function orientedFor(filePath) {
+    if (!orientedCache.has(filePath))
+      orientedCache.set(filePath, await loadOrientedSource(filePath));
+    return orientedCache.get(filePath);
+  }
+
   const processed = [];
   const skipped = [];
   if (!opts.dryRun) await fsp.mkdir(OUT_DIR, { recursive: true });
 
   for (const job of planned) {
-    const previewBuffer = await cropToBuffer(job.filePath, job.extract);
-    const meta = await sharp(previewBuffer).metadata();
-    const longEdge = Math.max(meta.width, meta.height);
+    const { buffer, meta } = await orientedFor(job.filePath);
+    const previewBuffer = await extractSquareCrop(buffer, meta, job.box);
+    const cm = await sharp(previewBuffer).metadata();
+    const longEdge = Math.max(cm.width, cm.height);
     if (longEdge < opts.minLongEdge) {
       skipped.push({ ...job, reason: `crop long edge ${longEdge}px < ${opts.minLongEdge}` });
       continue;
@@ -262,11 +316,26 @@ async function main() {
     console.log(`OK ${job.pinId} (${name}) from ${job.source} [${longEdge}px]`);
   }
 
-  if (!opts.dryRun && processed.length) {
+  if (!opts.dryRun) {
     const imageMap = JSON.parse(await fsp.readFile(IMAGE_MAP_PATH, "utf8"));
+    for (const id of manifestIds) {
+      if (!processed.some((p) => p.pinId === id)) delete imageMap.pins[id];
+    }
     for (const p of processed) imageMap.pins[p.pinId] = opts.version;
     await fsp.writeFile(IMAGE_MAP_PATH, `${JSON.stringify(imageMap, null, 2)}\n`);
-    if (opts.generateCatalog) {
+
+    const keep = new Set(processed.map((p) => p.pinId));
+    const existing = await fsp.readdir(OUT_DIR);
+    for (const f of existing) {
+      const m = /^(.+)-(96|320|800)\.webp$/.exec(f);
+      if (!m) continue;
+      if (manifestIds.includes(m[1]) && !keep.has(m[1])) {
+        await fsp.unlink(path.join(OUT_DIR, f));
+        console.log(`Removed orphan WebP ${f}`);
+      }
+    }
+
+    if (processed.length && opts.generateCatalog) {
       const r = spawnSync("npm", ["run", "generate:pins-catalog"], {
         cwd: ROOT,
         stdio: "inherit",
@@ -304,9 +373,21 @@ async function main() {
   }
 
   console.log(`Imported ${processed.length} pins.`);
+  if (skipped.length) console.log(`Skipped ${skipped.length} pins.`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  clampExtract,
+  loadOrientedSource,
+  squareExtractFromBox,
+  extractSquareCrop,
+  squareSidePixels,
+  makeSquareWebps,
+};

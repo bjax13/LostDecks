@@ -1,12 +1,17 @@
 {
   "sourceBase": "scripts/fixtures/pin-import",
-  "grids": [
+  "boxes": [
     {
+      "pinId": "PIN-CF-01",
       "source": "sample-strip.jpg",
-      "sourceLabel": "fixture strip",
-      "region": { "x0": 0, "y0": 0, "x1": 1, "y1": 1 },
-      "padFrac": 0.05,
-      "pinIds": ["PIN-CF-01", "PIN-CF-02"]
+      "sourceLabel": "fixture strip — pin A",
+      "box": { "cx": 0.25, "cy": 0.5, "size": 0.8 }
+    },
+    {
+      "pinId": "PIN-CF-02",
+      "source": "sample-strip.jpg",
+      "sourceLabel": "fixture strip — pin B",
+      "box": { "cx": 0.75, "cy": 0.5, "size": 0.8 }
     }
   ]
 }

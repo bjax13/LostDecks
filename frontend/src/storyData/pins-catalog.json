@@ -74,8 +74,7 @@
       "country": "US",
       "release": null,
       "notes": null,
-      "sourceName": null,
-      "image": 1
+      "sourceName": null
     },
     {
       "id": "PIN-CF-02",
@@ -88,8 +87,7 @@
       "country": "US",
       "release": null,
       "notes": null,
-      "sourceName": null,
-      "image": 1
+      "sourceName": null
     },
     {
       "id": "PIN-CF-03",
@@ -102,8 +100,7 @@
       "country": "US",
       "release": null,
       "notes": null,
-      "sourceName": null,
-      "image": 1
+      "sourceName": null
     },
     {
       "id": "PIN-CF-04",
@@ -116,8 +113,7 @@
       "country": "US",
       "release": null,
       "notes": null,
-      "sourceName": null,
-      "image": 1
+      "sourceName": null
     },
     {
       "id": "PIN-CF-05",
@@ -130,8 +126,7 @@
       "country": "US",
       "release": null,
       "notes": null,
-      "sourceName": null,
-      "image": 1
+      "sourceName": null
     },
     {
       "id": "PIN-CPS1-00",
@@ -206,7 +201,6 @@
       "release": "Year of Sanderson Box, later Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 04 - Vasher",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/vasher-character-pin-series-1-004",
       "storeMatch": "exact"
     },
@@ -237,7 +231,6 @@
       "release": "Year of Sanderson Box, later Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 06 - Raoden",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/raoden-character-pin-series-1-006",
       "storeMatch": "exact"
     },
@@ -253,7 +246,6 @@
       "release": "Year of Sanderson Box, later Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 07 - Shallan",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/shallan-character-pin-series-1-007",
       "storeMatch": "exact"
     },
@@ -284,7 +276,6 @@
       "release": "Year of Sanderson Box, later Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 09 - Vivenna",
-      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20240130165307/https://www.dragonsteelbooks.com/products/vivenna-character-pin-series-1-009",
       "archiveMatch": "exact"
     },
@@ -300,7 +291,6 @@
       "release": "Year of Sanderson Box, later Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 10 - Kaladin",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/kaladin-character-pin-series-1-010",
       "storeMatch": "exact"
     },
@@ -316,7 +306,6 @@
       "release": "Year of Sanderson Box, later Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 11 - Syl",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/syl-character-pin-series-1-011",
       "storeMatch": "exact"
     },
@@ -363,7 +352,6 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 01 - Honorspren",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/windrunner-honorspren-character-pin-series-2-001",
       "storeMatch": "exact"
     },
@@ -379,7 +367,6 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 02 - Highspren",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/skybreaker-highspren-character-pin-series-2-002",
       "storeMatch": "exact"
     },
@@ -475,7 +462,6 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 08 - Reacher",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/willshaper-reacher-character-pin-series-2-008",
       "storeMatch": "exact"
     },
@@ -491,7 +477,6 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 09 - Peakspren",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/stoneward-peakspren-character-pin-series-2-009",
       "storeMatch": "exact"
     },
@@ -507,7 +492,6 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 10 - Stormfather",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/bondsmith-stormfather-character-pin-series-2-010",
       "storeMatch": "exact"
     },
@@ -523,7 +507,6 @@
       "release": "First sold at FanX 2024, later sold in the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 2 - Pin 11 - Dalinar",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/dalinar-character-pin-series-2-012",
       "storeMatch": "exact"
     },
@@ -539,7 +522,6 @@
       "release": "First sold at FanX 2024, later sold in the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 2 - Pin 12 - Adolin",
-      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20241030030214/https://www.dragonsteelbooks.com/products/adolin-character-pin-series-2-013",
       "archiveMatch": "exact"
     },
@@ -631,7 +613,6 @@
       "release": "WaT Book Bundle",
       "notes": null,
       "sourceName": "Series 2 - Pin 18 - Szeth",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/szeth-character-pin-series-2-018",
       "storeMatch": "exact"
     },
@@ -693,7 +674,6 @@
       "release": "First sold at FanX 2024, later sold in the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 2 - Pin 14 - Jasnah",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/jasnah-character-pin-series-2-015",
       "storeMatch": "exact"
     },
@@ -709,7 +689,6 @@
       "release": "First sold at FanX 2024, later sold in the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 2 - Pin 15 - Navani",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/navani-character-pin-series-2-016",
       "storeMatch": "exact"
     },
@@ -725,7 +704,6 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": "Series 2 - Pin 16 - Venli",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/venli-character-pin-series-2-018",
       "storeMatch": "exact"
     },
@@ -741,7 +719,6 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": "Series 2 - Pin 17 - Lift",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/lift-character-pin-series-2-017",
       "storeMatch": "exact"
     },
@@ -819,7 +796,6 @@
       "release": null,
       "notes": null,
       "sourceName": "Series 3 - Pin 4 - Rysn",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/rysn-character-pin-series-3-004",
       "storeMatch": "exact"
     },
@@ -867,7 +843,6 @@
       "release": null,
       "notes": null,
       "sourceName": "Series 3 - Pin 7 - Lightsong",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/lightsong-character-pin-series-3-007",
       "storeMatch": "exact"
     },
@@ -914,7 +889,6 @@
       "release": "Released at DSNX25, later on the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 3 - Pin 10 - Human Form Starling",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/dcp-010-starling-character-pin-set",
       "storeMatch": "bundle"
     },
@@ -930,7 +904,6 @@
       "release": "Released at DSNX25, later on the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 3 - Pin 11 - Draconic Form Starling",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/dcp-010-starling-character-pin-set",
       "storeMatch": "bundle"
     },
@@ -1007,7 +980,6 @@
       "release": "Released at Gen Con 2026, later on Dragonsteel store",
       "notes": null,
       "sourceName": "Series 4 - Pin 7 - Maya",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/dcp-series-4-007-maya",
       "storeMatch": "exact"
     },
@@ -1023,7 +995,6 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
-      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },
@@ -1103,7 +1074,6 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
-      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },
@@ -1119,7 +1089,6 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
-      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },
@@ -1167,7 +1136,6 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
-      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },

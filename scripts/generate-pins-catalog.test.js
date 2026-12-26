@@ -348,7 +348,10 @@ test("regenerating the pins catalog reproduces the committed catalog", () => {
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const after = fs.readFileSync(CATALOG_PATH, "utf8");
   assert.equal(after, before);
-  assert.match(result.stdout, /Applied pin image versions to 53 pins/);
+  const pinImageCount = Object.values(
+    JSON.parse(fs.readFileSync(IMAGE_MAP_PATH, "utf8")).pins ?? {},
+  ).filter((v) => v > 0).length;
+  assert.match(result.stdout, new RegExp(`Applied pin image versions to ${pinImageCount} pins`));
   assert.match(result.stdout, /73 exact, 6 bundle/);
   assert.match(result.stdout, /Applied archived store links to 24 pins \(19 exact, 5 bundle\)/);
   assert.doesNotMatch(`${result.stdout}\n${result.stderr}`, /Skipped Dragonsteel store mapping/);
