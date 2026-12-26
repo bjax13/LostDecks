@@ -98,12 +98,33 @@ describe("bulkImport (unit)", () => {
     it("returns an empty array for empty input", () => {
       expect(parseBulkCollectionCsv("")).toEqual([]);
     });
+
+    it("parses quoted fields, escaped quotes, and CRLF line endings", () => {
+      const csv = 'skuId,notes\r\nLT24-ELS-01-DUN,"say ""hi"", please"\r\n';
+      expect(parseBulkCollectionCsv(csv)[0]).toMatchObject({
+        skuId: "LT24-ELS-01-DUN",
+        notes: 'say "hi", please',
+      });
+    });
+
+    it("returns no rows for non-string input and skips empty headers", () => {
+      expect(parseBulkCollectionCsv(null)).toEqual([]);
+      const rows = parseBulkCollectionCsv(",quantity\n,3");
+      expect(rows[0].quantity).toBe("3");
+    });
   });
 
   describe("pin helpers and grouping", () => {
     it("detects pin SKUs", () => {
       expect(isPinSkuId("PIN-CF-01")).toBe(true);
       expect(isPinSkuId("LT24-ELS-01-DUN")).toBe(false);
+      expect(isPinSkuId("")).toBe(false);
+      expect(isPinSkuId("UNKNOWN")).toBe(false);
+    });
+
+    it("skips unresolvable rows when grouping", () => {
+      const grouped = groupCollectionEntriesBySku([{ quantity: 2 }, null]);
+      expect(grouped.size).toBe(0);
     });
 
     it("groups and sums duplicate collection docs by skuId", () => {
@@ -160,6 +181,12 @@ describe("bulkImport (unit)", () => {
 
     it("keeps createCollectionTemplateCsv as all-1s Story Deck export", () => {
       expect(createCollectionTemplateCsv()).toBe(createStoryDeckCollectionCsv({ mode: "ones" }));
+    });
+
+    it("throws for an unknown CSV mode", () => {
+      expect(() => createStoryDeckCollectionCsv({ mode: "maybe" })).toThrow(
+        "Unknown Story Deck CSV mode: maybe",
+      );
     });
   });
 
@@ -416,6 +443,29 @@ describe("bulkImport (unit)", () => {
       });
       expect(result.created).toBe(0);
       expect(mockBatchCommit).not.toHaveBeenCalled();
+    });
+
+    it("skips blank quantities and non-numeric quantities without writing", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [
+          { __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "  " },
+          { __lineNumber: 3, skuId: "LT24-ELS-01-FOIL", quantity: "nope" },
+          { __lineNumber: 4, skuId: "LT24-ELS-01-DUN", quantity: Number.POSITIVE_INFINITY },
+        ],
+        existingEntries: [],
+      });
+      expect(result.created).toBe(0);
+      expect(mockBatchCommit).not.toHaveBeenCalled();
+    });
+
+    it("accepts a numeric quantity value", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ skuId: "LT24-ELS-01-DUN", quantity: 2 }],
+        existingEntries: [],
+      });
+      expect(result.created).toBe(1);
     });
 
     it("truncates notes longer than 500 characters", async () => {

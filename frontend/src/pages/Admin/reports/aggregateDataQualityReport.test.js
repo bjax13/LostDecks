@@ -3,6 +3,7 @@ import {
   aggregateDataQualityReport,
   classifyCollectionEntryQuality,
   DATA_QUALITY_REASON,
+  dataQualityReasonLabel,
   filterDataQualityIssues,
 } from "./aggregateDataQualityReport.js";
 
@@ -12,8 +13,20 @@ vi.mock("../../../data/collectibles", async (importOriginal) => {
     ...actual,
     getSkuRecord: (skuId) => {
       const id = String(skuId).toUpperCase();
-      if (id === "LT24-ELS-01-DUN" || id === "PIN-CF-01") {
-        return { skuId: id, cardId: id.startsWith("PIN") ? id : "LT24-ELS-01", finish: "DUN" };
+      if (id === "LT24-ELS-01-DUN" || id === "LT24-ELS-01-FOIL") {
+        return {
+          skuId: id,
+          cardId: "LT24-ELS-01",
+          finish: id.endsWith("FOIL") ? "FOIL" : "DUN",
+        };
+      }
+      if (id === "PIN-CF-01") {
+        return {
+          skuId: id,
+          cardId: id,
+          finish: null,
+          card: { collectibleType: "pin", category: "pin" },
+        };
       }
       return null;
     },
@@ -21,12 +34,12 @@ vi.mock("../../../data/collectibles", async (importOriginal) => {
       if (cardId === "LT24-ELS-01") {
         return { id: cardId, category: "story", collectibleType: "card" };
       }
-      if (cardId === "PIN-CF-01") {
+      if (cardId === "PIN-CF-01" || cardId === "PIN-MISSING") {
         return { id: cardId, category: "pin", collectibleType: "pin" };
       }
       return null;
     },
-    getFinishesForCard: (cardId) => (cardId === "LT24-ELS-01" ? ["DUN", "FOIL"] : []),
+    getFinishesForCard: (cardId) => (cardId === "LT24-ELS-01" ? ["DUN", "FOIL", "GHOST"] : []),
     toSkuId: actual.toSkuId,
   };
 });
@@ -111,6 +124,126 @@ describe("classifyCollectionEntryQuality", () => {
       reason: DATA_QUALITY_REASON.UNKNOWN_SKU,
     });
   });
+
+  it("reads sku and skuid field aliases", () => {
+    expect(classifyCollectionEntryQuality({ sku: "lt24-els-01-dun" })).toBeNull();
+    expect(classifyCollectionEntryQuality({ skuid: "  LT24-ELS-01-DUN  " })).toBeNull();
+  });
+
+  it("flags a finish on a catalog pin SKU when cardId is omitted", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        skuId: "PIN-CF-01",
+        finish: " foil ",
+      }),
+    ).toEqual({
+      reason: DATA_QUALITY_REASON.INVALID_FINISH,
+      detail: 'Pin SKU "PIN-CF-01" must not have a finish (got "FOIL").',
+    });
+  });
+
+  it("flags a catalog SKU whose finish does not match the entry finish", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        skuId: "LT24-ELS-01-DUN",
+        finish: "FOIL",
+      }),
+    ).toMatchObject({
+      reason: DATA_QUALITY_REASON.INVALID_FINISH,
+    });
+  });
+
+  it("accepts a catalog SKU whose finish matches after trim and case fold", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        skuId: "LT24-ELS-01-DUN",
+        finish: " dun ",
+      }),
+    ).toBeNull();
+  });
+
+  it("flags an unknown cardId", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        cardId: "MISSING-CARD",
+        finish: "DUN",
+      }),
+    ).toEqual({
+      reason: DATA_QUALITY_REASON.UNKNOWN_SKU,
+      detail: 'Card id "MISSING-CARD" is not in the catalog.',
+    });
+  });
+
+  it("flags a pin card that has a finish and no catalog sku", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        cardId: "PIN-CF-01",
+        finish: "DUN",
+      }),
+    ).toMatchObject({
+      reason: DATA_QUALITY_REASON.INVALID_FINISH,
+    });
+  });
+
+  it("flags a pin card that cannot be resolved to a catalog SKU", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        cardId: "PIN-MISSING",
+      }),
+    ).toMatchObject({
+      reason: DATA_QUALITY_REASON.UNRESOLVABLE,
+    });
+  });
+
+  it("accepts a pin card whose document id resolves to a catalog SKU", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        id: "PIN-CF-01",
+        cardId: "PIN-CF-01",
+      }),
+    ).toBeNull();
+  });
+
+  it("flags a story card whose cardId plus finish does not build a catalog SKU", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        cardId: "LT24-ELS-01",
+        finish: "GHOST",
+      }),
+    ).toMatchObject({
+      reason: DATA_QUALITY_REASON.INVALID_FINISH,
+    });
+  });
+
+  it("flags a catalog skuId that does not match cardId plus finish", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        cardId: "LT24-ELS-01",
+        finish: "DUN",
+        skuId: "LT24-ELS-01-FOIL",
+      }),
+    ).toMatchObject({
+      reason: DATA_QUALITY_REASON.INVALID_FINISH,
+    });
+  });
+
+  it("flags a story card missing both finish and skuId", () => {
+    expect(
+      classifyCollectionEntryQuality({
+        cardId: "LT24-ELS-01",
+      }),
+    ).toEqual({
+      reason: DATA_QUALITY_REASON.UNRESOLVABLE,
+      detail: 'Story or herald card "LT24-ELS-01" is missing finish or skuId.',
+    });
+  });
+
+  it("flags an entry that cannot resolve any sku", () => {
+    expect(classifyCollectionEntryQuality({})).toEqual({
+      reason: DATA_QUALITY_REASON.UNRESOLVABLE,
+      detail: "Could not resolve skuId from entry fields or document id.",
+    });
+  });
 });
 
 describe("aggregateDataQualityReport", () => {
@@ -129,6 +262,37 @@ describe("aggregateDataQualityReport", () => {
     expect(result.failedImportsTracked).toBe(false);
     expect(result.issues[0].accountLabel).toBe("Ada");
     expect(result.issues[0].reasonLabel).toBeTruthy();
+  });
+
+  it("falls back to email, uid, or a dash and sorts by account then entry", () => {
+    const collectors = new Map([
+      ["user-b", { displayName: "  ", email: "bee@example.com" }],
+      ["user-c", { displayName: "", email: "  " }],
+    ]);
+    const result = aggregateDataQualityReport(null, collectors);
+    expect(result.totalMismatchCount).toBe(0);
+
+    const sorted = aggregateDataQualityReport(
+      [
+        { id: "z", ownerUid: "user-c", skuId: "GHOST" },
+        { id: "a", skuId: "GHOST" },
+        { id: "b", ownerUid: "user-b", skuId: "GHOST" },
+        { id: "c", ownerUid: "user-b", skuId: "GHOST2" },
+      ],
+      collectors,
+    );
+
+    expect(sorted.issues.map((row) => row.accountLabel)).toEqual([
+      "—",
+      "bee@example.com",
+      "bee@example.com",
+      "user-c",
+    ]);
+    expect(
+      sorted.issues
+        .filter((row) => row.accountLabel === "bee@example.com")
+        .map((row) => row.entryId),
+    ).toEqual(["b", "c"]);
   });
 });
 
@@ -157,5 +321,18 @@ describe("filterDataQualityIssues", () => {
       filterDataQualityIssues(issues, { reason: DATA_QUALITY_REASON.INVALID_FINISH }),
     ).toHaveLength(1);
     expect(filterDataQualityIssues(issues, { search: "ada" })).toHaveLength(1);
+  });
+
+  it("matches search against uid, entry id, detail, and reason label", () => {
+    expect(filterDataQualityIssues(issues, { search: "u2" })).toHaveLength(1);
+    expect(filterDataQualityIssues(issues, { search: "b" })).toHaveLength(1);
+    expect(filterDataQualityIssues(issues, { search: "finish" })).toHaveLength(1);
+    expect(filterDataQualityIssues(issues, { search: "unknown catalog" })).toHaveLength(1);
+    expect(filterDataQualityIssues(issues)).toHaveLength(2);
+  });
+
+  it("returns the raw reason when the label is unknown", () => {
+    expect(dataQualityReasonLabel("custom-reason")).toBe("custom-reason");
+    expect(dataQualityReasonLabel(DATA_QUALITY_REASON.UNRESOLVABLE)).toBe("Unresolvable entry");
   });
 });

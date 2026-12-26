@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import InfoBubble from "./InfoBubble.jsx";
 
 const HELP_TEXT = "Helpful details about this setting.";
@@ -96,5 +96,40 @@ describe("InfoBubble", () => {
     await user.click(screen.getByRole("button", { name: "Outside" }));
 
     expect(screen.getByText(HELP_TEXT)).not.toBeVisible();
+  });
+
+  it("places the end panel with a fixed box and closes on blur", async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 200 });
+    render(
+      <InfoBubble label="About this setting" placement="end">
+        {HELP_TEXT}
+      </InfoBubble>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "About this setting" });
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({
+      top: 10,
+      bottom: 30,
+      left: 160,
+      right: 190,
+      width: 30,
+      height: 20,
+      x: 160,
+      y: 10,
+      toJSON: () => {},
+    });
+
+    await user.click(trigger);
+    expect(screen.getByText(HELP_TEXT)).toBeVisible();
+    window.dispatchEvent(new Event("resize"));
+    window.dispatchEvent(new Event("scroll"));
+
+    await user.click(document.body);
+    trigger.blur();
+    expect(screen.getByRole("button", { name: "About this setting" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 });

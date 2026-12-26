@@ -18,13 +18,18 @@ vi.mock("firebase/firestore", () => ({
   onSnapshot: (...args) => mockOnSnapshot(...args),
 }));
 
-vi.mock("../../../lib/firebase", () => ({
-  db: {},
-}));
+const firebaseState = vi.hoisted(() => ({ db: {} }));
 
+vi.mock("../../../lib/firebase", () => firebaseState);
+
+import { beforeEach } from "vitest";
 import { useOwnedVsWantedReport } from "./useOwnedVsWantedReport";
 
 describe("useOwnedVsWantedReport", () => {
+  beforeEach(() => {
+    firebaseState.db = {};
+  });
+
   it("loads owned and ISO entries and applies exclusions from config", async () => {
     mockFetchOwned.mockResolvedValue([
       { ownerUid: "a", skuId: "LT24-ELS-01-DUN" },
@@ -69,5 +74,37 @@ describe("useOwnedVsWantedReport", () => {
 
     expect(mockFetchOwned).toHaveBeenCalledTimes(1);
     expect(mockFetchIso).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays idle when disabled and reports missing Firebase", async () => {
+    const disabled = renderHook(() => useOwnedVsWantedReport(false, 25));
+    expect(disabled.result.current.loading).toBe(false);
+    disabled.unmount();
+
+    firebaseState.db = null;
+    const missing = renderHook(() => useOwnedVsWantedReport(true, 25));
+    await waitFor(() => expect(missing.result.current.loading).toBe(false));
+    expect(missing.result.current.loadError?.message).toBe("Firebase is not configured.");
+  });
+
+  it("records fetch and config listener failures", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFetchOwned.mockRejectedValueOnce("nope");
+    mockFetchIso.mockResolvedValueOnce([]);
+    mockOnSnapshot.mockImplementation((_ref, _onNext, onError) => {
+      queueMicrotask(() => onError("sync-down"));
+      return vi.fn();
+    });
+
+    const { result } = renderHook(() => useOwnedVsWantedReport(true, 25));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.loadError?.message).toBe("Failed to load collection entries.");
+    await waitFor(() =>
+      expect(result.current.configSyncError?.message).toBe(
+        "Failed to load report exclusion settings.",
+      ),
+    );
+    expect(result.current.displayNameForSku("missing-sku")).toBe("missing-sku");
+    consoleError.mockRestore();
   });
 });
