@@ -90,7 +90,7 @@ npm run import:pins -- --manifest scripts/data/pin-photo-import-manifest.json \
   --contact-sheet /tmp/pin-import-contact.png
 ```
 
-That script crops each manifest entry, center-pads to square, writes the three WebP sizes, updates `scripts/data/pin-images.json`, and runs `npm run generate:pins-catalog`.
+That script crops each manifest entry, center-pads to square, writes the three WebP sizes, updates `scripts/data/pin-images.json`, runs `npm run generate:pins-catalog`, and syncs `mobile/src/storyData/pins-catalog.json`.
 
 For a one-off file, `sharp` is a root devDependency. `rotate()` applies EXIF orientation. `fit: "contain"` center-pads and does not crop. WebP output omits metadata unless you call `withMetadata()`. Run this from the repo root:
 

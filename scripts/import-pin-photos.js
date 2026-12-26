@@ -272,6 +272,11 @@ async function main() {
         stdio: "inherit",
       });
       if (r.status !== 0) process.exit(r.status ?? 1);
+      const sync = spawnSync("npm", ["run", "sync-catalog", "--prefix", "mobile"], {
+        cwd: ROOT,
+        stdio: "inherit",
+      });
+      if (sync.status !== 0) process.exit(sync.status ?? 1);
     }
   }
 
