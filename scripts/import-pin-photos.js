@@ -31,6 +31,7 @@ function parseArgs(argv) {
     contactSheet: null,
     contactSheetFromWebp: null,
     version: 1,
+    versionExplicit: false,
     minLongEdge: DEFAULT_MIN_LONG_EDGE,
     generateCatalog: true,
     prune: false,
@@ -42,13 +43,23 @@ function parseArgs(argv) {
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--contact-sheet") opts.contactSheet = argv[++i];
     else if (a === "--contact-sheet-from-webp") opts.contactSheetFromWebp = argv[++i];
-    else if (a === "--version") opts.version = Number(argv[++i]);
-    else if (a === "--min-long-edge") opts.minLongEdge = Number(argv[++i]);
+    else if (a === "--version") {
+      opts.version = Number(argv[++i]);
+      opts.versionExplicit = true;
+    } else if (a === "--min-long-edge") opts.minLongEdge = Number(argv[++i]);
     else if (a === "--no-generate-catalog") opts.generateCatalog = false;
     else if (a === "--prune") opts.prune = true;
     else if (a === "--bump") opts.bump = true;
     else if (a === "--help" || a === "-h") process.exit(0);
     else throw new Error(`Unknown argument: ${a}`);
+  }
+  if (opts.bump && opts.versionExplicit) {
+    throw new Error(
+      "Cannot use --bump together with --version; use --bump to increment or --version N to set a target version.",
+    );
+  }
+  if (opts.versionExplicit && (!Number.isInteger(opts.version) || opts.version < 1)) {
+    throw new Error("--version must be a positive integer");
   }
   return opts;
 }
@@ -231,8 +242,11 @@ function collectManifestPinIds(manifest) {
   return ids;
 }
 
-/** Version for an imported pin: bump existing positives, else default for new pins. */
-function resolveImportVersion(previousVersion, { bump, defaultVersion }) {
+/** Version for an imported pin: explicit --version, else bump/keep/default for new pins. */
+function resolveImportVersion(previousVersion, { bump, defaultVersion, explicitVersion }) {
+  if (explicitVersion != null) {
+    return explicitVersion;
+  }
   const prev =
     typeof previousVersion === "number" && Number.isInteger(previousVersion) ? previousVersion : 0;
   if (prev > 0) {
@@ -259,6 +273,7 @@ function applyPinImageMap(imageMap, { manifestIds, processed, opts }) {
     imageMap.pins[p.pinId] = resolveImportVersion(imageMap.pins[p.pinId], {
       bump: opts.bump,
       defaultVersion: opts.version,
+      explicitVersion: opts.versionExplicit ? opts.version : null,
     });
   }
   return imageMap;
@@ -442,6 +457,7 @@ module.exports = {
   extractSquareCrop,
   squareSidePixels,
   makeSquareWebps,
+  parseArgs,
   resolveImportVersion,
   applyPinImageMap,
   pruneOrphanWebps,

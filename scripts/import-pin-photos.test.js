@@ -8,6 +8,7 @@ const {
   loadOrientedSource,
   squareExtractFromBox,
   extractSquareCrop,
+  parseArgs,
   resolveImportVersion,
   applyPinImageMap,
   pruneOrphanWebps,
@@ -79,11 +80,48 @@ test("loadOrientedSource applies EXIF orientation before crop geometry", async (
 });
 
 test("resolveImportVersion bumps existing positives only when --bump", () => {
-  assert.equal(resolveImportVersion(undefined, { bump: false, defaultVersion: 1 }), 1);
-  assert.equal(resolveImportVersion(0, { bump: false, defaultVersion: 1 }), 1);
-  assert.equal(resolveImportVersion(1, { bump: false, defaultVersion: 1 }), 1);
-  assert.equal(resolveImportVersion(2, { bump: true, defaultVersion: 1 }), 3);
-  assert.equal(resolveImportVersion(1, { bump: true, defaultVersion: 1 }), 2);
+  assert.equal(
+    resolveImportVersion(undefined, { bump: false, defaultVersion: 1, explicitVersion: null }),
+    1,
+  );
+  assert.equal(
+    resolveImportVersion(0, { bump: false, defaultVersion: 1, explicitVersion: null }),
+    1,
+  );
+  assert.equal(
+    resolveImportVersion(1, { bump: false, defaultVersion: 1, explicitVersion: null }),
+    1,
+  );
+  assert.equal(
+    resolveImportVersion(2, { bump: true, defaultVersion: 1, explicitVersion: null }),
+    3,
+  );
+  assert.equal(
+    resolveImportVersion(1, { bump: true, defaultVersion: 1, explicitVersion: null }),
+    2,
+  );
+});
+
+test("resolveImportVersion applies explicit --version to already-enabled pins", () => {
+  assert.equal(resolveImportVersion(1, { bump: false, defaultVersion: 1, explicitVersion: 5 }), 5);
+  assert.equal(resolveImportVersion(3, { bump: false, defaultVersion: 1, explicitVersion: 2 }), 2);
+});
+
+test("applyPinImageMap honors explicit --version on existing pins", () => {
+  const imageMap = { pins: { "PIN-CF-01": 1 } };
+  applyPinImageMap(imageMap, {
+    manifestIds: ["PIN-CF-01"],
+    processed: [{ pinId: "PIN-CF-01" }],
+    opts: { prune: false, bump: false, version: 4, versionExplicit: true },
+  });
+  assert.equal(imageMap.pins["PIN-CF-01"], 4);
+});
+
+test("parseArgs rejects --bump together with --version", () => {
+  assert.throws(
+    () => parseArgs(["node", "script", "--bump", "--version", "3", "--manifest", "m.json"]),
+    /--bump.*--version|Cannot use --bump/,
+  );
 });
 
 test("applyPinImageMap merges partial manifest without prune", () => {
