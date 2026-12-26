@@ -19,6 +19,7 @@ vi.mock("posthog-js", () => ({
     reset: resetMock,
     displaySurvey: displaySurveyMock,
     getSurveys: getSurveysMock,
+    isFeatureEnabled: vi.fn(),
   },
   DisplaySurveyType: { Popover: "Popover", Inline: "Inline" },
 }));
@@ -255,6 +256,97 @@ describe("posthog analytics", () => {
     expect(consumeRecentSignup({ uid: "user-a" })).toBe(false);
     vi.useRealTimers();
     vi.unstubAllEnvs();
+  });
+
+  it("treats survey start and end dates as inactive when they are outside the window", async () => {
+    vi.stubEnv("VITE_POSTHOG_SURVEY_ID", "survey-test-id");
+    const { isActiveFeedbackSurvey } = await import("./posthog.js");
+    expect(isActiveFeedbackSurvey(null)).toBe(false);
+    expect(isActiveFeedbackSurvey({ id: "other" })).toBe(false);
+    expect(
+      isActiveFeedbackSurvey({
+        id: "survey-test-id",
+        start_date: "2999-01-01T00:00:00.000Z",
+      }),
+    ).toBe(false);
+    expect(
+      isActiveFeedbackSurvey({
+        id: "survey-test-id",
+        start_date: "not-a-date",
+        end_date: "not-a-date",
+      }),
+    ).toBe(true);
+  });
+
+  it("retries getSurveys when the first callback is not loaded", async () => {
+    vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
+    vi.stubEnv("VITE_POSTHOG_SURVEY_ID", "survey-test-id");
+    getSurveysMock.mockImplementation((callback, forceReload) => {
+      if (forceReload) {
+        callback([{ id: "survey-test-id" }]);
+        return;
+      }
+      callback([], { isLoaded: false });
+    });
+    const { initPostHog, fetchPostHogFeedbackSurveyAvailability, openPostHogFeedbackSurvey } =
+      await import("./posthog.js");
+    await expect(fetchPostHogFeedbackSurveyAvailability()).resolves.toBe(false);
+    initPostHog();
+    await expect(fetchPostHogFeedbackSurveyAvailability()).resolves.toBe(true);
+    openPostHogFeedbackSurvey();
+    expect(displaySurveyMock).toHaveBeenCalled();
+  });
+
+  it("disables AI photo import only when the feature flag is explicitly false", async () => {
+    vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
+    const posthog = (await import("posthog-js")).default;
+    const { isAiPhotoImportEnabled } = await import("./posthog.js");
+    posthog.isFeatureEnabled.mockReturnValue(false);
+    expect(isAiPhotoImportEnabled()).toBe(false);
+    posthog.isFeatureEnabled.mockReturnValue(true);
+    expect(isAiPhotoImportEnabled()).toBe(true);
+    posthog.isFeatureEnabled.mockImplementation(() => {
+      throw new Error("flags down");
+    });
+    expect(isAiPhotoImportEnabled()).toBe(true);
+  });
+
+  it("ignores storage failures and incomplete recent-signup payloads", async () => {
+    vi.stubEnv("VITE_POSTHOG_KEY", "phc_test");
+    const {
+      initPostHog,
+      syncPostHogUser,
+      markRecentSignup,
+      consumeRecentSignup,
+      clearRecentSignup,
+    } = await import("./posthog.js");
+    initPostHog();
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    syncPostHogUser({ uid: "u1" });
+    markRecentSignup("");
+    markRecentSignup("u1");
+    expect(consumeRecentSignup({})).toBe(false);
+    expect(consumeRecentSignup({ uid: "u1" })).toBe(false);
+    clearRecentSignup();
+    vi.restoreAllMocks();
+
+    window.sessionStorage.setItem("shardstash.recentSignup", "{not-json");
+    expect(consumeRecentSignup({ uid: "u1" })).toBe(false);
+    markRecentSignup("u1");
+    window.sessionStorage.setItem(
+      "shardstash.recentSignup",
+      JSON.stringify({ uid: "u1", savedAt: "nope" }),
+    );
+    expect(consumeRecentSignup({ uid: "u1" })).toBe(false);
+    expect(consumeRecentSignup({ uid: "u1" })).toBe(false);
   });
 
   it("resetPostHogUser calls reset after init and no-ops before", async () => {

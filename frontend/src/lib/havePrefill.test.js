@@ -72,6 +72,14 @@ describe("decodeHavePrefill", () => {
     expect(partial.expandedSeriesIds).toEqual(["pins:ChasmFriends"]);
   });
 
+  it("soft-fails malformed o1 payloads and accepts an empty item list", () => {
+    expect(decodeHavePrefill("o1.", ctx).status).toBe("soft-failed");
+    expect(decodeHavePrefill("o1.nothex!!.0", ctx).status).toBe("soft-failed");
+    const emptyItems = decodeHavePrefill("o1.701cf02d.", ctx);
+    expect(emptyItems.status).toBe("applied");
+    expect(emptyItems.quantities).toEqual({});
+  });
+
   it("soft-fails the whole o1 payload on catalog hash mismatch", () => {
     const seed = decodeHavePrefill("o1.deadbeef.0,3,5,2c:2,4h", ctx);
     expect(seed.status).toBe("soft-failed");

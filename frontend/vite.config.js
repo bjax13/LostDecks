@@ -15,12 +15,12 @@ export default defineConfig({
       include: ["src/**/*.{js,jsx}"],
       // Only exclude test files and test harness so they are not counted as production source.
       exclude: ["src/**/*.test.{js,jsx}", "src/**/*.spec.{js,jsx}", "src/test/**"],
-      // Ratchet: measured 2026-12-19 — stmts 87.51%, branches 79.25%, funcs 91%, lines 88.14%
+      // Ratchet: restored 2026-10-17 floors. Measured 2026-12-26 — stmts 92.51%, branches 84.10%, funcs 95.06%, lines 93.11%
       thresholds: {
-        statements: 87,
-        branches: 79,
-        functions: 91,
-        lines: 88,
+        statements: 91,
+        branches: 84,
+        functions: 93,
+        lines: 92,
       },
     },
   },
