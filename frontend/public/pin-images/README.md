@@ -38,7 +38,7 @@ Each file must be:
 - WebP, quality around 75.
 - Free of EXIF and GPS metadata.
 
-Use a source whose longest side is at least 800 pixels so the 800 file is not an enlargement. Only use a photo this project has rights to. See [Rights](#rights).
+Prefer a source whose longest side is at least 800 pixels so the `{PIN-ID}-800.webp` file is not a heavy enlargement. Display and diorama crops from collectors (often roughly 220–300 pixels on the long edge) are still acceptable when that is the best available art; the import helper (`npm run import:pins -- --manifest …`) does not enforce an 800 px minimum on the crop. Only use a photo this project has rights to. See [Rights](#rights).
 
 There is no `scripts/process-pin-image.js`. That helper does not exist yet. Producing the three sizes would need an image dependency, so it was left out of the photo-slot work. Run one of the commands below from the repo root. They write `frontend/public/pin-images/{PIN-ID}-96.webp`, `-320.webp`, and `-800.webp`.
 
@@ -83,7 +83,16 @@ for SIZE in 96 320 800; do
 done
 ```
 
-`sharp` is not a dependency of this repo. Install it in a scratch folder and run Node from that folder so the import resolves. `rotate()` applies EXIF orientation. `fit: "contain"` center-pads and does not crop. WebP output omits metadata unless you call `withMetadata()`. Run this from the repo root:
+For batch imports from cropped display photos, use the repo script (see `scripts/import-pin-photos.js` and `scripts/data/pin-photo-import-manifest.json`):
+
+```bash
+npm run import:pins -- --manifest scripts/data/pin-photo-import-manifest.json \
+  --contact-sheet /tmp/pin-import-contact.png
+```
+
+That script crops each manifest entry, center-pads to square, writes the three WebP sizes, updates `scripts/data/pin-images.json`, and runs `npm run generate:pins-catalog`.
+
+For a one-off file, `sharp` is a root devDependency. `rotate()` applies EXIF orientation. `fit: "contain"` center-pads and does not crop. WebP output omits metadata unless you call `withMetadata()`. Run this from the repo root:
 
 ```bash
 npm install --prefix /tmp/pin-sharp sharp

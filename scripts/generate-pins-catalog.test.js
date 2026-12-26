@@ -348,7 +348,7 @@ test("regenerating the pins catalog reproduces the committed catalog", () => {
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const after = fs.readFileSync(CATALOG_PATH, "utf8");
   assert.equal(after, before);
-  assert.match(result.stdout, /Applied pin image versions to 0 pins/);
+  assert.match(result.stdout, /Applied pin image versions to 53 pins/);
   assert.match(result.stdout, /73 exact, 6 bundle/);
   assert.match(result.stdout, /Applied archived store links to 24 pins \(19 exact, 5 bundle\)/);
   assert.doesNotMatch(`${result.stdout}\n${result.stderr}`, /Skipped Dragonsteel store mapping/);
@@ -432,11 +432,32 @@ test("every storeUrl is https on www.dragonsteelbooks.com and every id exists in
 });
 
 test("an empty pin image map leaves every pin without an image field", () => {
+  const listed = [{ id: "PIN-CF-01", name: "Shredhead" }];
+  const retired = [{ id: "PIN-CYTO-01", name: "DDF Two-Tone" }];
+  const warnings = [];
+  const result = applyPinImages(
+    [...listed, ...retired],
+    {},
+    {
+      warn: (message) => warnings.push(message),
+    },
+  );
+  assert.equal(listed[0].image, undefined);
+  assert.equal(retired[0].image, undefined);
+  assert.equal(result.applied, 0);
+  assert.equal(warnings.length, 0);
+});
+
+test("committed pin-images.json ids map to listed pins with image on the catalog", () => {
   const map = JSON.parse(fs.readFileSync(IMAGE_MAP_PATH, "utf8"));
-  assert.deepEqual(map.pins, {});
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"));
-  for (const pin of [...catalog.pins, ...catalog.retired]) {
-    assert.equal(pin.image, undefined, pin.id);
+  const listed = new Map(catalog.pins.map((pin) => [pin.id, pin]));
+  for (const [id, version] of Object.entries(map.pins)) {
+    assert.equal(typeof version, "number");
+    assert.ok(version > 0);
+    const pin = listed.get(id);
+    assert.ok(pin, id);
+    assert.equal(pin.image, version);
   }
 });
 

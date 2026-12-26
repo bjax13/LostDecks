@@ -79,8 +79,9 @@ describe("pin catalog listing", () => {
     expect(getCollectibleRecord("PIN-LOGO-03")?.storeMatch).toBe("exact");
     expect(getCollectibleRecord("PIN-CAMP-01")?.storeMatch).toBe("bundle");
     expect(getCollectibleRecord("PIN-CF-01")?.storeUrl).toBeUndefined();
-    expect(getCollectibleRecord("PIN-CF-01")?.image).toBeUndefined();
-    expect(getCollectibleRecord("PIN-CPS2-01")?.image).toBeUndefined();
+    expect(getCollectibleRecord("PIN-CF-01")?.image).toBe(1);
+    expect(getCollectibleRecord("PIN-CPS2-01")?.image).toBe(1);
+    expect(getCollectibleRecord("PIN-CPS1-00")?.image).toBeUndefined();
     expect(getCollectibleRecord("PIN-CPS4-03")?.storeUrl).toBeUndefined();
     expect(getCollectibleRecord("LT24-ELS-01")?.storeUrl).toBeUndefined();
   });

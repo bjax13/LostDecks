@@ -16,6 +16,7 @@
     "build:frontend": "npm run build --prefix frontend",
     "build:frontend:production": "cross-env VITE_USE_EMULATORS=false npm run build --prefix frontend",
     "generate:pins-catalog": "node scripts/generate-pins-catalog.js",
+    "import:pins": "node scripts/import-pin-photos.js",
     "check:production:posthog": "node scripts/check-production-posthog.js",
     "check:secrets-hygiene": "node scripts/check-repo-secrets-hygiene.js",
     "check:firebase-tools-pin": "node scripts/check-firebase-tools-pin.js",
@@ -32,7 +33,8 @@
     "@biomejs/biome": "2.6.11",
     "cross-env": "^10.1.0",
     "husky": "9.1.7",
-    "lint-staged": "17.7.0"
+    "lint-staged": "17.7.0",
+    "sharp": "^0.33.5"
   },
   "lint-staged": {
     "*": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true"
