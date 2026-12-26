@@ -5,7 +5,10 @@
  *
  * Usage:
  *   node scripts/import-pin-photos.js --manifest scripts/data/pin-photo-import-manifest.json
+ *   node scripts/import-pin-photos.js --manifest batch.json --bump   # reshoot: bump ?v= cache key
+ *   node scripts/import-pin-photos.js --manifest full.json --prune  # drop pins not in manifest
  *   node scripts/import-pin-photos.js --contact-sheet-from-webp /path/sheet.png
+ *   node scripts/import-pin-photos.js --manifest batch.json --contact-sheet-from-webp /path/sheet.png
  */
 const sharp = require("sharp");
 const fs = require("node:fs");
@@ -30,6 +33,8 @@ function parseArgs(argv) {
     version: 1,
     minLongEdge: DEFAULT_MIN_LONG_EDGE,
     generateCatalog: true,
+    prune: false,
+    bump: false,
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -40,6 +45,8 @@ function parseArgs(argv) {
     else if (a === "--version") opts.version = Number(argv[++i]);
     else if (a === "--min-long-edge") opts.minLongEdge = Number(argv[++i]);
     else if (a === "--no-generate-catalog") opts.generateCatalog = false;
+    else if (a === "--prune") opts.prune = true;
+    else if (a === "--bump") opts.bump = true;
     else if (a === "--help" || a === "-h") process.exit(0);
     else throw new Error(`Unknown argument: ${a}`);
   }
@@ -224,6 +231,56 @@ function collectManifestPinIds(manifest) {
   return ids;
 }
 
+/** Version for an imported pin: bump existing positives, else default for new pins. */
+function resolveImportVersion(previousVersion, { bump, defaultVersion }) {
+  const prev =
+    typeof previousVersion === "number" && Number.isInteger(previousVersion) ? previousVersion : 0;
+  if (prev > 0) {
+    return bump ? prev + 1 : prev;
+  }
+  return defaultVersion;
+}
+
+/** Merge processed pins into pin-images.json; optional prune makes manifest the full truth. */
+function applyPinImageMap(imageMap, { manifestIds, processed, opts }) {
+  if (!imageMap.pins) imageMap.pins = {};
+  const processedIds = new Set(processed.map((p) => p.pinId));
+
+  if (opts.prune) {
+    for (const key of Object.keys(imageMap.pins)) {
+      if (!manifestIds.includes(key)) delete imageMap.pins[key];
+    }
+    for (const id of manifestIds) {
+      if (!processedIds.has(id)) delete imageMap.pins[id];
+    }
+  }
+
+  for (const p of processed) {
+    imageMap.pins[p.pinId] = resolveImportVersion(imageMap.pins[p.pinId], {
+      bump: opts.bump,
+      defaultVersion: opts.version,
+    });
+  }
+  return imageMap;
+}
+
+async function pruneOrphanWebps(outDir, keepPinIds) {
+  const existing = await fsp.readdir(outDir);
+  for (const f of existing) {
+    const m = /^(.+)-(96|320|800)\.webp$/.exec(f);
+    if (!m) continue;
+    if (!keepPinIds.has(m[1])) {
+      await fsp.unlink(path.join(outDir, f));
+      console.log(`Removed orphan WebP ${f}`);
+    }
+  }
+}
+
+function readManifest(manifestPath) {
+  const resolved = path.isAbsolute(manifestPath) ? manifestPath : path.join(ROOT, manifestPath);
+  return JSON.parse(fs.readFileSync(resolved, "utf8"));
+}
+
 function planJobs(manifest, sourceBase) {
   const planned = [];
   for (const grid of manifest.grids ?? []) {
@@ -251,7 +308,12 @@ async function main() {
   if (opts.contactSheetFromWebp) {
     const imageMap = JSON.parse(await fsp.readFile(IMAGE_MAP_PATH, "utf8"));
     const catalogNames = loadCatalogNames();
-    const pinIds = Object.keys(imageMap.pins ?? {}).filter((id) => imageMap.pins[id] > 0);
+    let pinIds = Object.keys(imageMap.pins ?? {}).filter((id) => imageMap.pins[id] > 0);
+    if (opts.manifest) {
+      const manifest = readManifest(opts.manifest);
+      const manifestSet = new Set(collectManifestPinIds(manifest));
+      pinIds = pinIds.filter((id) => manifestSet.has(id));
+    }
     pinIds.sort();
     const entries = pinIds.map((pinId) => ({
       pinId,
@@ -318,24 +380,11 @@ async function main() {
 
   if (!opts.dryRun) {
     const imageMap = JSON.parse(await fsp.readFile(IMAGE_MAP_PATH, "utf8"));
-    for (const key of Object.keys(imageMap.pins ?? {})) {
-      if (!manifestIds.includes(key)) delete imageMap.pins[key];
-    }
-    for (const id of manifestIds) {
-      if (!processed.some((p) => p.pinId === id)) delete imageMap.pins[id];
-    }
-    for (const p of processed) imageMap.pins[p.pinId] = opts.version;
+    applyPinImageMap(imageMap, { manifestIds, processed, opts });
     await fsp.writeFile(IMAGE_MAP_PATH, `${JSON.stringify(imageMap, null, 2)}\n`);
 
-    const keep = new Set(processed.map((p) => p.pinId));
-    const existing = await fsp.readdir(OUT_DIR);
-    for (const f of existing) {
-      const m = /^(.+)-(96|320|800)\.webp$/.exec(f);
-      if (!m) continue;
-      if (!keep.has(m[1])) {
-        await fsp.unlink(path.join(OUT_DIR, f));
-        console.log(`Removed orphan WebP ${f}`);
-      }
+    if (opts.prune) {
+      await pruneOrphanWebps(OUT_DIR, new Set(processed.map((p) => p.pinId)));
     }
 
     if (processed.length && opts.generateCatalog) {
@@ -393,4 +442,7 @@ module.exports = {
   extractSquareCrop,
   squareSidePixels,
   makeSquareWebps,
+  resolveImportVersion,
+  applyPinImageMap,
+  pruneOrphanWebps,
 };

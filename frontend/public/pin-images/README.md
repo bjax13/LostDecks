@@ -83,14 +83,31 @@ for SIZE in 96 320 800; do
 done
 ```
 
-For batch imports from cropped display photos, use the repo script (see `scripts/import-pin-photos.js` and `scripts/data/pin-photo-import-manifest.json`):
+For batch imports from cropped display photos, use the repo script (see `scripts/import-pin-photos.js` and `scripts/data/pin-photo-import-manifest.json`).
+
+**Add a small batch (1–5 new pins).** List only the new entries in the manifest. Other pins in `scripts/data/pin-images.json` and this folder are left alone.
 
 ```bash
-npm run import:pins -- --manifest scripts/data/pin-photo-import-manifest.json \
+npm run import:pins -- --manifest scripts/data/my-new-pins-batch.json \
   --contact-sheet /tmp/pin-import-contact.png
 ```
 
-That script crops each manifest entry, center-pads to square, writes the three WebP sizes, updates `scripts/data/pin-images.json`, runs `npm run generate:pins-catalog`, and syncs `mobile/src/storyData/pins-catalog.json`.
+**Reshoot an existing pin** (bump `?v=` for CDN cache). Include the pin in the manifest and pass `--bump` so its version goes from `N` to `N + 1`.
+
+```bash
+npm run import:pins -- --manifest scripts/data/pin-reshoot.json --bump \
+  --contact-sheet /tmp/pin-reshoot-contact.png
+```
+
+**Full-manifest sync** when the manifest is the complete list and removed pins should disappear from the catalog and this folder:
+
+```bash
+npm run import:pins -- --manifest scripts/data/pin-photo-import-manifest.json --prune
+```
+
+By default the script merges: it adds or updates only manifest pins, keeps existing versions on re-import unless you pass `--bump`, and does not delete other pins or WebPs. Pass `--prune` only when you intend to drop everything not in the manifest.
+
+The script crops each manifest entry, center-pads to square, writes the three WebP sizes, updates `scripts/data/pin-images.json`, runs `npm run generate:pins-catalog`, and syncs `mobile/src/storyData/pins-catalog.json`.
 
 For a one-off square source file from the repo root (`sharp` is already installed at the root):
 
@@ -117,10 +134,12 @@ for (const size of [96, 320, 800]) {
 EOF
 ```
 
-Verify a batch import with a contact sheet built from committed `320` WebPs:
+Verify a batch import with a contact sheet built from committed `320` WebPs (all pins with photos, or only pins listed in a manifest):
 
 ```bash
 node scripts/import-pin-photos.js --contact-sheet-from-webp /tmp/pin-import-contact.png
+node scripts/import-pin-photos.js --manifest scripts/data/my-new-pins-batch.json \
+  --contact-sheet-from-webp /tmp/pin-import-contact.png
 ```
 
 ## Turn a photo on
