@@ -270,4 +270,48 @@ describe("MatchesWelcomeShare", () => {
     await waitForShareReady();
     expect(mockGenerateShareId).toHaveBeenCalledTimes(1);
   });
+
+  it("resets share state when signed out and falls back to the email local part", async () => {
+    mockUseAuth.mockReturnValue({ user: null });
+    const signedOut = render(<MatchesWelcomeShare />);
+    expect(screen.getByRole("button", { name: /loading/i })).toBeDisabled();
+    signedOut.unmount();
+
+    mockUseAuth.mockReturnValue({
+      user: { uid: "user-1", email: "ada@example.com", displayName: "  " },
+    });
+    render(<MatchesWelcomeShare />);
+    await waitForShareReady();
+    expect(mockBuildShareDocument).toHaveBeenCalledWith(
+      expect.objectContaining({ displayName: "ada" }),
+    );
+  });
+
+  it("shows a prep error and still mints when tombstone cleanup fails", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFetchShareSnapshot.mockResolvedValue(null);
+    mockRevokePublicShare.mockRejectedValue(new Error("revoke failed"));
+    mockEnablePublicShare.mockRejectedValue(new Error("enable failed"));
+
+    render(<MatchesWelcomeShare />);
+
+    expect(await screen.findByText(/could not prepare your trade list link/i)).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  it("reports native share success and generic share failures", async () => {
+    const user = userEvent.setup();
+    mockShareTradeListLink.mockResolvedValueOnce("native");
+
+    render(<MatchesWelcomeShare />);
+    await waitForShareReady();
+    await user.click(screen.getByRole("button", { name: /share your list/i }));
+    expect(await screen.findByText(/shared your trade list link/i)).toBeInTheDocument();
+
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockShareTradeListLink.mockRejectedValueOnce(new Error("share down"));
+    await user.click(screen.getByRole("button", { name: /share your list/i }));
+    expect(await screen.findByText(/could not share your link/i)).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
 });

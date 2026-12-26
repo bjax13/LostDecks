@@ -5,6 +5,7 @@ import { useTradeShare } from "./useTradeShare.js";
 
 const enablePublicShareMock = vi.fn();
 const refreshPublicShareMock = vi.fn();
+const revokePublicShareMock = vi.fn();
 const generateShareIdMock = vi.fn(() => "generated-id");
 
 vi.mock("../lib/tradeShares.js", () => ({
@@ -12,7 +13,7 @@ vi.mock("../lib/tradeShares.js", () => ({
   enablePublicShare: (...args) => enablePublicShareMock(...args),
   generateShareId: (...args) => generateShareIdMock(...args),
   refreshPublicShare: (...args) => refreshPublicShareMock(...args),
-  revokePublicShare: vi.fn(),
+  revokePublicShare: (...args) => revokePublicShareMock(...args),
 }));
 
 const baseArgs = {
@@ -55,5 +56,91 @@ describe("useTradeShare", () => {
     expect(await first).toBe("generated-id");
     expect(await second).toBeNull();
     expect(result.current.operation).toBe("idle");
+  });
+
+  it("refreshes an existing public share instead of minting a new id", async () => {
+    refreshPublicShareMock.mockResolvedValue("existing-id");
+    const { result } = renderHook(() =>
+      useTradeShare({ ...baseArgs, publicShareId: "existing-id" }),
+    );
+
+    await act(async () => {
+      await expect(result.current.enableShare()).resolves.toBe("existing-id");
+    });
+
+    expect(refreshPublicShareMock).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1", shareId: "existing-id" }),
+    );
+    expect(enablePublicShareMock).not.toHaveBeenCalled();
+  });
+
+  it("records enable, refresh, and revoke failures", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const enableError = new Error("enable failed");
+    enablePublicShareMock.mockRejectedValueOnce(enableError);
+
+    const enabling = renderHook(() => useTradeShare(baseArgs));
+    await act(async () => {
+      await expect(enabling.result.current.enableShare()).rejects.toThrow("enable failed");
+    });
+    expect(enabling.result.current.error).toBe(enableError);
+    enabling.unmount();
+
+    const refreshError = new Error("refresh failed");
+    refreshPublicShareMock.mockRejectedValueOnce(refreshError);
+    const refreshing = renderHook(() =>
+      useTradeShare({ ...baseArgs, publicShareId: "existing-id" }),
+    );
+    await act(async () => {
+      await expect(refreshing.result.current.refreshShare()).rejects.toThrow("refresh failed");
+    });
+    expect(refreshing.result.current.error).toBe(refreshError);
+    refreshing.unmount();
+
+    const revokeError = new Error("revoke failed");
+    revokePublicShareMock.mockRejectedValueOnce(revokeError);
+    const revoking = renderHook(() => useTradeShare({ ...baseArgs, publicShareId: "existing-id" }));
+    await act(async () => {
+      await expect(revoking.result.current.revokeShare()).rejects.toThrow("revoke failed");
+    });
+    expect(revoking.result.current.error).toBe(revokeError);
+    consoleError.mockRestore();
+  });
+
+  it("refreshes and revokes an existing share", async () => {
+    refreshPublicShareMock.mockResolvedValue("existing-id");
+    revokePublicShareMock.mockResolvedValue(undefined);
+    const { result } = renderHook(() =>
+      useTradeShare({ ...baseArgs, publicShareId: "existing-id" }),
+    );
+
+    await act(async () => {
+      await expect(result.current.refreshShare()).resolves.toBe("existing-id");
+      await expect(result.current.revokeShare()).resolves.toBeUndefined();
+    });
+
+    expect(refreshPublicShareMock).toHaveBeenCalled();
+    expect(revokePublicShareMock).toHaveBeenCalledWith({
+      userId: "user-1",
+      shareId: "existing-id",
+    });
+  });
+
+  it("ignores share actions without a user or share id", async () => {
+    const missingUser = renderHook(() => useTradeShare({ ...baseArgs, userId: null }));
+    await act(async () => {
+      await expect(missingUser.result.current.enableShare()).resolves.toBeNull();
+      await expect(missingUser.result.current.refreshShare()).resolves.toBeNull();
+      await missingUser.result.current.revokeShare();
+    });
+    missingUser.unmount();
+
+    const missingShare = renderHook(() => useTradeShare(baseArgs));
+    await act(async () => {
+      await expect(missingShare.result.current.refreshShare()).resolves.toBeNull();
+      await missingShare.result.current.revokeShare();
+    });
+    expect(refreshPublicShareMock).not.toHaveBeenCalled();
+    expect(revokePublicShareMock).not.toHaveBeenCalled();
   });
 });

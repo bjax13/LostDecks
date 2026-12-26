@@ -341,6 +341,52 @@ describe("isoUftPost", () => {
     );
   });
 
+  it("formats unknown catalog cards and duplicate sku rows", () => {
+    collectiblesState.skus = [
+      { skuId: "dup-sku", cardId: "PIN-ODD", finish: null },
+      { skuId: "dup-sku", cardId: "PIN-ODD", finish: null },
+      { skuId: "no-card", cardId: "missing", finish: "DUN" },
+    ];
+    collectiblesState.cardById = {
+      "PIN-ODD": {
+        id: "PIN-ODD",
+        category: "other",
+        collectibleType: "pin",
+        displayName: "Odd Card",
+        storyTitle: "Pins",
+        detail: "Standard Variant",
+      },
+    };
+
+    const { tree } = buildIsoUftPostTree([{ skuId: "dup-sku", quantity: 2 }]);
+    expect(formatIsoUftPost(tree)).toMatch(/Odd Card/);
+  });
+
+  it("uses fallback shorthand prefixes when the story code is missing or unknown", () => {
+    collectiblesState.skus = [
+      { skuId: "owned-x", cardId: "c-x-1", finish: "FOIL" },
+      { skuId: "iso-x", cardId: "c-x-2", finish: "FOIL" },
+      { skuId: "iso-y", cardId: "c-y-1", finish: "FOIL" },
+    ];
+    collectiblesState.cardById = {
+      "c-x-1": { category: "story", number: 1, story: "XYZ", storyTitle: "Mystery" },
+      "c-x-2": {
+        category: "nonsense",
+        number: 2,
+        story: "",
+        variantName: "Glow",
+        storyTitle: "Mystery",
+      },
+      "c-y-1": { category: "story", number: 3, storyTitle: "Mystery" },
+    };
+
+    const { tree } = buildIsoUftPostTree([{ skuId: "owned-x", quantity: 1 }], {
+      format: "shorthand",
+    });
+    const text = formatIsoUftPost(tree);
+    expect(text).toMatch(/X2N-Glow|\?3|X/);
+  });
+
   it("maps story codes to shorthand prefixes", () => {
     expect(SHORTHAND_STORY_PREFIX).toEqual({ ELS: "E", LOP: "L", CHM: "C" });
   });

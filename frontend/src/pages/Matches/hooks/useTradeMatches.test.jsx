@@ -425,4 +425,115 @@ describe("useTradeMatches cache + cooldown", () => {
       getMatchesCacheKey("uid-1", { locationFilter: "off" }),
     );
   });
+
+  it("normalizes discord contacts, invalid lanes, and cache metadata", () => {
+    expect(readMatchesCache("")).toBeNull();
+    window.localStorage.setItem(
+      getMatchesCacheKey("uid-1"),
+      JSON.stringify({ cachedAtMs: "nope", matches: [] }),
+    );
+    expect(readMatchesCache("uid-1")).toBeNull();
+
+    writeMatchesCache("", { cachedAtMs: Date.now(), matches: [] });
+    writeMatchesCache("uid-1", {
+      cachedAtMs: Date.now(),
+      callerOptedOut: false,
+      matches: [
+        {
+          userId: "user-d",
+          displayName: "  ",
+          contact: {
+            method: "discord",
+            discordHandle: " ada ",
+            discordChannel: "  ",
+            usedFallback: true,
+            fallbackReason: " missing email ",
+          },
+          lanes: [
+            {
+              id: "unknown",
+              theyCanSend: [{ skuId: "SKU-2", extras: 1 }],
+              youCanSend: [{ skuId: "SKU-1", extras: 1 }],
+            },
+            {
+              id: "pins",
+              theyCanSend: [
+                { skuId: "", extras: 1 },
+                { skuId: "PIN-1", extras: 0 },
+                { skuId: "PIN-2", owned: "x", extras: 2, tradeFlags: ["iso", "nope"] },
+              ],
+              youCanSend: [{ skuId: "PIN-3", extras: 1 }],
+            },
+          ],
+        },
+        { userId: "", lanes: [] },
+        "bad",
+      ],
+      pageSize: 20,
+      nextCursor: "  cursor  ",
+      hasMore: true,
+      totalOnPage: "nope",
+    });
+
+    const cached = readMatchesCache("uid-1");
+    expect(cached.matches).toHaveLength(1);
+    expect(cached.matches[0].displayName).toBe("Unknown collector");
+    expect(cached.matches[0].contact).toMatchObject({
+      method: "discord",
+      discordHandle: "ada",
+      usedFallback: true,
+      fallbackReason: "missing email",
+    });
+    expect(cached.matches[0].lanes[0].theyCanSend[0].tradeFlags).toEqual(["iso"]);
+    expect(cached.pageSize).toBe(20);
+    expect(getMatchesCacheKey("uid-1", { pageSize: 99 })).toContain(":p50:");
+    expect(cached.nextCursor).toBe("cursor");
+    expect(cached.totalOnPage).toBe(1);
+  });
+
+  it("clears state without a user and waits when not ready", async () => {
+    const signedOut = renderHook(() => useTradeMatches(null));
+    expect(signedOut.result.current.loading).toBe(false);
+    expect(signedOut.result.current.matches).toEqual([]);
+    signedOut.unmount();
+
+    const waiting = renderHook(() => useTradeMatches("uid-1", { ready: false, pageSize: 0 }));
+    expect(waiting.result.current.loading).toBe(true);
+    expect(fetchMock).not.toHaveBeenCalled();
+    waiting.unmount();
+  });
+
+  it("ignores storage events for other keys, stale caches, and session storage", async () => {
+    const { result } = renderHook(() => useTradeMatches("uid-1"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "other", newValue: "{}" }));
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: getMatchesCacheKey("uid-1"),
+          storageArea: window.sessionStorage,
+        }),
+      );
+    });
+
+    writeMatchesCache("uid-1", {
+      cachedAtMs: Date.now() - MATCHES_CACHE_TTL_MS - 1_000,
+      matches: MATCH_PAYLOAD.matches,
+    });
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: getMatchesCacheKey("uid-1"),
+          newValue: window.localStorage.getItem(getMatchesCacheKey("uid-1")),
+        }),
+      );
+    });
+
+    act(() => {
+      result.current.goToNextPage();
+      result.current.goToPreviousPage();
+    });
+    expect(result.current.pageIndex).toBe(1);
+  });
 });

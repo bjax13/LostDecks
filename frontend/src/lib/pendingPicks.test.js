@@ -71,6 +71,52 @@ describe("pendingPicks", () => {
     expect(clearPendingPicks()).toBe(true);
     expect(loadPendingPicks()).toBeNull();
   });
+
+  it("rejects non-object quantities and drops invalid sku rows", () => {
+    expect(savePendingPicks(null)).toBe(false);
+    expect(savePendingPicks(["PIN-CF-01"])).toBe(false);
+    expect(
+      savePendingPicks({
+        "": 1,
+        "   ": 2,
+        "PIN-CF-01": "2",
+        "PIN-CF-02": Number.NaN,
+        "PIN-CF-03": 1.9,
+      }),
+    ).toBe(true);
+    expect(loadPendingPicks()?.quantities).toEqual({ "PIN-CF-03": 1 });
+  });
+
+  it("returns null when storage is empty or the payload version is wrong", () => {
+    expect(loadPendingPicks()).toBeNull();
+    window.localStorage.setItem(
+      "pendingPinPicks",
+      JSON.stringify({ version: 2, savedAt: Date.now() }),
+    );
+    expect(loadPendingPicks()).toBeNull();
+    window.localStorage.setItem(
+      "pendingPinPicks",
+      JSON.stringify({ version: 1, savedAt: "nope", quantities: {} }),
+    );
+    expect(loadPendingPicks()).toBeNull();
+    window.localStorage.setItem(
+      "pendingPinPicks",
+      JSON.stringify({ version: 1, savedAt: Date.now(), quantities: "bad" }),
+    );
+    expect(loadPendingPicks()).toBeNull();
+  });
+
+  it("defaults missing source and still loads quantities", () => {
+    window.localStorage.setItem(
+      "pendingPinPicks",
+      JSON.stringify({
+        version: 1,
+        savedAt: Date.now(),
+        quantities: { "PIN-CF-01": 1 },
+      }),
+    );
+    expect(loadPendingPicks()?.source).toEqual({});
+  });
 });
 
 describe("mergePickRows", () => {
@@ -107,5 +153,14 @@ describe("mergePickRows", () => {
     expect(mergePickRows({ "PIN-CF-01": 2 }, [{ id: "PIN-CF-01" }])).toEqual([
       { skuId: "PIN-CF-01", quantity: 2 },
     ]);
+  });
+
+  it("skips blank sku keys, non-numeric picks, and unresolved existing rows", () => {
+    expect(
+      mergePickRows({ "": 2, "  ": 1, "PIN-CF-01": "3", "PIN-CF-02": 1 }, [
+        { skuId: "", quantity: 4 },
+        { quantity: 1 },
+      ]),
+    ).toEqual([{ skuId: "PIN-CF-02", quantity: 1 }]);
   });
 });

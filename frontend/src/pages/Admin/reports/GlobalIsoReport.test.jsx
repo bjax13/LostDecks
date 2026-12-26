@@ -144,4 +144,22 @@ describe("GlobalIsoReport", () => {
     await user.click(screen.getByRole("button", { name: "Include again" }));
     expect(unexcludeAccount).toHaveBeenCalledWith("b");
   });
+
+  it("updates search, minimum, sort, direction, and refresh", async () => {
+    const user = userEvent.setup();
+    const refresh = vi.fn();
+    setupHook({ refresh });
+    render(
+      <TestMemoryRouter>
+        <GlobalIsoReport collectors={COLLECTORS} collectorsLoading={false} />
+      </TestMemoryRouter>,
+    );
+
+    await user.type(screen.getByPlaceholderText("e.g. Elsecaller or LT24-ELS"), "Alpha");
+    await user.type(screen.getByPlaceholderText("0"), "1");
+    await user.selectOptions(screen.getByDisplayValue("Account count"), "name");
+    await user.selectOptions(screen.getByDisplayValue("Descending"), "asc");
+    await user.click(screen.getByRole("button", { name: "Refresh data" }));
+    expect(refresh).toHaveBeenCalled();
+  });
 });

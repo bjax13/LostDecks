@@ -64,4 +64,30 @@ describe("useGrowthReport", () => {
     await waitFor(() => expect(result.current.report.totalAccounts).toBe(1));
     expect(callable).toHaveBeenCalledTimes(2);
   });
+
+  it("stays idle when disabled and errors when functions are missing", async () => {
+    const disabled = renderHook(() => useGrowthReport(false));
+    expect(disabled.result.current.loading).toBe(false);
+    disabled.unmount();
+
+    firebaseState.functions = null;
+    const missing = renderHook(() => useGrowthReport(true));
+    await waitFor(() => expect(missing.result.current.loading).toBe(false));
+    expect(missing.result.current.error?.message).toBe("Firebase is not configured.");
+  });
+
+  it("records callable failures and non-array payloads", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockHttpsCallable.mockReturnValue(vi.fn().mockRejectedValue("nope"));
+    const failed = renderHook(() => useGrowthReport(true));
+    await waitFor(() => expect(failed.result.current.loading).toBe(false));
+    expect(failed.result.current.error?.message).toBe("Failed to load growth report.");
+    failed.unmount();
+
+    mockHttpsCallable.mockReturnValue(vi.fn().mockResolvedValue({ data: { users: "bad" } }));
+    const empty = renderHook(() => useGrowthReport(true));
+    await waitFor(() => expect(empty.result.current.loading).toBe(false));
+    expect(empty.result.current.report.totalAccounts).toBe(0);
+    consoleError.mockRestore();
+  });
 });

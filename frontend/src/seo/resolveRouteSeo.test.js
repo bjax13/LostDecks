@@ -30,4 +30,12 @@ describe("resolveRouteSeo", () => {
     expect(meta.title).toMatch(/ChasmFriends/);
     expect(meta.url).toBe("https://shardstash.web.app/collectibles/PIN-CF-01");
   });
+
+  it("normalizes trailing slashes, admin routes, query strings, and unknown paths", () => {
+    expect(resolveRouteSeo("/collectibles/").pathname).toBe("/collectibles");
+    expect(resolveRouteSeo("/admin/reports").title).toBe("Admin · ShardStash");
+    expect(resolveRouteSeo("/terms?ref=footer").pathname).toBe("/terms");
+    expect(resolveRouteSeo(null).pathname).toBe("/");
+    expect(resolveRouteSeo("/does-not-exist").title).toBe("Page not found · ShardStash");
+  });
 });
