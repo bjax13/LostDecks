@@ -167,17 +167,6 @@
       }
     },
     {
-      "pinId": "PIN-CPS3-05",
-      "source": "20260602_185247-rotated.jpg",
-      "sourceLabel": "Elantris diorama — Hrathen",
-      "box": {
-        "x0": 0.02,
-        "y0": 0.52,
-        "x1": 0.36,
-        "y1": 0.98
-      }
-    },
-    {
       "pinId": "PIN-CPS4-05",
       "source": "20260602_185341-rotated.jpg",
       "sourceLabel": "Tress ship diorama — Captain Tress",
@@ -211,9 +200,9 @@
       }
     },
     {
-      "pinId": "PIN-CPS2-21",
+      "pinId": "PIN-CPS2-18",
       "source": "20260602_182407.jpg",
-      "sourceLabel": "Urithiru diorama — Renarin (tier 4 left)",
+      "sourceLabel": "Urithiru diorama — Szeth (tier 4 left; Bryan ID correction)",
       "box": {
         "x0": 0.26,
         "y0": 0.48,

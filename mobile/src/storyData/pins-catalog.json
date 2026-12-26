@@ -613,6 +613,7 @@
       "release": "WaT Book Bundle",
       "notes": null,
       "sourceName": "Series 2 - Pin 18 - Szeth",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/szeth-character-pin-series-2-018",
       "storeMatch": "exact"
     },
@@ -658,7 +659,6 @@
       "release": "First sold at FanX 2024, later sold in the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 2 - Pin 13 - Renarin",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/renarin-character-pin-series-2-014",
       "storeMatch": "exact"
     },
@@ -811,7 +811,6 @@
       "release": null,
       "notes": null,
       "sourceName": "Series 3 - Pin 5 - Hrathen",
-      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/hrathen-character-pin-series-3-005",
       "storeMatch": "exact"
     },

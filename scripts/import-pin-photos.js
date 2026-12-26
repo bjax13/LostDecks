@@ -318,6 +318,9 @@ async function main() {
 
   if (!opts.dryRun) {
     const imageMap = JSON.parse(await fsp.readFile(IMAGE_MAP_PATH, "utf8"));
+    for (const key of Object.keys(imageMap.pins ?? {})) {
+      if (!manifestIds.includes(key)) delete imageMap.pins[key];
+    }
     for (const id of manifestIds) {
       if (!processed.some((p) => p.pinId === id)) delete imageMap.pins[id];
     }
@@ -329,7 +332,7 @@ async function main() {
     for (const f of existing) {
       const m = /^(.+)-(96|320|800)\.webp$/.exec(f);
       if (!m) continue;
-      if (manifestIds.includes(m[1]) && !keep.has(m[1])) {
+      if (!keep.has(m[1])) {
         await fsp.unlink(path.join(OUT_DIR, f));
         console.log(`Removed orphan WebP ${f}`);
       }
