@@ -25,7 +25,7 @@ const {
   resolvePublicDisplayName,
 } = require("./matches");
 const { enforceCallCooldown } = require("./rateLimit");
-const { matchScanCache } = require("./matchScanCache");
+const { loadMatchScanInputs } = require("./matchScanCache");
 const { analyzeCollectionPhotos } = require("./aiPhotoImport");
 const { getAdminImportsReportHandler } = require("./adminImportsReport");
 const { renderShareMeta } = require("./shareMeta");
@@ -39,22 +39,6 @@ const RUNNING_IN_EMULATOR = process.env.FUNCTIONS_EMULATOR === "true";
 // and App Check metrics show verified requests. Setting ENFORCE_APP_CHECK=true before
 // that would reject live callable traffic from browsers that still have no token.
 const ENFORCE_APP_CHECK = process.env.ENFORCE_APP_CHECK === "true" && !RUNNING_IN_EMULATOR;
-
-async function loadMatchScanInputs(db) {
-  return matchScanCache.load(async () => {
-    const [collectionsSnapshot, optedOutSnapshot] = await Promise.all([
-      db.collection("collections").get(),
-      db.collection("userPreferences").where("matchingOptOut", "==", true).get(),
-    ]);
-
-    return {
-      collectionDocs: collectionsSnapshot.docs.map((snapshot) => snapshot.data()),
-      optedOutUserIds: new Set(
-        optedOutSnapshot.docs.map((snapshot) => uidOrEmpty(snapshot.id)).filter(Boolean),
-      ),
-    };
-  });
-}
 
 async function resolveAuthProfiles(userIds) {
   if (!userIds.length) {

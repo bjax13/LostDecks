@@ -45,3 +45,61 @@ test("createMatchScanCache does not keep a failed load", async () => {
   await assert.rejects(() => cache.load(async () => Promise.reject(new Error("scan failed"))));
   assert.equal(await cache.load(async () => "ok"), "ok");
 });
+
+function fakeMatchDb({ collections, optedOutIds }) {
+  const counts = { collections: 0, optedOut: 0 };
+  return {
+    counts,
+    setOptedOutIds(nextIds) {
+      optedOutIds = nextIds;
+    },
+    collection(name) {
+      if (name === "collections") {
+        return {
+          async get() {
+            counts.collections += 1;
+            return {
+              docs: collections.map((data) => ({
+                data: () => data,
+              })),
+            };
+          },
+        };
+      }
+      return {
+        where() {
+          return {
+            async get() {
+              counts.optedOut += 1;
+              return {
+                docs: optedOutIds.map((id) => ({ id })),
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+test("loadMatchScanInputs rereads opted-out uids while collections stay cached", async () => {
+  const { createMatchScanCache, loadMatchScanInputs } = require("./matchScanCache");
+  const cache = createMatchScanCache({ ttlMs: 15_000, now: () => 1_000 });
+  const db = fakeMatchDb({
+    collections: [{ ownerUid: "collector-two" }],
+    optedOutIds: [],
+  });
+
+  const first = await loadMatchScanInputs(db, cache);
+  assert.deepEqual(first.collectionDocs, [{ ownerUid: "collector-two" }]);
+  assert.equal(first.optedOutUserIds.has("collector-two"), false);
+  assert.equal(db.counts.collections, 1);
+  assert.equal(db.counts.optedOut, 1);
+
+  db.setOptedOutIds(["collector-two"]);
+  const second = await loadMatchScanInputs(db, cache);
+  assert.deepEqual(second.collectionDocs, [{ ownerUid: "collector-two" }]);
+  assert.equal(second.optedOutUserIds.has("collector-two"), true);
+  assert.equal(db.counts.collections, 1);
+  assert.equal(db.counts.optedOut, 2);
+});
