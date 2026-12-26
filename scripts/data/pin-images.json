@@ -2,5 +2,26 @@
   "meta": {
     "description": "Pin id to photo version. A positive integer means files exist at that version. 0 or a missing id means no photo. The catalog generator copies positive versions onto pins as image."
   },
-  "pins": {}
+  "pins": {
+    "PIN-KRO-02": 1,
+    "PIN-KRO-03": 1,
+    "PIN-KRO-04": 1,
+    "PIN-KRO-05": 1,
+    "PIN-KRO-08": 1,
+    "PIN-KRO-09": 1,
+    "PIN-CPS2-03": 1,
+    "PIN-CPS2-04": 1,
+    "PIN-CPS2-05": 1,
+    "PIN-CPS2-06": 1,
+    "PIN-CPS2-07": 1,
+    "PIN-CPS1-01": 1,
+    "PIN-CPS1-12": 1,
+    "PIN-CPS3-01": 1,
+    "PIN-CPS3-03": 1,
+    "PIN-CPS3-08": 1,
+    "PIN-CPS4-05": 1,
+    "PIN-CPS2-13": 1,
+    "PIN-CPS3-06": 1,
+    "PIN-CPS2-18": 1
+  }
 }

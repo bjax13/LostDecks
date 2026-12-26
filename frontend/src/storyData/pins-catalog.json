@@ -155,6 +155,7 @@
       "release": "Year of Sanderson Box, later Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 01 - Vin",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/vin-character-pin-series-1-001",
       "storeMatch": "exact"
     },
@@ -320,6 +321,7 @@
       "release": "Year of Sanderson Box, later Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 12 - Kelsier",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/kelsier-character-pin-series-1-012",
       "storeMatch": "exact"
     },
@@ -380,6 +382,7 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 03 - Ashspren",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/dustbringer-ashspren-character-pin-series-2-003",
       "storeMatch": "exact"
     },
@@ -395,6 +398,7 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 04 - Cultivationspren",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/edgedancer-cultivationspren-character-pin-series-2-004",
       "storeMatch": "exact"
     },
@@ -410,6 +414,7 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 05 - Mistspren",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/truthwatcher-mistspren-character-pin-series-2-005",
       "storeMatch": "exact"
     },
@@ -425,6 +430,7 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 06 - Cryptic",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/lightweaver-cryptic-character-pin-series-2-006",
       "storeMatch": "exact"
     },
@@ -440,6 +446,7 @@
       "release": "Words of Radiance Leatherbound Crowdfunding Campaign",
       "notes": null,
       "sourceName": "Series 2 - Pin 07 - Inkspren",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/elsecaller-inkspren-character-pin-series-2-007",
       "storeMatch": "exact"
     },
@@ -530,6 +537,7 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": "Series 1 - Pin 13 - Tress",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/tress-character-pin-series-1-013",
       "storeMatch": "exact"
     },
@@ -605,6 +613,7 @@
       "release": "WaT Book Bundle",
       "notes": null,
       "sourceName": "Series 2 - Pin 18 - Szeth",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/szeth-character-pin-series-2-018",
       "storeMatch": "exact"
     },
@@ -740,6 +749,7 @@
       "release": "Released at Celsius 232 2025, later on the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 3 - Pin 1 - Emperor Elend",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/elend-character-pin-series-3-001",
       "storeMatch": "exact"
     },
@@ -770,6 +780,7 @@
       "release": null,
       "notes": null,
       "sourceName": "Series 3 - Pin 3 - Marasi",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/marasi-character-pin-series-3-003",
       "storeMatch": "exact"
     },
@@ -815,6 +826,7 @@
       "release": "Released with Emberdark preorders, later on the Dragonsteel store",
       "notes": null,
       "sourceName": "Series 3 - Pin 6 - Sixth of the Dusk",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/dusk-character-pin-series-3-006",
       "storeMatch": "exact"
     },
@@ -845,6 +857,7 @@
       "release": null,
       "notes": null,
       "sourceName": "Series 3 - Pin 8 - Blushweaver",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/blushweaver-character-pin-series-3-008",
       "storeMatch": "exact"
     },
@@ -950,6 +963,7 @@
       "release": null,
       "notes": null,
       "sourceName": "Series 4 - Pin 5 - Captain Tress",
+      "image": 1,
       "storeUrl": "https://www.dragonsteelbooks.com/products/dcp-series-4-005-captain-tress",
       "storeMatch": "exact"
     },
@@ -995,6 +1009,7 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
+      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },
@@ -1010,6 +1025,7 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
+      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },
@@ -1025,6 +1041,7 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
+      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },
@@ -1040,6 +1057,7 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
+      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },
@@ -1085,6 +1103,7 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
+      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },
@@ -1100,6 +1119,7 @@
       "release": "Sold in Dragonsteel store",
       "notes": null,
       "sourceName": null,
+      "image": 1,
       "archiveUrl": "https://web.archive.org/web/20211023074544/https://www.dragonsteelbooks.com/products/individual-knights-radiant-order-pins",
       "archiveMatch": "exact"
     },

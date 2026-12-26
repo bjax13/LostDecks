@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Local pin-import source downloads (WebPs under frontend/public/pin-images are committed)
+scripts/.import-work/
+
 # Build outputs
 dist/
 build/
