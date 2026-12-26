@@ -12,6 +12,7 @@ const { extractCollectiblesFromImages } = require("./geminiCollectionVision");
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 const RUNNING_IN_EMULATOR = process.env.FUNCTIONS_EMULATOR === "true";
+// Same default as getTradeMatches: keep enforcement off until Hosting ships a site key.
 const ENFORCE_APP_CHECK = process.env.ENFORCE_APP_CHECK === "true" && !RUNNING_IN_EMULATOR;
 
 /** @type {((images: { mimeType: string, dataBase64: string }[]) => Promise<{ items: unknown[] }>) | null} */

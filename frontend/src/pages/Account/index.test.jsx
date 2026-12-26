@@ -46,7 +46,7 @@ vi.mock("../../lib/userPreferences", () => ({
     matchingOptOut: false,
     matchLanes: { dun: true, foil: true, pins: true },
     matchKeep: { dun: 1, foil: 1, pins: 1 },
-    matchContactSharing: "trueEmail",
+    matchContactSharing: "none",
     tradingEmail: "",
     discordHandle: "",
     discordChannel: "Sanderson Collectors Guild",
@@ -58,6 +58,7 @@ vi.mock("../../lib/userPreferences", () => ({
     return { dun: count(source.dun), foil: count(source.foil), pins: count(source.pins) };
   },
   MATCH_CONTACT_SHARING: {
+    NONE: "none",
     TRUE_EMAIL: "trueEmail",
     TRADING_EMAIL: "tradingEmail",
     DISCORD: "discord",
@@ -486,6 +487,7 @@ describe("AccountPage", () => {
       screen.getByText(/When something I have matches someone else, share with them/i),
     ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "My true email" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Don't share contact details" })).not.toBeChecked();
     expect(screen.getByRole("radio", { name: "My trading email" })).not.toBeChecked();
     expect(screen.getByRole("radio", { name: "My Discord information" })).not.toBeChecked();
     expect(screen.getByLabelText("Trading email")).toBeInTheDocument();
@@ -565,7 +567,92 @@ describe("AccountPage", () => {
     });
   });
 
-  it("resets sharing to true email when the selected trading email is cleared", async () => {
+  it("lets a user stop sharing contact details", async () => {
+    const user = userEvent.setup();
+    renderAccountPage();
+
+    await user.click(screen.getByRole("radio", { name: "Don't share contact details" }));
+
+    expect(screen.getByRole("radio", { name: "Don't share contact details" })).toBeChecked();
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith("abc-123", {
+      matchContactSharing: "none",
+    });
+  });
+
+  it("defaults contact sharing to no email until the user chooses a method", () => {
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext({
+        matchingOptOut: false,
+        matchLanes: { dun: true, foil: true, pins: true },
+        matchContactSharing: "none",
+        tradingEmail: "",
+        discordHandle: "",
+        discordChannel: "Sanderson Collectors Guild",
+      });
+      return () => {};
+    });
+
+    renderAccountPage();
+
+    expect(screen.getByRole("radio", { name: "Don't share contact details" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "My true email" })).not.toBeChecked();
+  });
+
+  it("saves a cleared trading email without changing sharing when another method is selected", async () => {
+    const user = userEvent.setup();
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext({
+        matchingOptOut: false,
+        matchLanes: { dun: true, foil: true, pins: true },
+        matchContactSharing: "trueEmail",
+        tradingEmail: "trade@example.com",
+        discordHandle: "",
+        discordChannel: "Sanderson Collectors Guild",
+      });
+      return () => {};
+    });
+
+    renderAccountPage();
+
+    await user.clear(screen.getByLabelText("Trading email"));
+    await user.tab();
+
+    expect(screen.getByRole("radio", { name: "My true email" })).toBeChecked();
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith("abc-123", {
+      tradingEmail: "",
+    });
+  });
+
+  it("rejects an invalid trading email on blur", async () => {
+    const user = userEvent.setup();
+    renderAccountPage();
+
+    const tradingEmailInput = screen.getByLabelText("Trading email");
+    await user.clear(tradingEmailInput);
+    await user.type(tradingEmailInput, "not-an-email");
+    await user.tab();
+
+    expect(screen.getByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(mockUpdateUserPreferences).not.toHaveBeenCalledWith("abc-123", {
+      tradingEmail: "not-an-email",
+    });
+  });
+
+  it("restores the default Discord channel when the channel field is cleared", async () => {
+    const user = userEvent.setup();
+    renderAccountPage();
+
+    const channelInput = screen.getByLabelText("Discord channel");
+    await user.clear(channelInput);
+    await user.tab();
+
+    expect(channelInput).toHaveValue("Sanderson Collectors Guild");
+    expect(mockUpdateUserPreferences).toHaveBeenCalledWith("abc-123", {
+      discordChannel: "Sanderson Collectors Guild",
+    });
+  });
+
+  it("resets sharing to no contact details when the selected trading email is cleared", async () => {
     const user = userEvent.setup();
     mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
       onNext({
@@ -586,19 +673,19 @@ describe("AccountPage", () => {
     await user.clear(screen.getByLabelText("Trading email"));
     await user.tab();
 
-    expect(screen.getByRole("radio", { name: "My true email" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Don't share contact details" })).toBeChecked();
     expect(mockUpdateUserPreferences).toHaveBeenCalledWith("abc-123", {
       tradingEmail: "",
-      matchContactSharing: "trueEmail",
+      matchContactSharing: "none",
     });
     expect(
       screen.getByText(
-        "Trading email is empty, so Matches will use your true email until you fill this in and select this option again.",
+        "Trading email is empty, so Matches will not share contact details until you fill this in and select this option again.",
       ),
     ).toBeInTheDocument();
   });
 
-  it("resets sharing to true email when the selected Discord name is cleared", async () => {
+  it("resets sharing to no contact details when the selected Discord name is cleared", async () => {
     const user = userEvent.setup();
     mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
       onNext({
@@ -619,10 +706,10 @@ describe("AccountPage", () => {
     await user.clear(screen.getByLabelText("Discord name"));
     await user.tab();
 
-    expect(screen.getByRole("radio", { name: "My true email" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Don't share contact details" })).toBeChecked();
     expect(mockUpdateUserPreferences).toHaveBeenCalledWith("abc-123", {
       discordHandle: "",
-      matchContactSharing: "trueEmail",
+      matchContactSharing: "none",
     });
   });
 

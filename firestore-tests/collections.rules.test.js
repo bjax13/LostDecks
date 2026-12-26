@@ -349,6 +349,16 @@ test("userPreferences create still works (smoke)", async () => {
   );
 });
 
+test("owner can store matchContactSharing none", async () => {
+  const db = testEnv.authenticatedContext(OWNER).firestore();
+  await assertSucceeds(
+    setDoc(doc(db, `userPreferences/${OWNER}`), {
+      matchingOptOut: false,
+      matchContactSharing: "none",
+    }),
+  );
+});
+
 test("owner can store and clear a country and state code", async () => {
   const db = testEnv.authenticatedContext(OWNER).firestore();
   const ref = doc(db, `userPreferences/${OWNER}`);

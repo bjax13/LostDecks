@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_DISCORD_CHANNEL,
   DEFAULT_USER_PREFERENCES,
@@ -6,6 +6,8 @@ import {
   MATCH_CONTACT_SHARING,
   normalizeMatchContactSharing,
   normalizeUserPreferences,
+  subscribeUserPreferences,
+  updateUserPreferences,
 } from "./userPreferences.js";
 
 describe("userPreferences normalization", () => {
@@ -48,7 +50,7 @@ describe("userPreferences normalization", () => {
       matchingOptOut: false,
       matchLanes: { dun: true, foil: true, pins: true },
       matchKeep: { dun: 1, foil: 1, pins: 1 },
-      matchContactSharing: MATCH_CONTACT_SHARING.TRUE_EMAIL,
+      matchContactSharing: MATCH_CONTACT_SHARING.NONE,
       tradingEmail: "",
       discordHandle: "",
       discordChannel: DEFAULT_DISCORD_CHANNEL,
@@ -130,5 +132,22 @@ describe("userPreferences normalization", () => {
     expect(isValidTradingEmail("name:alias@example.com")).toBe(false);
     expect(isValidTradingEmail("a%3Battacker@example.com")).toBe(false);
     expect(normalizeMatchContactSharing("discord")).toBe(MATCH_CONTACT_SHARING.DISCORD);
+    expect(normalizeMatchContactSharing("trueEmail")).toBe(MATCH_CONTACT_SHARING.TRUE_EMAIL);
+    expect(normalizeMatchContactSharing("none")).toBe(MATCH_CONTACT_SHARING.NONE);
+    expect(normalizeMatchContactSharing(undefined)).toBe(MATCH_CONTACT_SHARING.NONE);
+    expect(isValidTradingEmail(null)).toBe(false);
+  });
+
+  it("returns default preferences when there is no signed-in user", () => {
+    const onNext = vi.fn();
+    const unsubscribe = subscribeUserPreferences("", onNext);
+    expect(onNext).toHaveBeenCalledWith(DEFAULT_USER_PREFERENCES);
+    expect(unsubscribe()).toBeUndefined();
+  });
+
+  it("rejects preference updates without a user id", async () => {
+    await expect(updateUserPreferences("", { matchingOptOut: true })).rejects.toThrow(
+      /Firestore is not configured|User is required/,
+    );
   });
 });

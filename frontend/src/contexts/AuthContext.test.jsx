@@ -11,6 +11,7 @@ const authFns = vi.hoisted(() => ({
     callback(null);
     return mockUnsubscribe;
   }),
+  sendEmailVerification: vi.fn(),
   sendPasswordResetEmail: vi.fn(),
   signInWithEmailAndPassword: vi.fn(),
   signInWithPopup: vi.fn(),
@@ -48,6 +49,7 @@ afterEach(() => {
     callback(null);
     return mockUnsubscribe;
   });
+  authFns.sendEmailVerification.mockReset();
   authFns.sendPasswordResetEmail.mockReset();
   authFns.signInWithEmailAndPassword.mockReset();
   authFns.signInWithPopup.mockReset();
@@ -224,16 +226,20 @@ describe("AuthProvider", () => {
     const credUser = { uid: "new" };
     authFns.createUserWithEmailAndPassword.mockResolvedValue({ user: credUser });
     authFns.updateProfile.mockResolvedValue(undefined);
+    authFns.sendEmailVerification.mockResolvedValue(undefined);
     const user = userEvent.setup();
     renderAuth();
     await user.click(screen.getByRole("button", { name: "register-with-name" }));
     await waitFor(() => {
       expect(authFns.updateProfile).toHaveBeenCalledWith(credUser, { displayName: "Neo" });
     });
+    expect(authFns.sendEmailVerification).toHaveBeenCalledWith(credUser);
   });
 
   it("register skips updateProfile when displayName is omitted", async () => {
-    authFns.createUserWithEmailAndPassword.mockResolvedValue({ user: { uid: "x" } });
+    const credUser = { uid: "x" };
+    authFns.createUserWithEmailAndPassword.mockResolvedValue({ user: credUser });
+    authFns.sendEmailVerification.mockResolvedValue(undefined);
     const user = userEvent.setup();
     renderAuth();
     await user.click(screen.getByRole("button", { name: "register-no-name" }));
@@ -241,6 +247,24 @@ describe("AuthProvider", () => {
       expect(authFns.createUserWithEmailAndPassword).toHaveBeenCalled();
     });
     expect(authFns.updateProfile).not.toHaveBeenCalled();
+    expect(authFns.sendEmailVerification).toHaveBeenCalledWith(credUser);
+  });
+
+  it("register still succeeds when sending verification email fails", async () => {
+    const credUser = { uid: "x" };
+    const verificationErr = new Error("too many requests");
+    authFns.createUserWithEmailAndPassword.mockResolvedValue({ user: credUser });
+    authFns.sendEmailVerification.mockRejectedValue(verificationErr);
+    const user = userEvent.setup();
+    renderAuth();
+    await user.click(screen.getByRole("button", { name: "register-no-name" }));
+    await waitFor(() => {
+      expect(console.error).toHaveBeenCalledWith(
+        "Failed to send verification email",
+        verificationErr,
+      );
+    });
+    expect(screen.getByTestId("error-msg")).toHaveTextContent("");
   });
 
   it("register sets error when createUserWithEmailAndPassword fails", async () => {

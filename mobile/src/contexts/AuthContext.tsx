@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut,
@@ -148,6 +149,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const displayName = profile.displayName?.trim();
         if (displayName) {
           await updateProfile(credential.user, { displayName });
+        }
+        try {
+          await sendEmailVerification(credential.user);
+        } catch (verificationErr) {
+          console.error("Failed to send verification email", verificationErr);
         }
       } catch (err) {
         handleError(err as Error);

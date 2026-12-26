@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -125,6 +126,11 @@ export function AuthProvider({ children }) {
         captureSignupCompleted(credentials.user, "password");
         if (profile.displayName) {
           await updateProfile(credentials.user, { displayName: profile.displayName });
+        }
+        try {
+          await sendEmailVerification(credentials.user);
+        } catch (verificationErr) {
+          console.error("Failed to send verification email", verificationErr);
         }
       } catch (err) {
         handleError(err);

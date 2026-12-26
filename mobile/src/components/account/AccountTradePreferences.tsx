@@ -146,8 +146,8 @@ export function AccountTradePreferences({ userEmail, preferences, loading, savin
     setTradingEmail(nextEmail);
     if (!nextEmail) {
       if (matchContactSharing === MATCH_CONTACT_SHARING.TRADING_EMAIL) {
-        setMatchContactSharing(MATCH_CONTACT_SHARING.TRUE_EMAIL);
-        await persist({ tradingEmail: "", matchContactSharing: MATCH_CONTACT_SHARING.TRUE_EMAIL });
+        setMatchContactSharing(MATCH_CONTACT_SHARING.NONE);
+        await persist({ tradingEmail: "", matchContactSharing: MATCH_CONTACT_SHARING.NONE });
       } else {
         await persist({ tradingEmail: "" });
       }
@@ -166,8 +166,8 @@ export function AccountTradePreferences({ userEmail, preferences, loading, savin
     setDiscordHandle(nextHandle);
     if (!nextHandle) {
       if (matchContactSharing === MATCH_CONTACT_SHARING.DISCORD) {
-        setMatchContactSharing(MATCH_CONTACT_SHARING.TRUE_EMAIL);
-        await persist({ discordHandle: "", matchContactSharing: MATCH_CONTACT_SHARING.TRUE_EMAIL });
+        setMatchContactSharing(MATCH_CONTACT_SHARING.NONE);
+        await persist({ discordHandle: "", matchContactSharing: MATCH_CONTACT_SHARING.NONE });
       } else {
         await persist({ discordHandle: "" });
       }
@@ -242,6 +242,12 @@ export function AccountTradePreferences({ userEmail, preferences, loading, savin
       ) : null}
 
       <AppText variant="label">Contact sharing on Matches</AppText>
+      <RadioRow
+        label="Don't share contact details"
+        selected={matchContactSharing === MATCH_CONTACT_SHARING.NONE}
+        onPress={() => void onContactSharing(MATCH_CONTACT_SHARING.NONE)}
+        disabled={controlsDisabled}
+      />
       <RadioRow
         label="My true email"
         detail={userEmail || "Not set"}

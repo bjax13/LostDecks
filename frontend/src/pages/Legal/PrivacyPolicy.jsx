@@ -43,9 +43,9 @@ export default function PrivacyPolicy() {
         <h2>Sharing with other users</h2>
         <p>
           When your collection matches another collector, they can see your display name and the
-          contact method you chose in Account. By default that contact is your{" "}
-          <strong>account email</strong>. You can switch to a trading email or Discord handle, or
-          opt out of matching entirely under Account → Match preferences.
+          contact method you chose in Account. New accounts share no email or Discord details until
+          you choose a contact method. You can share your account email, a trading email, or a
+          Discord handle, or opt out of matching entirely under Account → Match preferences.
         </p>
 
         <h2>Processors</h2>
