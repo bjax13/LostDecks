@@ -10,7 +10,10 @@ export function shareUpdatedAtToDate(value: unknown): Date | null {
     return value;
   }
   if (typeof value === "string" || typeof value === "number") {
-    return new Date(value);
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
   }
   return null;
 }
@@ -34,5 +37,7 @@ export function formatShareUpdatedAt(
   if (typeof formatter === "function") {
     return formatter(date);
   }
-  return date.toISOString();
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
+    date,
+  );
 }

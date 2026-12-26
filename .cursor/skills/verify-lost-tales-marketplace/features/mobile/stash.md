@@ -21,9 +21,9 @@ Preconditions:
 
 - Signed in as seed user one; mobile doctor `ok=true`.
 
-- **Open stash.** Run `$VERIFY drive click --role tab --name Stash`. Progress section and trade chips (`All`, `ISO`, `UFT`, `Flagged`) are visible; seed data shows at least one owned row or an empty-state with Browse catalog.
-- **Trade filter.** Run `$VERIFY drive click --text ISO`. List narrows to ISO-flagged skus when seed includes them; otherwise empty state is acceptable if seed lacks ISO rows — note in proof.
-- **Photo import entry.** Run `$VERIFY drive click --role button --name "Import from photos"`. URL includes `/photo-import` and heading `AI photo import` is visible. Run `$VERIFY drive click --role tab --name Stash` to return.
+- **Open stash.** Run `$VERIFY drive goto --path /` then `$VERIFY drive click --role tab --name Stash --scope tab`. Heading `Stash`, progress section, and trade chips (`All`, `ISO`, `UFT`, `Flagged`) are visible; seed data shows at least one owned row or an empty-state with Browse catalog.
+- **Trade filter.** Run `$VERIFY drive click --role button --name ISO --exact --nth 1` so the Stash chip is used rather than the still-mounted Browse `ISO` chip. List narrows to ISO-flagged skus when seed includes them; otherwise `Your stash is empty` is acceptable if seed lacks ISO rows — note in proof.
+- **Photo import entry.** Run `$VERIFY drive click --role button --name "Import from photos"`. URL includes `/photo-import`. Stack heading is `Photo import` and body text includes `AI photo import`. Return with `$VERIFY drive goto --path /` then the Stash tab.
 - **Proof.** `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/mobile/stash-progress.png --full-page`.
 
 ## Gotchas

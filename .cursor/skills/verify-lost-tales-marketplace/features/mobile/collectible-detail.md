@@ -20,8 +20,8 @@ Preconditions:
 
 - Mobile stack healthy; signed in as `collector.one@example.com`.
 
-- **Open.** From Browse, run `$VERIFY drive click --role button --name "Elsecaller #01"`. Heading text includes `Elsecaller #01` and a finish row shows `DUN` or `FOIL` labels.
-- **Increment qty.** Run `$VERIFY drive click --role button --name "Increase quantity"`. Owned count in the stepper increases; returning to Browse shows a higher `Owned ×N` on that row after refresh.
+- **Open.** From Browse, run `$VERIFY drive click --role button --name "Open Elsecaller #01"`. The stack heading is `Collectible`, body text includes `Elsecaller #01`, and a finish row shows `DUN` or `FOIL` labels.
+- **Increment qty.** Run `$VERIFY drive click --role button --name "Increase quantity" --nth 0`. Owned count in the first finish stepper increases; returning to Browse shows a higher `Owned ×N` on that row.
 - **ISO toggle.** Run `$VERIFY drive click --role button --name ISO --nth 0`. ISO button uses primary styling when active; Stash trade filter `ISO` can list the sku after navigation.
 - **Proof.** Run `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/mobile/detail-qty.png --full-page` and `$VERIFY drive snapshot --path /tmp/lost-tales-verify/artifacts/mobile/detail-qty.aria.txt`.
 
