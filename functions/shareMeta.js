@@ -2,7 +2,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
-const admin = require("firebase-admin");
+const { getFirestore } = require("firebase-admin/firestore");
 const { onRequest } = require("firebase-functions/v2/https");
 
 const SITE_URL = "https://shardstash.web.app";
@@ -255,7 +255,7 @@ async function loadShareSnapshot(shareId) {
   if (!shareId || !SHARE_ID_PATTERN.test(shareId)) {
     return null;
   }
-  const db = admin.firestore();
+  const db = getFirestore();
   const snapshot = await db.collection("shares").doc(shareId).get();
   if (!snapshot.exists) {
     return null;

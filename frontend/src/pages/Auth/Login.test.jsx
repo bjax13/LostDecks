@@ -126,6 +126,25 @@ describe("Login (unit)", () => {
     expect(signUp).toHaveAttribute("href", "/auth/register?redirect=/matches");
   });
 
+  it("starts guest preview and lands on collection", async () => {
+    renderLogin();
+    await user.click(screen.getByRole("button", { name: "Preview as guest" }));
+    await waitFor(() => {
+      expect(screen.getByText("Collection page")).toBeInTheDocument();
+    });
+  });
+
+  it("returns a gated visitor to the original page after guest preview", async () => {
+    renderLogin({
+      pathname: "/auth/login",
+      state: { from: { pathname: "/account", search: "", hash: "" } },
+    });
+    await user.click(screen.getByRole("button", { name: "Preview as guest" }));
+    await waitFor(() => {
+      expect(screen.getByText("Account page")).toBeInTheDocument();
+    });
+  });
+
   it("shows error when provided", () => {
     mockError = new Error("Invalid credentials");
     renderLogin();

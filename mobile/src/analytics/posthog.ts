@@ -1,10 +1,15 @@
 import type { PostHogEventProperties } from "@posthog/core";
 import type { User } from "firebase/auth";
-import PostHog from "posthog-react-native";
+import PostHog, { useFeatureFlagEnabled } from "posthog-react-native";
 import { readAnalyticsItem, removeAnalyticsItem, writeAnalyticsItem } from "./analyticsStorage";
 
-const key = process.env.EXPO_PUBLIC_POSTHOG_KEY?.trim() ?? "";
 const host = process.env.EXPO_PUBLIC_POSTHOG_HOST?.trim() || "https://us.i.posthog.com";
+
+function getConfiguredPostHogKey(): string {
+  return process.env.EXPO_PUBLIC_POSTHOG_KEY?.trim() ?? "";
+}
+
+export const AI_PHOTO_IMPORT_FLAG = "ai-photo-import";
 
 const POSTHOG_UID_KEY = "shardstash.posthogUid";
 const RECENT_SIGNUP_KEY = "shardstash.recentSignup";
@@ -14,15 +19,16 @@ let client: PostHog | null = null;
 let initialized = false;
 
 export function isPostHogConfigured(): boolean {
-  return Boolean(key);
+  return Boolean(getConfiguredPostHogKey());
 }
 
 export function initPostHog(): void {
-  if (initialized || !key) {
+  const projectKey = getConfiguredPostHogKey();
+  if (initialized || !projectKey) {
     return;
   }
 
-  client = new PostHog(key, {
+  client = new PostHog(projectKey, {
     host,
     captureAppLifecycleEvents: false,
     persistence: "memory",
@@ -32,8 +38,50 @@ export function initPostHog(): void {
   initialized = true;
 }
 
-export function getPostHogClientForTests(): PostHog | null {
+export function getPostHogClient(): PostHog | null {
   return client;
+}
+
+/** @deprecated Use getPostHogClient */
+export function getPostHogClientForTests(): PostHog | null {
+  return getPostHogClient();
+}
+
+function readAiPhotoImportEnabledFromClient(posthogClient: PostHog | null): boolean {
+  if (!isPostHogConfigured() || !posthogClient) {
+    return true;
+  }
+  try {
+    return posthogClient.isFeatureEnabled(AI_PHOTO_IMPORT_FLAG, { defaultValue: true });
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * PostHog feature flag `ai-photo-import` is on by default; only an explicit false disables it.
+ * Unloaded or missing flags stay enabled via `defaultValue: true`.
+ */
+export function isAiPhotoImportEnabled(): boolean {
+  return readAiPhotoImportEnabledFromClient(client);
+}
+
+/**
+ * Same as {@link isAiPhotoImportEnabled} but re-renders when PostHog finishes loading flags.
+ */
+export function useAiPhotoImportEnabled(): boolean {
+  const posthogClient = getPostHogClient();
+  const enabledFromSdk = useFeatureFlagEnabled(
+    AI_PHOTO_IMPORT_FLAG,
+    true,
+    posthogClient ?? undefined,
+  );
+
+  if (!isPostHogConfigured() || !posthogClient) {
+    return true;
+  }
+
+  return enabledFromSdk;
 }
 
 export function captureEvent(name: string, properties: PostHogEventProperties = {}): void {

@@ -1,6 +1,7 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 const { assertSiteAdmin } = require("./adminCollections");
 
 const LIST_USERS_PAGE_SIZE = 1000;
@@ -60,7 +61,7 @@ function buildLastCollectionUpdateByOwner(collectionDocs) {
 }
 
 async function listAuthUsersWithMetadata() {
-  const auth = admin.auth();
+  const auth = getAuth();
   const users = [];
   let pageToken;
   do {
@@ -82,8 +83,7 @@ async function listAuthUsersWithMetadata() {
 }
 
 async function listCollectionUpdateDocs() {
-  const snapshot = await admin
-    .firestore()
+  const snapshot = await getFirestore()
     .collection("collections")
     .select("ownerUid", "updatedAt")
     .get();

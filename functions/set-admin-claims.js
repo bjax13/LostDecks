@@ -12,7 +12,8 @@
  * Signed-in admins must refresh their ID token (reload the app) before the claim applies.
  */
 
-const admin = require("firebase-admin");
+const { initializeApp, getApps } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
 const { ADMIN_EMAILS, planAdminClaimUpdates } = require("./admins");
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || "storydeck-16";
@@ -36,11 +37,11 @@ async function main() {
       : `Updating production Auth for project ${PROJECT_ID}.`,
   );
 
-  if (!admin.apps.length) {
-    admin.initializeApp({ projectId: PROJECT_ID });
+  if (!getApps().length) {
+    initializeApp({ projectId: PROJECT_ID });
   }
 
-  const auth = admin.auth();
+  const auth = getAuth();
   const users = await listAllUsers(auth);
   const { updates, missing } = planAdminClaimUpdates(users, ADMIN_EMAILS);
 

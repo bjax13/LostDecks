@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
@@ -24,6 +24,7 @@ vi.mock("./hooks/useApplyPendingPicks.js", () => ({
 describe("App (hook mocks)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.pushState({}, "", "/");
     mockUseAuthModal.mockReturnValue({ openAuthModal: vi.fn() });
     mockUseAuth.mockReturnValue({
       user: null,
@@ -122,7 +123,19 @@ describe("App (hook mocks)", () => {
   it("renders sign-in navigation for a signed-out user", () => {
     render(<App />);
     expect(screen.getByRole("link", { name: "ShardStash" })).toHaveAttribute("href", "/");
-    expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/auth/login");
+    const nav = within(screen.getByRole("navigation", { name: "Primary" }));
+    expect(nav.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/auth/login");
+    expect(screen.queryByRole("button", { name: "Quick sign in" })).not.toBeInTheDocument();
+    expect(nav.getByRole("button", { name: "Preview as guest" })).toBeInTheDocument();
+  });
+
+  it("starts a local guest preview from the nav without opening sign-in", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const nav = within(screen.getByRole("navigation", { name: "Primary" }));
+    await user.click(nav.getByRole("button", { name: "Preview as guest" }));
+    expect(screen.getByText("Hi, Guest")).toBeInTheDocument();
+    expect(nav.getByRole("button", { name: "End preview" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Quick sign in" })).not.toBeInTheDocument();
   });
 });

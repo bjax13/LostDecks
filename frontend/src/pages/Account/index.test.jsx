@@ -5,6 +5,7 @@ import { ACCOUNT_MATCHING_HELP, MATCH_KEEP_HELP } from "../../lib/matchHelpCopy.
 import { TestMemoryRouter } from "../../test/router.jsx";
 
 const mockUseAuth = vi.hoisted(() => vi.fn());
+const mockUseGuestPreview = vi.hoisted(() => vi.fn());
 const mockSubscribeUserPreferences = vi.hoisted(() => vi.fn());
 const mockUpdateUserPreferences = vi.hoisted(() => vi.fn());
 const mockHttpsCallable = vi.hoisted(() => vi.fn());
@@ -14,6 +15,10 @@ const mockLogout = vi.hoisted(() => vi.fn());
 
 vi.mock("../../contexts/AuthContext", () => ({
   useAuth: mockUseAuth,
+}));
+
+vi.mock("../../contexts/GuestPreviewContext.jsx", () => ({
+  useGuestPreview: mockUseGuestPreview,
 }));
 
 vi.mock("../../components/Auth/AuthGuard", () => ({
@@ -92,6 +97,7 @@ describe("AccountPage", () => {
     mockLogout.mockResolvedValue(undefined);
     mockDeleteMyAccount.mockResolvedValue({ data: { deleted: true } });
     mockHttpsCallable.mockReturnValue(mockDeleteMyAccount);
+    mockUseGuestPreview.mockReturnValue({ isGuestPreview: false });
     mockUseAuth.mockReturnValue({
       user: MOCK_USER,
       loading: false,
@@ -118,6 +124,15 @@ describe("AccountPage", () => {
     mockUseAuth.mockReturnValue({ user: null, loading: true });
     renderAccountPage();
     expect(screen.getByText("Loading account…")).toBeInTheDocument();
+  });
+
+  it("shows the guest account preview when preview is active", () => {
+    mockUseAuth.mockReturnValue({ user: null, loading: false });
+    mockUseGuestPreview.mockReturnValue({ isGuestPreview: true });
+    renderAccountPage();
+    expect(screen.getByRole("heading", { name: "Account Settings" })).toBeInTheDocument();
+    expect(screen.getByText("Guest")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /delete account/i })).not.toBeInTheDocument();
   });
 
   it("renders the page header and hint when authenticated", () => {

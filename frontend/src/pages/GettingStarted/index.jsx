@@ -194,6 +194,7 @@ export default function GettingStartedPage() {
   const urlBootstrappedRef = useRef(false);
   const pendingSaveRef = useRef(false);
   const chasmTrackedRef = useRef(false);
+  const initialStepTrackedRef = useRef(false);
   const collectionSeedPendingRef = useRef(false);
   const collectionHydratedRef = useRef(false);
   const hydratedEntriesKeyRef = useRef("");
@@ -454,6 +455,22 @@ export default function GettingStartedPage() {
     });
   }, [chasmFriendsShortcut]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: record landing step once per visit
+  useEffect(() => {
+    if (initialStepTrackedRef.current || chasmFriendsShortcut) return;
+    const collect = searchParams.get("collect");
+    if (VALID_COLLECT_PARAMS.has(collect)) {
+      // collect= URLs bootstrap to quick/manual and emit step via goToStep — skip false profile.
+      initialStepTrackedRef.current = true;
+      return;
+    }
+    initialStepTrackedRef.current = true;
+    captureEvent(GETTING_STARTED_STEP, {
+      step,
+      collectibleType: collectibleType ?? undefined,
+    });
+  }, []);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: pins=all lands on manual without beginManualReview
   useEffect(() => {
     if (!fullPinReview || chasmFriendsShortcut || fullPinReviewSeededRef.current) {
@@ -595,6 +612,7 @@ export default function GettingStartedPage() {
       pendingSaveRef.current = false;
       captureEvent(GETTING_STARTED_SAVED, {
         collectibleType,
+        flow: "manual_review",
         created: result?.created ?? 0,
         updated: result?.updated ?? 0,
         deleted: result?.deleted ?? 0,
@@ -643,19 +661,27 @@ export default function GettingStartedPage() {
     setError(null);
     try {
       const rows = mergePickRows(pickQuantities, entries);
-      if (rows.length > 0) {
-        await applyBulkCollectionUpdate({
-          ownerUid: user.uid,
-          rows,
-          existingEntries: entries,
-          allowPins: true,
-        });
-      }
+      const bulkResult =
+        rows.length > 0
+          ? await applyBulkCollectionUpdate({
+              ownerUid: user.uid,
+              rows,
+              existingEntries: entries,
+              allowPins: true,
+            })
+          : null;
       captureQrPicksSaved({
         user,
         quantities: pickQuantities,
         rowsWritten: rows.length,
         source,
+      });
+      captureEvent(GETTING_STARTED_SAVED, {
+        collectibleType: COLLECTIBLE_TYPE_PINS,
+        flow: "quick_pins",
+        created: bulkResult?.created ?? 0,
+        updated: bulkResult?.updated ?? 0,
+        deleted: bulkResult?.deleted ?? 0,
       });
       navigate("/matches?welcome=1");
     } catch (saveError) {
@@ -845,11 +871,18 @@ export default function GettingStartedPage() {
               </div>
             ) : null}
 
+            {!canContinueProfile ? (
+              <p className="getting-started__step-hint" id="getting-started-profile-hint">
+                Choose what you collect and how you want to start. You can save an empty collection
+                and refine it anytime.
+              </p>
+            ) : null}
             <div className="getting-started__actions">
               <button
                 type="button"
                 className="getting-started__button is-primary"
                 disabled={!canContinueProfile}
+                aria-describedby={!canContinueProfile ? "getting-started-profile-hint" : undefined}
                 onClick={beginProfile}
               >
                 Continue
@@ -865,6 +898,10 @@ export default function GettingStartedPage() {
                 <span>Step 2</span>
                 <h2>{reviewHeading}</h2>
                 <p>{reviewIntro}</p>
+                <p className="getting-started__review-save-hint">
+                  Mark what you own with All, Some, or None—or leave groups as None and save anyway.
+                  Use the pinned bar below when you are ready.
+                </p>
               </div>
             )}
             {user && collectionLoading ? (

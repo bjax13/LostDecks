@@ -1,17 +1,20 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SITE_NAME } from "../../brand.js";
 import SocialLoginButtons from "../../components/Auth/SocialLoginButtons";
 import { useAuth } from "../../contexts/AuthContext";
+import { useGuestPreview } from "../../contexts/GuestPreviewContext.jsx";
 import { getAuthErrorMessage } from "../../lib/authErrorMessage";
-import { usePostAuthRedirect } from "../../lib/postAuthRedirect";
+import { resolvePostAuthPath, usePostAuthRedirect } from "../../lib/postAuthRedirect";
 
 function Login() {
   const { login, error, clearError } = useAuth();
+  const { startGuestPreview } = useGuestPreview();
   const [formState, setFormState] = useState({ email: "", password: "" });
   const [submitting, setSubmitting] = useState(false);
   const redirectAfterAuth = usePostAuthRedirect();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -30,6 +33,11 @@ function Login() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleGuestPreview = () => {
+    startGuestPreview();
+    navigate(resolvePostAuthPath(location, "/collections"), { replace: true });
   };
 
   return (
@@ -70,6 +78,12 @@ function Login() {
         </Link>
       </div>
       <SocialLoginButtons onSuccess={redirectAfterAuth} />
+      <p className="auth-page__guest">
+        <button type="button" onClick={handleGuestPreview}>
+          Preview as guest
+        </button>
+        <span>Look around Collection, Matches, and Account without creating an account.</span>
+      </p>
     </section>
   );
 }

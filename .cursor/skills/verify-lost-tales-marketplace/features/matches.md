@@ -4,7 +4,7 @@ Matches shows reciprocal extras between collectors, grouped as a person card wit
 
 ## Sub-features
 
-- `matches-gate` redirects signed-out visitors to login.
+- `matches-gate` redirects signed-out visitors to login unless guest preview is active.
 - `matches-seeded` lists Collector Two as a counterparty for Collector One.
 - `matches-empty` shows `No reciprocal matches yet` when the signed-in user has no matches.
 - `matches-opt-out` honors Account `Include me in Matches` and shows matching-disabled copy.

@@ -1,6 +1,7 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { callerIsSiteAdmin } = require("./admins");
 const { buildUserSkuTotals, laneForSkuId, resolvePublicDisplayName } = require("./matches");
@@ -74,7 +75,7 @@ function buildAdminUserRows(authUsers, collectionDocs) {
 }
 
 async function listAuthUsers() {
-  const auth = admin.auth();
+  const auth = getAuth();
   const users = [];
   let pageToken;
   do {
@@ -92,8 +93,7 @@ async function listAuthUsers() {
 }
 
 async function listCollectionDocs() {
-  const snapshot = await admin
-    .firestore()
+  const snapshot = await getFirestore()
     .collection("collections")
     .select("ownerUid", "skuId", "quantity")
     .get();

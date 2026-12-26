@@ -1,6 +1,7 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const { getAuth } = require("firebase-admin/auth");
+const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 
 function uidOrEmpty(value) {
@@ -46,7 +47,7 @@ async function tombstoneUserOwnedShares(db, uid) {
     }
 
     const batch = db.batch();
-    const now = admin.firestore.FieldValue.serverTimestamp();
+    const now = FieldValue.serverTimestamp();
     for (const docSnap of snapshot.docs) {
       batch.set(docSnap.ref, {
         revokedAt: now,
@@ -71,13 +72,13 @@ async function deleteMyAccountHandler(request) {
     throw new HttpsError("invalid-argument", "Confirmation required.");
   }
 
-  const db = admin.firestore();
+  const db = getFirestore();
   await deleteQueryInBatches(db.collection("collections").where("ownerUid", "==", uid));
   await tombstoneUserOwnedShares(db, uid);
   const preferencesRef = db.collection("userPreferences").doc(uid);
   await preferencesRef.delete();
   await db.collection("rateLimits").doc(uid).delete(); // harmless if missing
-  await admin.auth().deleteUser(uid);
+  await getAuth().deleteUser(uid);
   return { deleted: true };
 }
 

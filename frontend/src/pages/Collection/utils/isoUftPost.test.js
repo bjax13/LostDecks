@@ -336,6 +336,9 @@ describe("isoUftPost", () => {
     expect(buildShareUrl({ shareId: "abc123XYZ999", campaign: "iso_uft" })).toBe(
       "https://shardstash.web.app/t/abc123XYZ999?utm_source=share&utm_medium=iso_uft&utm_campaign=iso_uft",
     );
+    expect(buildShareUrl({ shareId: "abc123", campaign: "trade_list", medium: "trade_list" })).toBe(
+      "https://shardstash.web.app/t/abc123?utm_source=share&utm_medium=trade_list&utm_campaign=trade_list",
+    );
   });
 
   it("maps story codes to shorthand prefixes", () => {

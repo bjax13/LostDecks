@@ -99,7 +99,7 @@ Locator flags (Playwright accessible names, not CSS or coordinates):
 
 Stable handles from this repo:
 
-**Web** primary nav (`aria-label="Primary"`): brand link `ShardStash`; links `Home`, `Collectibles`, `Collection`, `Matches`, `Account`; signed-out `Sign in`; signed-in `Sign out` and `Hi, <name>`.
+**Web** primary nav (`aria-label="Primary"`): brand link `ShardStash`; links `Home`, `Collectibles`, `Collection`, `Matches`, `Account`; signed-out `Sign in` and `Preview as guest`; guest preview `Hi, Guest`, `Sign in`, and `End preview`; signed-in `Sign out` and `Hi, <name>`.
 
 **Mobile** tab bar (`--scope tab`, role `tab`): `Browse`, `Stash`, `Matches`, `Account`. Login screen heading `Sign in`; fields `Email` / `Password` placeholders; button `Sign in`. Account → `Sign out`.
 
@@ -108,7 +108,7 @@ Stable handles from this repo:
 - A catalog tile heading expands the tile. Inside the expanded body, the id link's accessible name is the collectible id (`LT24-ELS-01`). A separate always-visible `details ›` link is named `View details for <title>` (`View details for Elsecaller #01`). Pass `--exact` when one title is a prefix of another (`M-Bot` also matches `M-Bot Drone`). Table view is a region named `Collectibles table`.
 - Getting Started profile choices and Account match toggles are radios or checkboxes inside a label. `click` activates that label.
 - Login h1: `Sign in to ShardStash`; Register h1: `Create your ShardStash account`
-- Collection h1: `Your Collection` (auth-gated; unauthenticated visitors land on `/auth/login`)
+- Collection h1: `Your Collection` (auth-gated; unauthenticated visitors land on `/auth/login` unless guest preview is active)
 - Matches h1: `Matches`; Account h1: `Account Settings`
 
 Read `features/README.md` and the matching feature file before driving. A proof that uses one convenient entry point is incomplete when the map lists others.
