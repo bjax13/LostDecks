@@ -35,14 +35,14 @@ Start emulators, the UI dev server (Vite or Expo Web), wipe-and-seed emulator us
 
 ```bash
 $VERIFY launch                    # web SPA
-$VERIFY launch --surface mobile   # Expo Web (mobile/); uses npx firebase-tools@15 + Java 21+
+$VERIFY launch --surface mobile   # Expo Web (mobile/); emulators use npx firebase-tools@15
 ```
 
 Ready when stdout includes `ok=true` and the reported `url`. `launch` writes `/tmp/lost-tales-verify/run.json` with the PIDs it started.
 
 Web launch injects emulator Firebase config through the Vite process environment (`VITE_USE_EMULATORS=true` plus placeholder `VITE_FIREBASE_*`). It does not create or overwrite `frontend/.env`.
 
-Mobile launch injects `EXPO_PUBLIC_*` emulator placeholders into the Expo process (no `mobile/.env` write), runs `mobile/scripts/seed-emulator-share.mjs` after seed wipe for public-trade-list proofs (`shares/mobilescreens`), and sizes the Playwright driver to 390×844.
+Launch starts emulators with `npx --yes firebase-tools@15` so a global `firebase-tools@16+` install (Java 25+) does not block the stack. Mobile launch injects `EXPO_PUBLIC_*` emulator placeholders into the Expo process (no `mobile/.env` write), runs the skill helper `scripts/seed-emulator-share.mjs` after seed wipe for public-trade-list proofs (`shares/mobilescreens`), and sizes the Playwright driver to 390×844. The helper uses the modular Firebase Admin API; do not call the product `mobile/scripts/seed-emulator-share.mjs` from launch.
 
 Seeded email/password (from `functions/seed.local.example.json`, unless a gitignored `functions/seed.local.json` exists):
 
@@ -101,7 +101,7 @@ Stable handles from this repo:
 
 **Web** primary nav (`aria-label="Primary"`): brand link `ShardStash`; links `Home`, `Collectibles`, `Collection`, `Matches`, `Account`; signed-out `Sign in` and `Preview as guest`; guest preview `Hi, Guest`, `Sign in`, and `End preview`; signed-in `Sign out` and `Hi, <name>`.
 
-**Mobile** tab bar (`--scope tab`, role `tab`): `Browse`, `Stash`, `Matches`, `Account`. Login screen heading `Sign in`; fields `Email` / `Password` placeholders; button `Sign in`. Account → `Sign out`.
+**Mobile** tab bar (`--scope tab`, role `tab`): accessible names include icon glyphs plus `Browse`, `Stash`, `Matches`, `Account` (`--name Browse` still matches). Login screen heading `Sign in`; fields `Email` / `Password` placeholders; button `Sign in`. Account → `Sign out`. Collectible rows are buttons named `Open <displayName>`. Stack screens hide the tab bar; `goto --path /` before tab clicks.
 
 - Home h1: `Track your collectibles in one place.`
 - Collectibles h1: `Collectibles`; search label `Search`; filters `Category`, `Sub Category`, `Rarity` (`Rarity` is absent when Category is `Pins`); buttons `Grid view`, `Table view`, `Reset filters`
@@ -146,15 +146,16 @@ Auth/Firestore/Functions/UI/Vite ports are the repo defaults and cannot host two
 
 ## Helpers
 
-| Command                                  | What it does                                                                           |
-| ---------------------------------------- | -------------------------------------------------------------------------------------- |
-| `$VERIFY launch [--surface web\|mobile]` | Install deps, Chromium, emulators + UI + driver, seed (mobile also seeds public share) |
-| `$VERIFY doctor`                         | Read-only health check; exit 1 when the instance is not worth driving                  |
-| `$VERIFY seed`                           | Re-run `functions/seed-local.js --wipe`                                                |
-| `$VERIFY drive …`                        | One Playwright action against the live UI                                              |
-| `$VERIFY cleanup`                        | Stop PIDs from `run.json`; keep artifacts                                              |
+| Command                                                                             | What it does                                                                                                                                       |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `$VERIFY launch [--surface web\|mobile]`                                            | Install deps, Chromium, emulators (`firebase-tools@15`) + UI + driver, seed (mobile also seeds public share via `scripts/seed-emulator-share.mjs`) |
+| `node .cursor/skills/verify-lost-tales-marketplace/scripts/seed-emulator-share.mjs` | Write `shares/mobilescreens` after emulators and seed users exist                                                                                  |
+| `$VERIFY doctor`                                                                    | Read-only health check; exit 1 when the instance is not worth driving                                                                              |
+| `$VERIFY seed`                                                                      | Re-run `functions/seed-local.js --wipe`                                                                                                            |
+| `$VERIFY drive …`                                                                   | One Playwright action against the live UI                                                                                                          |
+| `$VERIFY cleanup`                                                                   | Stop PIDs from `run.json`; keep artifacts                                                                                                          |
 
-Scripts live in `.cursor/skills/verify-lost-tales-marketplace/scripts/` and are executable. `driver-server.mjs` is started by `launch`; do not run it directly.
+Scripts live in `.cursor/skills/verify-lost-tales-marketplace/scripts/` and are executable. `driver-server.mjs` is started by `launch`; do not run it directly. `seed-emulator-share.mjs` is invoked by mobile `launch`; run it directly only to restore `shares/mobilescreens` on an already-seeded emulator.
 
 ## Feature map
 
