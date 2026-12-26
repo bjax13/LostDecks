@@ -20,11 +20,11 @@ Preconditions:
 
 - Signed in as `collector.one@example.com`; mobile launch ran `seed-emulator-share.mjs` (public share id `mobilescreens`).
 
-- **Session card.** Run `$VERIFY drive click --role tab --name Account`. Email `collector.one@example.com` is visible; display name field placeholder `Display name`.
+- **Session card.** Run `$VERIFY drive goto --path /` then `$VERIFY drive click --role tab --name Account --scope tab`. Heading `Account` is visible; display name field placeholder `Display name`. Email `collector.one@example.com` appears in Session and again under contact sharing.
 - **Display name.** Run `$VERIFY drive fill --placeholder "Display name" --value "Collector One Verified"`, `$VERIFY drive click --role button --name "Save display name"`. Name persists after tab switch away and back.
 - **Public trade list.** Section label `Public trade list` shows URL containing `/t/mobilescreens`; run `$VERIFY drive click --role button --name "Copy link"` and expect status text `Link copied` or clipboard success without error banner.
 - **Open in app.** Run `$VERIFY drive click --role button --name "Open in app"`. Path `/t/mobilescreens` loads public lists (see public-trade-list feature).
-- **Feedback.** Run `$VERIFY drive click --role tab --name Account`, `$VERIFY drive click --role button --name "Send feedback"`. Modal shows contact fields; dismiss to continue.
+- **Feedback.** Run `$VERIFY drive click --role tab --name Account --scope tab`, `$VERIFY drive click --role button --name "Send feedback"`. Dialog copy includes `Send site feedback` plus email and Discord contacts; dismiss with `Close`.
 - **Proof.** `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/mobile/account-share.png --full-page`.
 
 ## Gotchas
