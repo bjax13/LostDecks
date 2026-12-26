@@ -6,6 +6,7 @@ const { spawnSync } = require("node:child_process");
 
 const ROOT = path.resolve(__dirname, "..");
 const MANIFEST = path.join(ROOT, "scripts/data/pin-photo-import-manifest.json");
+const FIXTURE_MANIFEST = path.join(ROOT, "scripts/fixtures/pin-import/test-manifest.json");
 
 test("pin photo import manifest is valid JSON with unique pin ids", () => {
   const manifest = JSON.parse(fs.readFileSync(MANIFEST, "utf8"));
@@ -27,7 +28,7 @@ test("import-pin-photos.js --dry-run accepts manifest", () => {
     [
       path.join(ROOT, "scripts/import-pin-photos.js"),
       "--manifest",
-      MANIFEST,
+      FIXTURE_MANIFEST,
       "--dry-run",
       "--no-generate-catalog",
     ],

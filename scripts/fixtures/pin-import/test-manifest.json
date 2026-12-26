@@ -1,0 +1,12 @@
+{
+  "sourceBase": "scripts/fixtures/pin-import",
+  "grids": [
+    {
+      "source": "sample-strip.jpg",
+      "sourceLabel": "fixture strip",
+      "region": { "x0": 0, "y0": 0, "x1": 1, "y1": 1 },
+      "padFrac": 0.05,
+      "pinIds": ["PIN-CF-01", "PIN-CF-02"]
+    }
+  ]
+}
