@@ -9,6 +9,7 @@ import { useOwnedVsWantedReport } from "./useOwnedVsWantedReport";
  * @param {Array<{ skuId: string; count: number }>} props.rows
  * @param {Set<string>} props.overlapSet
  * @param {(skuId: string) => string} props.displayNameForSku
+ * @param {string} props.caption
  */
 function RankedSkuTable({ rows, overlapSet, displayNameForSku, caption }) {
   if (rows.length === 0) {

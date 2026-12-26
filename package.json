@@ -17,6 +17,8 @@
     "build:frontend:production": "cross-env VITE_USE_EMULATORS=false npm run build --prefix frontend",
     "generate:pins-catalog": "node scripts/generate-pins-catalog.js",
     "check:production:posthog": "node scripts/check-production-posthog.js",
+    "check:secrets-hygiene": "node scripts/check-repo-secrets-hygiene.js",
+    "check:firebase-tools-pin": "node scripts/check-firebase-tools-pin.js",
     "test:scripts": "node --test scripts/*.test.js",
     "test:rules": "npx --yes firebase-tools@15 emulators:exec --only firestore --project storydeck-16 \"npm test --prefix firestore-tests\"",
     "sync:spa-shell": "node scripts/sync-spa-shell.js",
@@ -27,10 +29,10 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.4.16",
+    "@biomejs/biome": "2.6.11",
     "cross-env": "^10.1.0",
     "husky": "9.1.7",
-    "lint-staged": "17.0.5"
+    "lint-staged": "17.7.0"
   },
   "lint-staged": {
     "*": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true"

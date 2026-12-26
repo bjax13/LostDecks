@@ -260,11 +260,44 @@
   line-height: 1.45;
 }
 
+.getting-started__footer-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  margin-top: 1.5rem;
+  padding: 0.85rem 0 0.35rem;
+  background: linear-gradient(
+    180deg,
+    rgba(13, 10, 26, 0) 0%,
+    rgba(13, 10, 26, 0.92) 28%,
+    rgba(13, 10, 26, 0.98) 100%
+  );
+  border-top: 1px solid rgba(138, 43, 226, 0.22);
+}
+
+.getting-started__footer-bar .getting-started__actions {
+  margin-top: 0;
+}
+
 .getting-started__actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.75rem;
   margin-top: 1.5rem;
+}
+
+.getting-started__step-hint {
+  margin: 0.75rem 0 0;
+  color: rgba(224, 224, 224, 0.72);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.getting-started__review-save-hint {
+  margin: 0 0 1rem;
+  color: rgba(224, 224, 224, 0.78);
+  font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 .getting-started__actions.is-split {

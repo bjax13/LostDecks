@@ -109,6 +109,12 @@ stale.
 
 Adding a pin photo (file names, rights, the version map, and catalog regen) is documented in [`frontend/public/pin-images/README.md`](frontend/public/pin-images/README.md).
 
+### MCP bot PoC (optional)
+
+`mcp-shardstash/` is a side PoC MCP server for Grok/Cursor bot access (catalog
+search + stub/emulator collection & matches). It does not affect Hosting or the
+launch-prep stack. See `mcp-shardstash/README.md`.
+
 ### Planning docs
 
 See `docs/plan.md` for a high-level plan of the pages and features considered

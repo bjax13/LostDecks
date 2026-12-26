@@ -15,6 +15,7 @@ function normalizeQuantities(raw) {
   if (!isPlainObject(raw)) {
     return null;
   }
+  /** @type {Record<string, number>} */
   const quantities = {};
   for (const [skuId, value] of Object.entries(raw)) {
     if (typeof skuId !== "string" || !skuId.trim()) {

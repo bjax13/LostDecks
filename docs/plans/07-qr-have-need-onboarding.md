@@ -3,13 +3,16 @@
 **Branch:** `growth/qr-have-need-onboarding` · **PR title:** `QR onboarding: quick have/need picker, picks survive sign-up, land on Matches`
 
 ## Goal
+
 One QR code on a sign/flyer (first target: Dragonsteel Nexus, Dec 3–5 2026, Salt Palace) opens a one-screen picker; new users mark which ChasmFriends pins they **Need / Have / Have spares**, sign up, and land on `/matches` with their picks already saved — no re-entry, no second Save click.
 
 ## Why
+
 Today a scanner lands on `/getting-started`, must answer step 1, review groups, hits a sign-in modal on Save, then must click Save **again**; anything chosen before signing in is page state only. Matches only pairs users who each have **spares** (quantity above keep count) the other needs, so asking about spares is essential.
 Pins ship to backers ~Q1 2027 (BackerKit add-on, per earlier research), so at Nexus most people trade **cards**: support `collect=cards` too (routes into the existing card review, see step 3).
 
 ## Current state (37e07e0)
+
 - Route `/getting-started` → `frontend/src/pages/GettingStarted/index.jsx`. Step state `"profile" | "manual" | "spreadsheet"`; `collectibleType` from `COLLECTIBLE_TYPE_PINS/CARDS/BOTH` (`gettingStartedCatalog.js`). Choosing pins forces `profile = "manual"`. No URL params are read.
 - `handleSave`: if `!user` → `openAuthModal({ reason: "getting-started-save" })` and returns. Otherwise `applyBulkCollectionUpdate({ ownerUid, rows: buildCollectionRows(...), existingEntries: entries, allowPins: includesPins(collectibleType) })` then `navigate("/collections", { state: { onboardingComplete: true } })`.
 - `applyBulkCollectionUpdate` (`pages/Collection/utils/bulkImport.js`): a row with quantity **0 deletes** existing docs for that SKU; >0 sets the quantity (overwrites, not adds).
@@ -20,6 +23,7 @@ Pins ship to backers ~Q1 2027 (BackerKit add-on, per earlier research), so at Ne
 - `pages/Matches/index.jsx` empty state: "No reciprocal matches yet — Collect copies above what you keep, then check back as more collectors join."
 
 ## Changes
+
 1. **Pin names** – `chasmfriends-pins.json`: "Shreadad" → "Shredhead", "Burp Slurper" → "Burpslurper" (SKU ids unchanged, so no data migration). Update `gettingStartedCatalog.js` comment (line ~143) and tests: `gettingStartedCatalog.test.js`, `GettingStarted/index.test.jsx` (~line 867), `collectionBackupCsv.test.js`. ⚠ Bryan: confirm spelling on the official Dragonsteel listing before merge.
 2. **Pending picks store** – new `frontend/src/lib/pendingPicks.js` (+ test):
    - Key `pendingPinPicks`; value `{ version: 1, savedAt: Date.now(), source: { utm_source, utm_campaign }, quantities: { [skuId]: number } }`.
@@ -38,21 +42,26 @@ Pins ship to backers ~Q1 2027 (BackerKit add-on, per earlier research), so at Ne
 9. **Match lanes** – no write needed (pins default true). Do **not** flip a returning user's explicit `matchLanes.pins === false`; instead show a notice on Matches "Pin matching is off in Account".
 
 ## Manual steps for Bryan
+
 - Generate the QR (any generator) for `https://shardstash.web.app/getting-started?collect=pins&utm_source=qr&utm_medium=print&utm_campaign=nexus-2026` (and a `collect=cards` variant if desired). Test-scan on iOS + Android before printing.
 - Confirm pin spellings (step 1).
 
 ## Tests / verification
+
 Unit tests for `pendingPicks.js`, `QuickPinPicker`, the hook, AuthModal context, Login/Register links. E2E (signed-out only, CI has no Firebase): `/getting-started?collect=pins` shows the picker heading and 5 tiles; clicking "Find my trades" opens the Create Account modal. Emulator manual run: scan URL → pick → sign up (email and Google) → land on `/matches?welcome=1`, collection has the picks; repeat as existing user with higher quantities → nothing decreases.
 `npm run check`, `cd frontend && npm run test:coverage && npm run test:e2e`.
 
 ## Done criteria
+
 URL skips step 1; picks survive sign-up and auto-save exactly once; quantities never decrease on merge; user lands on Matches with welcome copy; normal getting-started no longer needs a second Save.
 
 ## Open questions (Bryan)
+
 1. QR placement and per-event codes (one `utm_campaign` per sign/table?).
 2. Do people need a "Don't care" option, or is untouched = Need OK?
 3. Make Google the one-tap default on the sign-up modal for this flow?
 4. Teaser before sign-up ("3 collectors have spares you need") needs a public function — v2?
 
 ## Out of scope
+
 Card quick-picker tiles (215 cards — reuse existing review), public teaser counts, Matches algorithm changes.

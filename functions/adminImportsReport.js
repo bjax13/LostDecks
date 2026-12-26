@@ -1,6 +1,6 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const { getFirestore } = require("firebase-admin/firestore");
 const { HttpsError } = require("firebase-functions/v2/https");
 const { assertSiteAdmin } = require("./adminCollections");
 const {
@@ -14,7 +14,7 @@ const { USAGE_DOC_FETCH_LIMIT, buildAdminImportsReport } = require("./buildAdmin
 async function getAdminImportsReportHandler(request, deps = {}) {
   assertSiteAdmin(request);
 
-  const db = deps.db || admin.firestore();
+  const db = deps.db || getFirestore();
   const nowMs = typeof deps.nowMs === "number" ? deps.nowMs : Date.now();
 
   const [caps, configSnap, globalSnap, usageSnap, usageCountSnap] = await Promise.all([

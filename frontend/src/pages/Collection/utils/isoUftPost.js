@@ -545,10 +545,24 @@ function discordBulletsForMode(mode) {
   return bullets;
 }
 
+/**
+ * @typedef {{
+ *   kind: "heading" | "modeHeader" | "bullet" | "spacer" | "footer",
+ *   text?: string,
+ *   modeId?: string,
+ * }} DiscordPostSegment
+ */
+
+/**
+ * @param {object[]} modes
+ * @param {{ footerUrl?: string | null, heading?: string }} [options]
+ * @returns {DiscordPostSegment[]}
+ */
 function buildDiscordPostSegments(
   modes,
   { footerUrl = null, heading = DEFAULT_DISCORD_HEADING } = {},
 ) {
+  /** @type {DiscordPostSegment[]} */
   const segments = [{ kind: "heading", text: `## ${heading}` }];
 
   for (const mode of modes) {

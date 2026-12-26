@@ -126,7 +126,7 @@ test("normalizeExtractionItems filters invalid rows", () => {
 describe("analyzeCollectionPhotosHandler", () => {
   test("requires auth", async () => {
     await assert.rejects(
-      () => analyzeCollectionPhotosHandler({ auth: null, data: {} }, { firestore: () => ({}) }),
+      () => analyzeCollectionPhotosHandler({ auth: null, data: {} }, { db: {} }),
       (err) => err instanceof HttpsError && err.code === "unauthenticated",
     );
   });
@@ -173,17 +173,13 @@ describe("analyzeCollectionPhotosHandler", () => {
       };
     };
 
-    const admin = {
-      firestore: () => db,
-    };
-
     const response = await analyzeCollectionPhotosHandler(
       {
         auth: { uid: "user-1" },
         data: { images: [{ mimeType: "image/png", dataBase64: tinyPng }] },
         app: {},
       },
-      admin,
+      { db },
     );
 
     assert.equal(response.extractions.length, 1);

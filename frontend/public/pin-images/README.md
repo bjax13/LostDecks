@@ -12,11 +12,11 @@ The pin id is the catalog id, for example `PIN-CF-01`. It must match `PIN-` + a 
 
 Ship all three files before turning a photo on. A positive version makes the app request files. If the chosen file fails to load, that slot drops back to the tint after the failed request.
 
-| File | Requested by |
-| --- | --- |
-| `{PIN-ID}-96.webp` | Small slots: `src`, and the `1x` candidate |
+| File                | Requested by                                                                |
+| ------------------- | --------------------------------------------------------------------------- |
+| `{PIN-ID}-96.webp`  | Small slots: `src`, and the `1x` candidate                                  |
 | `{PIN-ID}-320.webp` | Small slots: the `2x` candidate. Detail page: `src`, and the `1x` candidate |
-| `{PIN-ID}-800.webp` | Detail page: the `2x` candidate. Lightbox: the only `src` |
+| `{PIN-ID}-800.webp` | Detail page: the `2x` candidate. Lightbox: the only `src`                   |
 
 Small slots use `srcset` of `96 1x, 320 2x`, `loading="lazy"`, and `decoding="async"`. Those variants are:
 

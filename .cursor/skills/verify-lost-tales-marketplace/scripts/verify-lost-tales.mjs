@@ -45,6 +45,7 @@ const artifactsDir = process.env.VERIFY_ARTIFACTS_DIR || path.join(runDir, "arti
 
 const PORTS = {
   frontend: 5173,
+  mobile: 8081,
   auth: 9099,
   firestore: 8080,
   functions: 5001,
@@ -52,7 +53,11 @@ const PORTS = {
   driver: 17331,
 };
 
-const BASE_URL = `http://127.0.0.1:${PORTS.frontend}`;
+function baseUrlForSurface(surface) {
+  const port = surface === "mobile" ? PORTS.mobile : PORTS.frontend;
+  return `http://127.0.0.1:${port}`;
+}
+
 const DRIVER_URL = `http://127.0.0.1:${PORTS.driver}`;
 
 const VITE_ENV = {
@@ -72,6 +77,23 @@ const VITE_ENV = {
   VITE_POSTHOG_KEY: "",
 };
 
+const EXPO_ENV = {
+  EXPO_PUBLIC_USE_EMULATORS: "true",
+  EXPO_PUBLIC_FIREBASE_API_KEY: "verify-placeholder",
+  EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: "localhost",
+  EXPO_PUBLIC_FIREBASE_PROJECT_ID: "storydeck-16",
+  EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET: "storydeck-16.appspot.com",
+  EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "0",
+  EXPO_PUBLIC_FIREBASE_APP_ID: "1:0:web:verify",
+  EXPO_PUBLIC_FIREBASE_MEASUREMENT_ID: "G-VERIFY",
+  EXPO_PUBLIC_FIREBASE_AUTH_EMULATOR_URL: `http://127.0.0.1:${PORTS.auth}`,
+  EXPO_PUBLIC_FIRESTORE_EMULATOR_HOST: "127.0.0.1",
+  EXPO_PUBLIC_FIRESTORE_EMULATOR_PORT: String(PORTS.firestore),
+  EXPO_PUBLIC_FUNCTIONS_EMULATOR_HOST: "127.0.0.1",
+  EXPO_PUBLIC_FUNCTIONS_EMULATOR_PORT: String(PORTS.functions),
+  CI: "1",
+};
+
 const SEED_EMAIL = "collector.one@example.com";
 const SEED_PASSWORD = "replace-me-local-only";
 
@@ -79,7 +101,9 @@ function usage() {
   return `ShardStash verification harness
 
 Commands:
-  launch     Start Firebase emulators, Vite, seed data, and the Playwright driver
+  launch     Start Firebase emulators, UI (Vite or Expo Web), seed data, and the Playwright driver
+  launch --surface mobile   Expo Web at 390×844 on port ${PORTS.mobile} (firebase-tools@15 + Java 21)
+  launch --surface web      Default Vite SPA on port ${PORTS.frontend}
   doctor     Read-only health check of the instance this run started
   seed       Re-run functions/seed-local.js --wipe against the emulators
   drive      Send one user-facing action to the Playwright driver
@@ -283,11 +307,11 @@ function ensurePlaywrightBrowser() {
   }
 }
 
-function spawnLogged(command, args, logFile, extraEnv = {}) {
+function spawnLogged(command, args, logFile, extraEnv = {}, cwd = repoRoot) {
   ensureDir(path.dirname(logFile));
   const logFd = fs.openSync(logFile, "a");
   const child = spawn(command, args, {
-    cwd: repoRoot,
+    cwd,
     detached: true,
     stdio: ["ignore", logFd, logFd],
     env: { ...process.env, ...extraEnv },
@@ -297,10 +321,43 @@ function spawnLogged(command, args, logFile, extraEnv = {}) {
   return child;
 }
 
-function assertPortsFreeOrOurs(state) {
-  const owned = new Set([state?.emulatorPid, state?.frontendPid, state?.driverPid].filter(Boolean));
+function surfaceFromState(state) {
+  return state?.surface === "mobile" ? "mobile" : "web";
+}
+
+function uiPidFromState(state) {
+  if (!state) {
+    return null;
+  }
+  return surfaceFromState(state) === "mobile" ? state.mobilePid : state.frontendPid;
+}
+
+function parseLaunchSurface(argv) {
+  let surface = "web";
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === "--surface" && argv[i + 1]) {
+      surface = String(argv[i + 1]).toLowerCase();
+      i += 1;
+    }
+  }
+  if (surface !== "web" && surface !== "mobile") {
+    throw new Error(`Unknown launch surface "${surface}". Use web or mobile.`);
+  }
+  return surface;
+}
+
+function assertPortsFreeOrOurs(state, launchSurface = "web") {
+  const owned = new Set(
+    [state?.emulatorPid, state?.frontendPid, state?.mobilePid, state?.driverPid].filter(Boolean),
+  );
   for (const [name, port] of Object.entries(PORTS)) {
     if (name === "driver") {
+      continue;
+    }
+    if (name === "frontend" && launchSurface === "mobile") {
+      continue;
+    }
+    if (name === "mobile" && launchSurface === "web") {
       continue;
     }
     if (!portOpen(port)) {
@@ -320,9 +377,12 @@ function assertPortsFreeOrOurs(state) {
     if (state && pidAlive(state.frontendPid) && name === "frontend") {
       continue;
     }
+    if (state && pidAlive(state.mobilePid) && name === "mobile") {
+      continue;
+    }
     throw new Error(
       `Port ${port} (${name}) is already in use by pid ${pid ?? "unknown"}. ` +
-        "This stack cannot share Firebase emulator or Vite ports with another session. " +
+        "This stack cannot share Firebase emulator or UI ports with another session. " +
         "Stop that instance, or run cleanup if it is a leftover verification run.",
     );
   }
@@ -334,14 +394,34 @@ function printReport(report) {
   }
 }
 
-async function cmdLaunch() {
+function pageLooksReady(body, surface) {
+  const titled = body.includes("<title>ShardStash</title>") || body.includes("ShardStash");
+  if (!titled) {
+    return false;
+  }
+  if (surface === "mobile") {
+    return body.includes('id="root"') && body.includes("expo-router");
+  }
+  return body.includes("ShardStash");
+}
+
+async function cmdLaunch(launchArgv = []) {
+  const surface = parseLaunchSurface(launchArgv);
+  const baseUrl = baseUrlForSurface(surface);
+
   ensureDir(runDir);
   ensureDir(artifactsDir);
   const existing = readState();
-  if (existing && pidAlive(existing.frontendPid) && pidAlive(existing.emulatorPid)) {
-    await waitForHttp(BASE_URL, { timeoutMs: 10_000, okWhen: (r) => r.status === 200 });
+  const existingUiPid = uiPidFromState(existing);
+  if (
+    existing &&
+    surfaceFromState(existing) === surface &&
+    pidAlive(existingUiPid) &&
+    pidAlive(existing.emulatorPid)
+  ) {
+    await waitForHttp(baseUrl, { timeoutMs: 10_000, okWhen: (r) => r.status === 200 });
     if (!pidAlive(existing.driverPid) || !portOpen(PORTS.driver)) {
-      const driver = startDriver();
+      const driver = startDriver(baseUrl, surface);
       existing.driverPid = driver.pid;
       existing.updatedAt = new Date().toISOString();
       writeState(existing);
@@ -352,37 +432,45 @@ async function cmdLaunch() {
     printReport({
       ok: true,
       reused: true,
-      url: BASE_URL,
+      surface,
+      url: baseUrl,
       artifacts: artifactsDir,
       state: statePath,
     });
     return;
   }
 
-  assertPortsFreeOrOurs(existing);
+  assertPortsFreeOrOurs(existing, surface);
 
-  ensureNpmInstall(path.join(repoRoot, "frontend"));
   ensureNpmInstall(path.join(repoRoot, "functions"));
   ensurePlaywrightBrowser();
+  if (surface === "web") {
+    ensureNpmInstall(path.join(repoRoot, "frontend"));
+  } else {
+    ensureNpmInstall(path.join(repoRoot, "mobile"));
+  }
 
   const emulatorLog = path.join(runDir, "emulators.log");
-  const frontendLog = path.join(runDir, "frontend.log");
+  const uiLog = path.join(runDir, surface === "mobile" ? "mobile.log" : "frontend.log");
   fs.writeFileSync(emulatorLog, "");
-  fs.writeFileSync(frontendLog, "");
+  fs.writeFileSync(uiLog, "");
 
-  const emulator = spawnLogged(
-    "firebase",
-    ["emulators:start", "--project", "storydeck-16"],
-    emulatorLog,
-  );
+  const emulatorArgs =
+    surface === "mobile"
+      ? ["--yes", "firebase-tools@15", "emulators:start", "--project", "storydeck-16"]
+      : ["emulators:start", "--project", "storydeck-16"];
+  const emulatorCmd = surface === "mobile" ? "npx" : "firebase";
+  const emulator = spawnLogged(emulatorCmd, emulatorArgs, emulatorLog);
 
   const startedAt = new Date().toISOString();
   writeState({
     startedAt,
+    surface,
     emulatorPid: emulator.pid,
     frontendPid: null,
+    mobilePid: null,
     driverPid: null,
-    url: BASE_URL,
+    url: baseUrl,
     artifactsDir,
     projectId: "storydeck-16",
     useEmulators: true,
@@ -392,35 +480,54 @@ async function cmdLaunch() {
   await waitForHttp(`http://127.0.0.1:${PORTS.auth}`, { timeoutMs: 20_000 });
 
   runSeed();
+  if (surface === "mobile") {
+    runMobileShareSeed();
+  }
 
-  const frontend = spawnLogged(
-    npmCmd(),
-    [
-      "run",
-      "dev",
-      "--prefix",
-      "frontend",
-      "--",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(PORTS.frontend),
-      "--strictPort",
-    ],
-    frontendLog,
-    VITE_ENV,
-  );
+  let uiPid = null;
+  if (surface === "web") {
+    const frontend = spawnLogged(
+      npmCmd(),
+      [
+        "run",
+        "dev",
+        "--prefix",
+        "frontend",
+        "--",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        String(PORTS.frontend),
+        "--strictPort",
+      ],
+      uiLog,
+      VITE_ENV,
+    );
+    uiPid = frontend.pid;
+    const state = readState() || {};
+    state.frontendPid = uiPid;
+    writeState(state);
+  } else {
+    const mobile = spawnLogged(
+      "npx",
+      ["expo", "start", "--web", "--port", String(PORTS.mobile), "--localhost"],
+      uiLog,
+      EXPO_ENV,
+      path.join(repoRoot, "mobile"),
+    );
+    uiPid = mobile.pid;
+    const state = readState() || {};
+    state.mobilePid = uiPid;
+    writeState(state);
+  }
 
-  const state = readState() || {};
-  state.frontendPid = frontend.pid;
-  writeState(state);
-
-  await waitForHttp(BASE_URL, {
-    timeoutMs: 60_000,
-    okWhen: (r) => r.status === 200 && r.body.includes("ShardStash"),
+  await waitForHttp(baseUrl, {
+    timeoutMs: 120_000,
+    okWhen: (r) => r.status === 200 && pageLooksReady(r.body, surface),
   });
 
-  const driver = startDriver();
+  const driver = startDriver(baseUrl, surface);
+  const state = readState() || {};
   state.driverPid = driver.pid;
   state.updatedAt = new Date().toISOString();
   writeState(state);
@@ -430,9 +537,11 @@ async function cmdLaunch() {
   printReport({
     ok: true,
     reused: false,
-    url: BASE_URL,
+    surface,
+    url: baseUrl,
     emulatorPid: emulator.pid,
-    frontendPid: frontend.pid,
+    frontendPid: surface === "web" ? uiPid : "",
+    mobilePid: surface === "mobile" ? uiPid : "",
     driverPid: driver.pid,
     artifacts: artifactsDir,
     state: statePath,
@@ -440,13 +549,24 @@ async function cmdLaunch() {
   });
 }
 
-function startDriver() {
+function startDriver(baseUrl, surface) {
   const driverLog = path.join(runDir, "driver.log");
   fs.writeFileSync(driverLog, "");
-  return spawnLogged(process.execPath, [path.join(here, "driver-server.mjs")], driverLog, {
-    VERIFY_BASE_URL: BASE_URL,
+  const driverEnv = {
+    VERIFY_BASE_URL: baseUrl,
     VERIFY_DRIVER_PORT: String(PORTS.driver),
-  });
+    VERIFY_SURFACE: surface,
+  };
+  if (surface === "mobile") {
+    driverEnv.VERIFY_VIEWPORT_WIDTH = "390";
+    driverEnv.VERIFY_VIEWPORT_HEIGHT = "844";
+  }
+  return spawnLogged(
+    process.execPath,
+    [path.join(here, "driver-server.mjs")],
+    driverLog,
+    driverEnv,
+  );
 }
 
 async function waitForDriver(pid) {
@@ -494,6 +614,25 @@ function runSeed() {
   }
 }
 
+function runMobileShareSeed() {
+  const result = spawnSync(
+    process.execPath,
+    [path.join(repoRoot, "mobile/scripts/seed-emulator-share.mjs")],
+    {
+      cwd: repoRoot,
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        FIRESTORE_EMULATOR_HOST: `127.0.0.1:${PORTS.firestore}`,
+        FIREBASE_AUTH_EMULATOR_HOST: `127.0.0.1:${PORTS.auth}`,
+      },
+    },
+  );
+  if (result.status !== 0) {
+    throw new Error("mobile/scripts/seed-emulator-share.mjs failed");
+  }
+}
+
 async function cmdDoctor() {
   const state = readState();
   const problems = [];
@@ -501,15 +640,21 @@ async function cmdDoctor() {
     problems.push(`No run state at ${statePath}. Run launch first.`);
   }
 
+  const surface = surfaceFromState(state);
+  const baseUrl = state?.url || baseUrlForSurface(surface);
+  const uiPid = uiPidFromState(state);
+
   const emulatorAlive = Boolean(state && pidAlive(state.emulatorPid));
-  const frontendAlive = Boolean(state && pidAlive(state.frontendPid));
+  const uiAlive = Boolean(state && pidAlive(uiPid));
   const driverAlive = Boolean(state && pidAlive(state.driverPid));
 
   if (state && !emulatorAlive) {
     problems.push(`Emulator pid ${state.emulatorPid} is not running`);
   }
-  if (state && !frontendAlive) {
-    problems.push(`Frontend pid ${state.frontendPid} is not running`);
+  if (state && !uiAlive) {
+    problems.push(
+      `${surface === "mobile" ? "Expo Web" : "Frontend"} pid ${uiPid ?? "unknown"} is not running`,
+    );
   }
   if (state && !driverAlive) {
     problems.push(`Driver pid ${state.driverPid} is not running`);
@@ -518,17 +663,17 @@ async function cmdDoctor() {
   let frontendStatus = 0;
   let frontendTitle = "";
   try {
-    const page = await httpGet(BASE_URL);
+    const page = await httpGet(baseUrl);
     frontendStatus = page.status;
     frontendTitle = page.body.includes("ShardStash") ? "ShardStash" : "missing-title";
     if (page.status !== 200) {
-      problems.push(`Frontend HTTP ${page.status} at ${BASE_URL}`);
+      problems.push(`UI HTTP ${page.status} at ${baseUrl}`);
     }
-    if (!page.body.includes("ShardStash")) {
-      problems.push("Frontend HTML does not include title ShardStash");
+    if (!pageLooksReady(page.body, surface)) {
+      problems.push("UI HTML does not look like a ready ShardStash surface");
     }
   } catch (error) {
-    problems.push(`Frontend not reachable at ${BASE_URL}: ${error.message}`);
+    problems.push(`UI not reachable at ${baseUrl}: ${error.message}`);
   }
 
   let authStatus = 0;
@@ -552,15 +697,17 @@ async function cmdDoctor() {
 
   const report = {
     ok: problems.length === 0,
-    url: BASE_URL,
+    surface,
+    url: baseUrl,
     title: frontendTitle || (driverHealth?.title ?? ""),
     frontendStatus,
     authStatus,
     emulatorPid: state?.emulatorPid ?? "",
     frontendPid: state?.frontendPid ?? "",
+    mobilePid: state?.mobilePid ?? "",
     driverPid: state?.driverPid ?? "",
     emulatorAlive,
-    frontendAlive,
+    uiAlive,
     driverAlive,
     useEmulators: true,
     projectId: "storydeck-16",
@@ -611,11 +758,15 @@ async function cmdDrive(argv) {
   }
   const flags = parseFlags(argv.slice(1));
   const state = readState();
-  if (!state || !pidAlive(state.frontendPid)) {
+  const uiPid = uiPidFromState(state);
+  if (!state || !pidAlive(uiPid)) {
     throw new Error("No healthy launched instance. Run launch, then doctor.");
   }
   if (!pidAlive(state.driverPid) || !portOpen(PORTS.driver)) {
-    const driver = startDriver();
+    const driver = startDriver(
+      state.url || baseUrlForSurface(surfaceFromState(state)),
+      surfaceFromState(state),
+    );
     state.driverPid = driver.pid;
     writeState(state);
     await waitForDriver(driver.pid);
@@ -665,7 +816,7 @@ async function cmdCleanup() {
     printReport({ ok: true, cleaned: false, reason: "no-run-state", artifacts: artifactsDir });
     return;
   }
-  const pids = [state.driverPid, state.frontendPid, state.emulatorPid];
+  const pids = [state.driverPid, state.frontendPid, state.mobilePid, state.emulatorPid];
   for (const pid of pids) {
     stopPid(pid);
   }
@@ -692,7 +843,7 @@ const rest = process.argv.slice(3);
 
 try {
   if (command === "launch") {
-    await cmdLaunch();
+    await cmdLaunch(rest);
   } else if (command === "doctor") {
     await cmdDoctor();
   } else if (command === "seed") {

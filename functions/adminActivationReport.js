@@ -1,6 +1,7 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 const { assertSiteAdmin } = require("./adminCollections");
 const { normalizeQuantity } = require("./matches");
 
@@ -110,7 +111,7 @@ function buildActivationAccountRows(authUsers, collectionDocs) {
 }
 
 async function listAuthUsersWithMetadata() {
-  const auth = admin.auth();
+  const auth = getAuth();
   const users = [];
   let pageToken;
   do {
@@ -129,8 +130,7 @@ async function listAuthUsersWithMetadata() {
 }
 
 async function listCollectionDocsForActivation() {
-  const snapshot = await admin
-    .firestore()
+  const snapshot = await getFirestore()
     .collection("collections")
     .select("ownerUid", "quantity", "tradeFlag", "updatedAt")
     .get();

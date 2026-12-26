@@ -1,6 +1,7 @@
 import TradeFlagTag from "../../../components/TradeFlagTag.jsx";
 import { normalizeTradeFlag } from "../../../lib/tradeFlag.js";
 
+/** @param {{ finishes: string[], className?: string, empty?: import('react').ReactNode, tradeFlagByFinish?: Record<string, string> }} props */
 export default function FinishPills({
   finishes,
   className = "finish-list",

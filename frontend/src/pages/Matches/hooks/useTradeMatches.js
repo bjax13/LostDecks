@@ -226,7 +226,7 @@ function getRefreshAvailableInSeconds(cachedAtMs, nowMs) {
 
 /**
  * @param {string | null | undefined} userId Firebase uid when signed in; falsy disables fetching.
- * @param {{ pageSize?: number }} [options]
+ * @param {{ pageSize?: number, locationFilter?: string, ready?: boolean }} [options]
  */
 export function useTradeMatches(
   userId,

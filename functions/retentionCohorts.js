@@ -1,6 +1,7 @@
 "use strict";
 
-const admin = require("firebase-admin");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 const { assertSiteAdmin } = require("./adminCollections");
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -184,7 +185,7 @@ function computeRetentionCohorts(users, asOf = new Date()) {
 }
 
 async function listAuthUsersWithSignup() {
-  const auth = admin.auth();
+  const auth = getAuth();
   const users = [];
   let pageToken;
   do {
@@ -201,7 +202,7 @@ async function listAuthUsersWithSignup() {
 }
 
 async function listCollectionActivityByOwner(pageSize = COLLECTION_ACTIVITY_PAGE_SIZE) {
-  const db = admin.firestore();
+  const db = getFirestore();
   const activityByOwner = new Map();
   let lastDoc;
   while (true) {

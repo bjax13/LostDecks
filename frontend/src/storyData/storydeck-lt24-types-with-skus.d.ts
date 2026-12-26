@@ -9,26 +9,11 @@ export type Category = "story" | "herald" | "nonsense";
 
 // Herald names as a reusable type
 export type HeraldName =
-  | "Jezrien"
-  | "Nale"
-  | "Chanarach"
-  | "Vedel"
-  | "Paliah"
-  | "Shalash"
-  | "Kalak"
-  | "Talenel"
-  | "Ishar";
+  "Jezrien" | "Nale" | "Chanarach" | "Vedel" | "Paliah" | "Shalash" | "Kalak" | "Talenel" | "Ishar";
 
 // Nonsense variant names enum
 export type VariantName =
-  | "Dance"
-  | "Mouse"
-  | "Pirates"
-  | "Scadrial"
-  | "Sew"
-  | "Stolen"
-  | "Traded"
-  | "Whale";
+  "Dance" | "Mouse" | "Pirates" | "Scadrial" | "Sew" | "Stolen" | "Traded" | "Whale";
 
 // Story-specific nonsense card number ranges
 export type NonsenseCardNumbers = {

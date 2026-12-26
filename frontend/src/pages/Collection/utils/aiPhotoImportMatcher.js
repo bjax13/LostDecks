@@ -80,7 +80,8 @@ function lookupByPrintedId(printedId) {
  * @param {Record<string, unknown>} extraction
  */
 export function rankCatalogMatchesForExtraction(extraction) {
-  const printedMatch = lookupByPrintedId(extraction.printedId);
+  const printedId = typeof extraction.printedId === "string" ? extraction.printedId : null;
+  const printedMatch = lookupByPrintedId(printedId);
   if (printedMatch) {
     return [
       {

@@ -6,11 +6,11 @@ Nothing in this repo enables backups. Turn them on in Google Cloud / Firebase (B
 
 ## Retention (chosen)
 
-| Mechanism | Retention | Notes |
-|-----------|-----------|--------|
-| Point-in-time recovery (PITR) | **7 days** | Per-minute versions; small extra storage cost |
-| Daily scheduled backup | **14 days** | Recurrence `daily` |
-| Weekly scheduled backup | **13 weeks** | Recurrence `weekly`, day-of-week `SUN` |
+| Mechanism                     | Retention    | Notes                                         |
+| ----------------------------- | ------------ | --------------------------------------------- |
+| Point-in-time recovery (PITR) | **7 days**   | Per-minute versions; small extra storage cost |
+| Daily scheduled backup        | **14 days**  | Recurrence `daily`                            |
+| Weekly scheduled backup       | **13 weeks** | Recurrence `weekly`, day-of-week `SUN`        |
 
 Update this table if you change schedules.
 
@@ -29,12 +29,12 @@ gcloud firestore databases describe --database="(default)" --project storydeck-1
 
 Record here after first run:
 
-| Field | Value |
-|-------|--------|
-| `locationId` | `nam5` |
-| PITR | `POINT_IN_TIME_RECOVERY_ENABLED` (enabled 2026-10-11, `versionRetentionPeriod: 604800s`) |
-| Daily schedule | `a3348d3d-a9b0-4e6c-91ae-08e81a1161db` (retention `1209600s` = 14d) |
-| Weekly schedule | `cbad203d-808b-4592-99ae-33ac3fe4d808` (Sunday, retention `7862400s` = 13w) |
+| Field           | Value                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------- |
+| `locationId`    | `nam5`                                                                                   |
+| PITR            | `POINT_IN_TIME_RECOVERY_ENABLED` (enabled 2026-10-11, `versionRetentionPeriod: 604800s`) |
+| Daily schedule  | `a3348d3d-a9b0-4e6c-91ae-08e81a1161db` (retention `1209600s` = 14d)                      |
+| Weekly schedule | `cbad203d-808b-4592-99ae-33ac3fe4d808` (Sunday, retention `7862400s` = 13w)              |
 
 ## Enable PITR
 
@@ -134,9 +134,9 @@ Practical paths:
 
 ## Last restore test
 
-| Date | Backup id | Doc counts compared (`collections` / `userPreferences`) | Who | Notes |
-|------|-----------|----------------------------------------------------------|-----|-------|
-| _pending_ | | | | Enable schedules, wait for first backup, then restore to `restore-test-YYYYMMDD` |
+| Date      | Backup id | Doc counts compared (`collections` / `userPreferences`) | Who | Notes                                                                            |
+| --------- | --------- | ------------------------------------------------------- | --- | -------------------------------------------------------------------------------- |
+| _pending_ |           |                                                         |     | Enable schedules, wait for first backup, then restore to `restore-test-YYYYMMDD` |
 
 ## Bryan checklist (console / gcloud)
 

@@ -1,6 +1,7 @@
 import { deleteField, doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../../../lib/firebase";
 
+/** @type {[string, string]} */
 export const ADMIN_REPORTS_CONFIG_PATH = ["config", "adminReports"];
 
 /** Default row count for ranked site reports (most owned, most ISO, etc.). */

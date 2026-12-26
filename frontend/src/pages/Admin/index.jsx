@@ -54,7 +54,8 @@ function useAdminCollectors(enabled, options = {}) {
         if (cancelled) {
           return;
         }
-        const nextUsers = Array.isArray(result?.data?.users) ? result.data.users : [];
+        const data = /** @type {{ users?: unknown }} */ (result?.data ?? {});
+        const nextUsers = Array.isArray(data.users) ? data.users : [];
         setUsers(nextUsers);
         setLoading(false);
       })

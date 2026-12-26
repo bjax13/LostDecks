@@ -15,15 +15,15 @@ users to trade Brandon Sanderson "Lost Tales" collectible story cards.
 
 The UI is evolving, but at a high level the experience includes:
 
-| Page / Area       | Description                                                  |
-|-------------------|--------------------------------------------------------------|
-| **Home**          | Landing page with brief introduction and navigation links.   |
-| **Cards**         | Browse cards and (eventually) see current bids/asks.         |
-| **Auth**          | Login / registration / password reset flows.                 |
-| **Collections**   | Authenticated area for managing a user collection.           |
-| **Offers**        | Authenticated area for viewing/creating offers.              |
-| **Account**       | Authenticated account settings/profile area.                 |
-| **Not Found**     | Fallback page for unknown routes.                            |
+| Page / Area     | Description                                                |
+| --------------- | ---------------------------------------------------------- |
+| **Home**        | Landing page with brief introduction and navigation links. |
+| **Cards**       | Browse cards and (eventually) see current bids/asks.       |
+| **Auth**        | Login / registration / password reset flows.               |
+| **Collections** | Authenticated area for managing a user collection.         |
+| **Offers**      | Authenticated area for viewing/creating offers.            |
+| **Account**     | Authenticated account settings/profile area.               |
+| **Not Found**   | Fallback page for unknown routes.                          |
 
 > Note: Some authenticated areas may currently be placeholders/shells.
 

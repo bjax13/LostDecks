@@ -1,0 +1,91 @@
+name: Mobile release (EAS)
+
+# Manual store/preview builds only — not part of PR CI.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        default: all
+        options:
+          - all
+          - ios
+          - android
+      profile:
+        description: EAS build profile
+        type: choice
+        default: preview
+        options:
+          - preview
+          - production
+      submit:
+        description: Auto-submit after production build (production profile only)
+        type: boolean
+        default: false
+
+jobs:
+  eas-build:
+    name: EAS Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: mobile
+        run: npm run typecheck
+
+      - name: Unit tests
+        working-directory: mobile
+        run: npm test
+
+      - name: Require EXPO_TOKEN
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "${EXPO_TOKEN}" ]; then
+            echo "::error::EXPO_TOKEN is not set in repository secrets. Create an Expo access token and add it for the manual mobile release workflow. See mobile/RELEASING.md."
+            exit 1
+          fi
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+
+      - name: EAS build
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          PLATFORM="${{ inputs.platform }}"
+          PROFILE="${{ inputs.profile }}"
+          SUBMIT="${{ inputs.submit }}"
+
+          EXTRA_ARGS=()
+          if [ "${SUBMIT}" = "true" ]; then
+            if [ "${PROFILE}" != "production" ]; then
+              echo "::error::submit=true requires profile=production"
+              exit 1
+            fi
+            EXTRA_ARGS+=(--auto-submit)
+          fi
+
+          npx eas-cli@latest build \
+            --platform "${PLATFORM}" \
+            --profile "${PROFILE}" \
+            --non-interactive \
+            --no-wait \
+            "${EXTRA_ARGS[@]}"

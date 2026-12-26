@@ -32,11 +32,10 @@ export function useGrowthReport(enabled) {
     try {
       const callable = httpsCallable(functions, "getAdminGrowthReport");
       const result = await callable();
-      const users = Array.isArray(result?.data?.users) ? result.data.users : [];
+      const data = /** @type {{ users?: unknown, fetchedAtMs?: unknown }} */ (result?.data ?? {});
+      const users = Array.isArray(data.users) ? data.users : [];
       setRawUsers(users);
-      setFetchedAtMs(
-        typeof result?.data?.fetchedAtMs === "number" ? result.data.fetchedAtMs : Date.now(),
-      );
+      setFetchedAtMs(typeof data.fetchedAtMs === "number" ? data.fetchedAtMs : Date.now());
     } catch (err) {
       console.error("Failed to load growth report", err);
       setError(err instanceof Error ? err : new Error("Failed to load growth report."));

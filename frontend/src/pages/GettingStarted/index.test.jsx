@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GETTING_STARTED_STEP } from "../../analytics/events.js";
 import { TestMemoryRouter } from "../../test/router.jsx";
 import {
   COLLECTIBLE_TYPE_BOTH,
@@ -128,6 +129,14 @@ beforeEach(() => {
 describe("GettingStartedPage", { timeout: 20_000 }, () => {
   it("opens the quick pin picker from collect=pins", () => {
     renderPage("/getting-started?collect=pins&utm_source=qr&utm_campaign=nexus-2026");
+    expect(mockCaptureEvent).not.toHaveBeenCalledWith(
+      GETTING_STARTED_STEP,
+      expect.objectContaining({ step: "profile" }),
+    );
+    expect(mockCaptureEvent).toHaveBeenCalledWith(
+      GETTING_STARTED_STEP,
+      expect.objectContaining({ step: "quick", collectibleType: "pins" }),
+    );
     expect(screen.getByRole("heading", { name: /Which pins do you have/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Find my trades" })).toBeInTheDocument();
     expect(
@@ -158,11 +167,23 @@ describe("GettingStartedPage", { timeout: 20_000 }, () => {
 
   it("skips step 1 into card review for collect=cards", () => {
     renderPage("/getting-started?collect=cards");
+    expect(mockCaptureEvent).not.toHaveBeenCalledWith(
+      GETTING_STARTED_STEP,
+      expect.objectContaining({ step: "profile" }),
+    );
+    expect(mockCaptureEvent).toHaveBeenCalledWith(
+      GETTING_STARTED_STEP,
+      expect.objectContaining({ step: "manual", collectibleType: "cards" }),
+    );
     expect(screen.getByRole("heading", { name: /Review your cards/i })).toBeInTheDocument();
   });
 
   it("asks collectible type then the collector profile question first", () => {
     renderPage();
+    expect(mockCaptureEvent).toHaveBeenCalledWith(
+      GETTING_STARTED_STEP,
+      expect.objectContaining({ step: "profile" }),
+    );
 
     expect(screen.getByRole("heading", { name: /what best describes you/i })).toBeInTheDocument();
     expect(screen.getByText("ShardStash setup")).toBeInTheDocument();

@@ -81,7 +81,8 @@ export default function AiPhotoImportPanel({ ownerUid, existingEntries, disabled
           dataBase64: image.dataBase64,
         })),
       );
-      const matches = matchExtractionsToCatalog(response.extractions ?? []);
+      const extractions = /** @type {Record<string, unknown>[]} */ (response.extractions ?? []);
+      const matches = matchExtractionsToCatalog(extractions);
       const rows = matches.map((match, index) => buildDraftRow(match, `draft-${index}`));
       setEstimatedCost(response.meta?.estimatedCostUsd ?? null);
 

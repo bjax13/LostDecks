@@ -149,8 +149,9 @@ describe("AiPhotoImportPanel", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: /review matches/i })));
 
     const elsecallerQty = screen.getByLabelText(/quantity for elsecaller/i);
-    await user.clear(elsecallerQty);
-    await user.type(elsecallerQty, "3");
+    await user.tripleClick(elsecallerQty);
+    await user.keyboard("3");
+    await waitFor(() => expect(screen.getByDisplayValue("3")).toBeInTheDocument());
     const removeButtons = screen.getAllByRole("button", { name: /^remove$/i });
     await user.click(removeButtons[1]);
 
@@ -176,11 +177,11 @@ describe("AiPhotoImportPanel", () => {
 
     await waitFor(() => {
       expect(screen.getByText(/network down/i)).toBeInTheDocument();
+      expect(screen.getByDisplayValue("3")).toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: /^remove$/i })).toHaveLength(1);
+      expect(screen.queryByLabelText(/quantity for lopen/i)).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /confirm import/i })).toBeEnabled();
     });
-    expect(screen.getByDisplayValue("3")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^remove$/i })).toHaveLength(1);
-    expect(screen.queryByLabelText(/quantity for lopen/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /confirm import/i })).toBeEnabled();
   });
 
   it("clears the unchanged-review alert when the last row is removed", async () => {

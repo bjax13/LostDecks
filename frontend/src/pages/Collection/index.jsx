@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import AuthGuard from "../../components/Auth/AuthGuard";
 import { useAuth } from "../../contexts/AuthContext";
+import { useGuestPreview } from "../../contexts/GuestPreviewContext.jsx";
 import {
   CLEARED_UFT_TOAST,
   entryMatchesTradeStatus,
@@ -9,6 +10,7 @@ import {
 } from "../../lib/tradeFlag.js";
 import { useCollectionQuantityMutations } from "../Collectibles/hooks/useCollectionQuantityMutations";
 import { usePurgeSoftZeroEntriesOnMount } from "../Collectibles/hooks/usePurgeSoftZeroEntriesOnMount";
+import { GuestCollectionPreview } from "../GuestPreview";
 import { CollectionSummary, CollectionTable } from "./collectionPresentation.jsx";
 import { buildCollectionSummary, decorateCollectionEntries } from "./collectionSummary";
 import BulkCollectionTools from "./components/BulkCollectionTools";
@@ -66,7 +68,7 @@ function CollectionContent() {
 
   const runRowMutation = async (entry, mutate) => {
     const card = entryToCard(entry);
-    if (!card || !entry.skuId || busySkuId) {
+    if (!card || !entry.skuId || busySkuId === entry.skuId) {
       return;
     }
 
@@ -180,9 +182,11 @@ function CollectionContent() {
 }
 
 function CollectionPage() {
+  const { user } = useAuth();
+  const { isGuestPreview } = useGuestPreview();
   return (
     <AuthGuard fallback={<p>Loading collection…</p>}>
-      <CollectionContent />
+      {!user && isGuestPreview ? <GuestCollectionPreview /> : <CollectionContent />}
     </AuthGuard>
   );
 }

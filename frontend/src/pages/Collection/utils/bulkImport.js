@@ -36,7 +36,7 @@ export function getStoryDeckCatalogSkus() {
 
 /**
  * Group collection docs by uppercased skuId.
- * @returns {Map<string, { skuId: string, quantity: number, docs: Array<{id: string, notes?: string}> }>}
+ * @returns {Map<string, { skuId: string, quantity: number, docs: Array<{id: string, notes?: string, tradeFlag?: string}> }>}
  */
 export function groupCollectionEntriesBySku(entries) {
   const grouped = new Map();
@@ -92,8 +92,7 @@ function escapeCsvValue(value) {
 }
 
 /**
- * @param {"zeros" | "ones" | "current"} mode
- * @param {Array} [entries] required for mode "current"
+ * @param {{ mode?: "zeros" | "ones" | "current", entries?: Array }} [options]
  */
 export function createStoryDeckCollectionCsv({ mode, entries = [] } = {}) {
   if (mode !== "zeros" && mode !== "ones" && mode !== "current") {

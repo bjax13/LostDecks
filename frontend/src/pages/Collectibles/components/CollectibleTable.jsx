@@ -16,6 +16,7 @@ function isPinCollectible(collectible) {
 }
 
 function tradeFlagByFinish(collectible, tradeFlagBySkuId) {
+  /** @type {Record<string, string>} */
   const flags = {};
   for (const finish of collectible?.finishes ?? []) {
     const skuId = resolveSkuId(collectible, finish);

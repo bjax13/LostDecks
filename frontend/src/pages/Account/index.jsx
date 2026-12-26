@@ -6,6 +6,7 @@ import AuthGuard from "../../components/Auth/AuthGuard";
 import InfoBubble from "../../components/InfoBubble.jsx";
 import LocationCombobox from "../../components/LocationCombobox.jsx";
 import { useAuth } from "../../contexts/AuthContext";
+import { useGuestPreview } from "../../contexts/GuestPreviewContext.jsx";
 import { functions } from "../../lib/firebase";
 import { ACCOUNT_MATCHING_HELP, MATCH_KEEP_HELP } from "../../lib/matchHelpCopy.js";
 import {
@@ -29,11 +30,13 @@ import {
   subscribeUserPreferences,
   updateUserPreferences,
 } from "../../lib/userPreferences";
+import { GuestAccountPreview } from "../GuestPreview";
 import { matchLaneLabels } from "../Matches/constants";
 import "./Account.css";
 
 function AccountPage() {
   const { user, updateDisplayName, logout } = useAuth();
+  const { isGuestPreview } = useGuestPreview();
   const navigate = useNavigate();
   const [matchingOptOut, setMatchingOptOut] = useState(DEFAULT_USER_PREFERENCES.matchingOptOut);
   const [matchLanes, setMatchLanes] = useState(() => ({
@@ -423,348 +426,362 @@ function AccountPage() {
 
   return (
     <AuthGuard fallback={<p>Loading account…</p>}>
-      <section className="account-page">
-        <header className="account-header">
-          <h1>Account Settings</h1>
-          <p className="account-hint">View and update your account profile.</p>
-        </header>
+      {!user && isGuestPreview ? (
+        <GuestAccountPreview />
+      ) : (
+        <section className="account-page">
+          <header className="account-header">
+            <h1>Account Settings</h1>
+            <p className="account-hint">View and update your account profile.</p>
+          </header>
 
-        {user ? (
-          <section className="account-section">
-            <h2>Profile overview</h2>
-            <ul className="account-summary">
-              <li>
-                <span className="account-summary-label" id="account-display-name-label">
-                  Display name
-                </span>
-                {isEditingDisplayName ? (
-                  <form className="account-display-name-form" onSubmit={handleDisplayNameSave}>
-                    <input
-                      id="account-display-name"
-                      type="text"
-                      name="displayName"
-                      autoComplete="nickname"
-                      value={displayNameDraft}
-                      onChange={(event) => setDisplayNameDraft(event.target.value)}
-                      aria-labelledby="account-display-name-label"
-                      disabled={displayNameSaving}
-                      required
-                    />
-                    <button type="submit" disabled={displayNameSaving}>
-                      {displayNameSaving ? "Saving…" : "Save"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={cancelEditingDisplayName}
-                      disabled={displayNameSaving}
-                    >
-                      Cancel
-                    </button>
-                  </form>
-                ) : (
-                  <span className="account-display-name">
-                    <span>{user.displayName || "Not set"}</span>
-                    <button type="button" onClick={startEditingDisplayName}>
-                      Edit
-                    </button>
+          {user ? (
+            <section className="account-section">
+              <h2>Profile overview</h2>
+              <ul className="account-summary">
+                <li>
+                  <span className="account-summary-label" id="account-display-name-label">
+                    Display name
                   </span>
-                )}
-              </li>
-              <li>
-                <span className="account-summary-label">Primary email</span>
-                <span>{user.email}</span>
-              </li>
-            </ul>
-            {displayNameSaving ? <p className="account-status">Saving display name…</p> : null}
-            {displayNameSaved ? <p className="account-status">Display name updated.</p> : null}
-            {displayNameError ? (
-              <p className="account-error">
-                {displayNameError.message || "Could not update display name. Please try again."}
-              </p>
-            ) : null}
-          </section>
-        ) : null}
+                  {isEditingDisplayName ? (
+                    <form className="account-display-name-form" onSubmit={handleDisplayNameSave}>
+                      <input
+                        id="account-display-name"
+                        type="text"
+                        name="displayName"
+                        autoComplete="nickname"
+                        value={displayNameDraft}
+                        onChange={(event) => setDisplayNameDraft(event.target.value)}
+                        aria-labelledby="account-display-name-label"
+                        disabled={displayNameSaving}
+                        required
+                      />
+                      <button type="submit" disabled={displayNameSaving}>
+                        {displayNameSaving ? "Saving…" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelEditingDisplayName}
+                        disabled={displayNameSaving}
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  ) : (
+                    <span className="account-display-name">
+                      <span>{user.displayName || "Not set"}</span>
+                      <button type="button" onClick={startEditingDisplayName}>
+                        Edit
+                      </button>
+                    </span>
+                  )}
+                </li>
+                <li>
+                  <span className="account-summary-label">Primary email</span>
+                  <span>{user.email}</span>
+                </li>
+              </ul>
+              {displayNameSaving ? <p className="account-status">Saving display name…</p> : null}
+              {displayNameSaved ? <p className="account-status">Display name updated.</p> : null}
+              {displayNameError ? (
+                <p className="account-error">
+                  {displayNameError.message || "Could not update display name. Please try again."}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
 
-        {user ? (
-          <section className="account-section">
-            <div className="account-section-heading">
-              <h2>Match preferences</h2>
-              <InfoBubble label="About matching settings">{ACCOUNT_MATCHING_HELP}</InfoBubble>
-            </div>
-            <p className="account-hint">
-              Control whether your collection is included in trade match discovery.
-            </p>
-            <label className="account-toggle">
-              <input
-                type="checkbox"
-                checked={!matchingOptOut}
-                disabled={controlsDisabled}
-                onChange={handleMatchingToggleChange}
-              />
-              Include me in Matches
-            </label>
-            <fieldset className="account-match-lanes" disabled={controlsDisabled || matchingOptOut}>
-              <legend className="visually-hidden">Match lanes</legend>
-              {MATCH_LANE_IDS.map((laneId) => (
-                <div key={laneId} className="account-lane-row">
-                  <label className="account-toggle account-toggle--nested">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(matchLanes[laneId])}
-                      onChange={(event) => handleMatchLaneChange(laneId, event)}
-                    />
-                    {matchLaneLabels[laneId]}
-                  </label>
-                  <label className="account-keep-control">
-                    <span aria-hidden="true">Keep</span>
-                    <select
-                      aria-label={`Keep ${matchLaneLabels[laneId]}`}
-                      value={matchKeep[laneId]}
-                      onChange={(event) =>
-                        handleMatchKeepChange(laneId, Number(event.target.value))
-                      }
-                    >
-                      {MATCH_KEEP_OPTIONS.map((count) => (
-                        <option key={count} value={count}>
-                          {count}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-              ))}
-              <p className="account-hint account-keep-help">{MATCH_KEEP_HELP}</p>
-            </fieldset>
-
-            <fieldset className="account-location" disabled={controlsDisabled}>
-              <legend>Location for match filters</legend>
-              <p className="account-hint">
-                Optional. Used only to filter Matches. Never shown to other collectors.
-              </p>
-              <div className="account-location-field">
-                <label htmlFor="account-match-country">Country</label>
-                <LocationCombobox
-                  id="account-match-country"
-                  label="Country"
-                  options={MATCH_COUNTRIES}
-                  value={matchCountry}
-                  onValueChange={handleMatchCountryChange}
-                  pinCode="US"
-                  disabled={controlsDisabled}
-                />
+          {user ? (
+            <section className="account-section">
+              <div className="account-section-heading">
+                <h2>Match preferences</h2>
+                <InfoBubble label="About matching settings">{ACCOUNT_MATCHING_HELP}</InfoBubble>
               </div>
-              {regionOptions.length > 0 ? (
+              <p className="account-hint">
+                Control whether your collection is included in trade match discovery.
+              </p>
+              <label className="account-toggle">
+                <input
+                  type="checkbox"
+                  checked={!matchingOptOut}
+                  disabled={controlsDisabled}
+                  onChange={handleMatchingToggleChange}
+                />
+                Include me in Matches
+              </label>
+              <fieldset
+                className="account-match-lanes"
+                disabled={controlsDisabled || matchingOptOut}
+              >
+                <legend className="visually-hidden">Match lanes</legend>
+                {MATCH_LANE_IDS.map((laneId) => (
+                  <div key={laneId} className="account-lane-row">
+                    <label className="account-toggle account-toggle--nested">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(matchLanes[laneId])}
+                        onChange={(event) => handleMatchLaneChange(laneId, event)}
+                      />
+                      {matchLaneLabels[laneId]}
+                    </label>
+                    <label className="account-keep-control">
+                      <span aria-hidden="true">Keep</span>
+                      <select
+                        aria-label={`Keep ${matchLaneLabels[laneId]}`}
+                        value={matchKeep[laneId]}
+                        onChange={(event) =>
+                          handleMatchKeepChange(laneId, Number(event.target.value))
+                        }
+                      >
+                        {MATCH_KEEP_OPTIONS.map((count) => (
+                          <option key={count} value={count}>
+                            {count}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                ))}
+                <p className="account-hint account-keep-help">{MATCH_KEEP_HELP}</p>
+              </fieldset>
+
+              <fieldset className="account-location" disabled={controlsDisabled}>
+                <legend>Location for match filters</legend>
+                <p className="account-hint">
+                  Optional. Used only to filter Matches. Never shown to other collectors.
+                </p>
                 <div className="account-location-field">
-                  <label htmlFor="account-match-region">State/Province</label>
+                  <label htmlFor="account-match-country">Country</label>
                   <LocationCombobox
-                    key={matchCountry}
-                    id="account-match-region"
-                    label="State/Province"
-                    options={regionOptions}
-                    value={matchRegion}
-                    onValueChange={handleMatchRegionChange}
+                    id="account-match-country"
+                    label="Country"
+                    options={MATCH_COUNTRIES}
+                    value={matchCountry}
+                    onValueChange={handleMatchCountryChange}
+                    pinCode="US"
                     disabled={controlsDisabled}
                   />
                 </div>
-              ) : null}
-            </fieldset>
+                {regionOptions.length > 0 ? (
+                  <div className="account-location-field">
+                    <label htmlFor="account-match-region">State/Province</label>
+                    <LocationCombobox
+                      key={matchCountry}
+                      id="account-match-region"
+                      label="State/Province"
+                      options={regionOptions}
+                      value={matchRegion}
+                      onValueChange={handleMatchRegionChange}
+                      disabled={controlsDisabled}
+                    />
+                  </div>
+                ) : null}
+              </fieldset>
 
-            <fieldset
-              key={contactSharingResetKey}
-              className="account-contact-sharing"
-              disabled={controlsDisabled}
-            >
-              <legend>When something I have matches someone else, share with them…</legend>
+              <fieldset
+                key={contactSharingResetKey}
+                className="account-contact-sharing"
+                disabled={controlsDisabled}
+              >
+                <legend>When something I have matches someone else, share with them…</legend>
 
-              <div className="account-radio-option">
-                <input
-                  id="match-contact-true-email"
-                  type="radio"
-                  name="matchContactSharing"
-                  value={MATCH_CONTACT_SHARING.TRUE_EMAIL}
-                  checked={matchContactSharing === MATCH_CONTACT_SHARING.TRUE_EMAIL}
-                  onChange={handleContactSharingChange}
-                />
-                <div className="account-radio-option__body">
-                  <label htmlFor="match-contact-true-email" className="account-radio-option__label">
-                    My true email
-                  </label>
-                  <span className="account-radio-option__detail">{user.email || "Not set"}</span>
-                </div>
-              </div>
-
-              <div className="account-radio-option">
-                <input
-                  id="match-contact-trading-email"
-                  type="radio"
-                  name="matchContactSharing"
-                  value={MATCH_CONTACT_SHARING.TRADING_EMAIL}
-                  checked={matchContactSharing === MATCH_CONTACT_SHARING.TRADING_EMAIL}
-                  onChange={handleContactSharingChange}
-                />
-                <div className="account-radio-option__body">
-                  <div className="account-radio-option__label-row">
+                <div className="account-radio-option">
+                  <input
+                    id="match-contact-true-email"
+                    type="radio"
+                    name="matchContactSharing"
+                    value={MATCH_CONTACT_SHARING.TRUE_EMAIL}
+                    checked={matchContactSharing === MATCH_CONTACT_SHARING.TRUE_EMAIL}
+                    onChange={handleContactSharingChange}
+                  />
+                  <div className="account-radio-option__body">
                     <label
-                      htmlFor="match-contact-trading-email"
+                      htmlFor="match-contact-true-email"
                       className="account-radio-option__label"
                     >
-                      My trading email
+                      My true email
                     </label>
-                    <button
-                      type="button"
-                      className="account-help"
-                      title="When a match is found this private email is displayed instead of your true email"
-                      aria-label="When a match is found this private email is displayed instead of your true email"
-                    >
-                      ?
-                    </button>
+                    <span className="account-radio-option__detail">{user.email || "Not set"}</span>
                   </div>
+                </div>
+
+                <div className="account-radio-option">
                   <input
-                    type="email"
-                    className="account-inline-input"
-                    value={tradingEmail}
-                    maxLength={MAX_TRADING_EMAIL_LENGTH}
-                    placeholder="trading@example.com"
-                    aria-label="Trading email"
-                    onChange={(event) => {
-                      setTradingEmail(event.target.value);
-                      setTradingEmailError(null);
-                      setContactSharingError(null);
-                    }}
-                    onBlur={handleTradingEmailBlur}
+                    id="match-contact-trading-email"
+                    type="radio"
+                    name="matchContactSharing"
+                    value={MATCH_CONTACT_SHARING.TRADING_EMAIL}
+                    checked={matchContactSharing === MATCH_CONTACT_SHARING.TRADING_EMAIL}
+                    onChange={handleContactSharingChange}
                   />
-                  {tradingEmailError ? (
-                    <span className="account-field-error">{tradingEmailError}</span>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="account-radio-option">
-                <input
-                  id="match-contact-discord"
-                  type="radio"
-                  name="matchContactSharing"
-                  value={MATCH_CONTACT_SHARING.DISCORD}
-                  checked={matchContactSharing === MATCH_CONTACT_SHARING.DISCORD}
-                  onChange={handleContactSharingChange}
-                />
-                <div className="account-radio-option__body">
-                  <label htmlFor="match-contact-discord" className="account-radio-option__label">
-                    My Discord information
-                  </label>
-                  <div className="account-discord-fields">
-                    <label className="account-discord-field">
-                      <span>Discord name</span>
-                      <input
-                        type="text"
-                        className="account-inline-input"
-                        value={discordHandle}
-                        maxLength={MAX_DISCORD_HANDLE_LENGTH}
-                        placeholder="username"
-                        aria-label="Discord name"
-                        onChange={(event) => {
-                          setDiscordHandle(event.target.value);
-                          setDiscordError(null);
-                          setContactSharingError(null);
-                        }}
-                        onBlur={handleDiscordHandleBlur}
-                      />
-                    </label>
-                    <label className="account-discord-field">
-                      <span>Discord channel</span>
-                      <input
-                        type="text"
-                        className="account-inline-input"
-                        value={discordChannel}
-                        maxLength={MAX_DISCORD_CHANNEL_LENGTH}
-                        placeholder={DEFAULT_DISCORD_CHANNEL}
-                        aria-label="Discord channel"
-                        onChange={(event) => setDiscordChannel(event.target.value)}
-                        onBlur={handleDiscordChannelBlur}
-                      />
-                    </label>
-                  </div>
-                  {discordError ? (
-                    <span className="account-field-error">{discordError}</span>
-                  ) : null}
-                </div>
-              </div>
-            </fieldset>
-
-            {contactSharingError ? <p className="account-error">{contactSharingError}</p> : null}
-            {preferencesLoading ? <p className="account-status">Loading preferences…</p> : null}
-            {preferencesSaving ? <p className="account-status">Saving preference…</p> : null}
-            {preferencesError ? (
-              <p className="account-error">Could not update preferences. Please try again.</p>
-            ) : null}
-          </section>
-        ) : null}
-
-        {user ? (
-          <section className="account-section account-section--danger">
-            <h2>Danger zone</h2>
-            <p className="account-hint">
-              Permanently delete your account, collection data, and match preferences. This cannot
-              be undone.
-            </p>
-            <button type="button" className="account-danger-button" onClick={openDeleteDialog}>
-              Delete my account
-            </button>
-            {deleteDialogOpen ? (
-              // biome-ignore lint/a11y/noStaticElementInteractions: backdrop dismisses on pointer click
-              // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is not required; Cancel closes
-              <div className="account-delete-modal__backdrop" onClick={closeDeleteDialog}>
-                {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops backdrop dismiss */}
-                <div
-                  className="account-delete-modal"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="account-delete-title"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <h3 id="account-delete-title">Delete your account?</h3>
-                  <p className="account-hint">
-                    Type <strong>DELETE</strong> to confirm. Your Auth user and Firestore data for
-                    this account will be removed.
-                  </p>
-                  <form className="account-delete-form" onSubmit={handleDeleteAccount}>
-                    <label>
-                      <span className="visually-hidden">Type DELETE to confirm</span>
-                      <input
-                        type="text"
-                        name="confirmDelete"
-                        autoComplete="off"
-                        value={deleteConfirmText}
-                        onChange={(event) => setDeleteConfirmText(event.target.value)}
-                        placeholder="DELETE"
-                        disabled={deleteSubmitting}
-                        aria-label="Type DELETE to confirm"
-                      />
-                    </label>
-                    <div className="account-delete-actions">
-                      <button type="button" onClick={closeDeleteDialog} disabled={deleteSubmitting}>
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        className="account-danger-button"
-                        disabled={deleteSubmitting || deleteConfirmText !== "DELETE"}
+                  <div className="account-radio-option__body">
+                    <div className="account-radio-option__label-row">
+                      <label
+                        htmlFor="match-contact-trading-email"
+                        className="account-radio-option__label"
                       >
-                        {deleteSubmitting ? "Deleting…" : "Delete my account"}
+                        My trading email
+                      </label>
+                      <button
+                        type="button"
+                        className="account-help"
+                        title="When a match is found this private email is displayed instead of your true email"
+                        aria-label="When a match is found this private email is displayed instead of your true email"
+                      >
+                        ?
                       </button>
                     </div>
-                  </form>
-                  {deleteError ? (
-                    <p className="account-error">
-                      {deleteError.message || "Could not delete account. Please try again."}
-                    </p>
-                  ) : null}
+                    <input
+                      type="email"
+                      className="account-inline-input"
+                      value={tradingEmail}
+                      maxLength={MAX_TRADING_EMAIL_LENGTH}
+                      placeholder="trading@example.com"
+                      aria-label="Trading email"
+                      onChange={(event) => {
+                        setTradingEmail(event.target.value);
+                        setTradingEmailError(null);
+                        setContactSharingError(null);
+                      }}
+                      onBlur={handleTradingEmailBlur}
+                    />
+                    {tradingEmailError ? (
+                      <span className="account-field-error">{tradingEmailError}</span>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ) : null}
-          </section>
-        ) : null}
-      </section>
+
+                <div className="account-radio-option">
+                  <input
+                    id="match-contact-discord"
+                    type="radio"
+                    name="matchContactSharing"
+                    value={MATCH_CONTACT_SHARING.DISCORD}
+                    checked={matchContactSharing === MATCH_CONTACT_SHARING.DISCORD}
+                    onChange={handleContactSharingChange}
+                  />
+                  <div className="account-radio-option__body">
+                    <label htmlFor="match-contact-discord" className="account-radio-option__label">
+                      My Discord information
+                    </label>
+                    <div className="account-discord-fields">
+                      <label className="account-discord-field">
+                        <span>Discord name</span>
+                        <input
+                          type="text"
+                          className="account-inline-input"
+                          value={discordHandle}
+                          maxLength={MAX_DISCORD_HANDLE_LENGTH}
+                          placeholder="username"
+                          aria-label="Discord name"
+                          onChange={(event) => {
+                            setDiscordHandle(event.target.value);
+                            setDiscordError(null);
+                            setContactSharingError(null);
+                          }}
+                          onBlur={handleDiscordHandleBlur}
+                        />
+                      </label>
+                      <label className="account-discord-field">
+                        <span>Discord channel</span>
+                        <input
+                          type="text"
+                          className="account-inline-input"
+                          value={discordChannel}
+                          maxLength={MAX_DISCORD_CHANNEL_LENGTH}
+                          placeholder={DEFAULT_DISCORD_CHANNEL}
+                          aria-label="Discord channel"
+                          onChange={(event) => setDiscordChannel(event.target.value)}
+                          onBlur={handleDiscordChannelBlur}
+                        />
+                      </label>
+                    </div>
+                    {discordError ? (
+                      <span className="account-field-error">{discordError}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </fieldset>
+
+              {contactSharingError ? <p className="account-error">{contactSharingError}</p> : null}
+              {preferencesLoading ? <p className="account-status">Loading preferences…</p> : null}
+              {preferencesSaving ? <p className="account-status">Saving preference…</p> : null}
+              {preferencesError ? (
+                <p className="account-error">Could not update preferences. Please try again.</p>
+              ) : null}
+            </section>
+          ) : null}
+
+          {user ? (
+            <section className="account-section account-section--danger">
+              <h2>Danger zone</h2>
+              <p className="account-hint">
+                Permanently delete your account, collection data, and match preferences. This cannot
+                be undone.
+              </p>
+              <button type="button" className="account-danger-button" onClick={openDeleteDialog}>
+                Delete my account
+              </button>
+              {deleteDialogOpen ? (
+                // biome-ignore lint/a11y/noStaticElementInteractions: backdrop dismisses on pointer click
+                // biome-ignore lint/a11y/useKeyWithClickEvents: Escape is not required; Cancel closes
+                <div className="account-delete-modal__backdrop" onClick={closeDeleteDialog}>
+                  {/* biome-ignore lint/a11y/useKeyWithClickEvents: click only stops backdrop dismiss */}
+                  <div
+                    className="account-delete-modal"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="account-delete-title"
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <h3 id="account-delete-title">Delete your account?</h3>
+                    <p className="account-hint">
+                      Type <strong>DELETE</strong> to confirm. Your Auth user and Firestore data for
+                      this account will be removed.
+                    </p>
+                    <form className="account-delete-form" onSubmit={handleDeleteAccount}>
+                      <label>
+                        <span className="visually-hidden">Type DELETE to confirm</span>
+                        <input
+                          type="text"
+                          name="confirmDelete"
+                          autoComplete="off"
+                          value={deleteConfirmText}
+                          onChange={(event) => setDeleteConfirmText(event.target.value)}
+                          placeholder="DELETE"
+                          disabled={deleteSubmitting}
+                          aria-label="Type DELETE to confirm"
+                        />
+                      </label>
+                      <div className="account-delete-actions">
+                        <button
+                          type="button"
+                          onClick={closeDeleteDialog}
+                          disabled={deleteSubmitting}
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="account-danger-button"
+                          disabled={deleteSubmitting || deleteConfirmText !== "DELETE"}
+                        >
+                          {deleteSubmitting ? "Deleting…" : "Delete my account"}
+                        </button>
+                      </div>
+                    </form>
+                    {deleteError ? (
+                      <p className="account-error">
+                        {deleteError.message || "Could not delete account. Please try again."}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          ) : null}
+        </section>
+      )}
     </AuthGuard>
   );
 }

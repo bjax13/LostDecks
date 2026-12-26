@@ -27,6 +27,24 @@ test.describe("public routes (e2e)", () => {
     await expect(page.getByRole("heading", { name: /Sign in to ShardStash/i })).toBeVisible();
   });
 
+  test("guest preview opens collection, matches, and account without signing in", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Quick sign in" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Preview as guest" }).click();
+    await expect(page.getByText("Hi, Guest")).toBeVisible();
+    await page.getByRole("navigation").getByRole("link", { name: "Collection" }).click();
+    await expect(page.getByRole("heading", { name: "Your Collection" })).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("Nothing is saved");
+    await page.getByRole("navigation").getByRole("link", { name: "Matches" }).click();
+    await expect(page.getByRole("heading", { name: "Matches", exact: true })).toBeVisible();
+    await page.getByRole("navigation").getByRole("link", { name: "Account" }).click();
+    await expect(page.getByRole("heading", { name: "Account Settings" })).toBeVisible();
+    await page.getByRole("button", { name: "End preview" }).click();
+    await expect(page.getByRole("button", { name: "Preview as guest" })).toBeVisible();
+  });
+
   test("about page is public and shows feedback contacts", async ({ page }) => {
     await page.goto("/about");
     await expect(page.getByRole("heading", { name: "About" })).toBeVisible();
