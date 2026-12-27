@@ -10,6 +10,12 @@ const DEFAULT_DESCRIPTION =
 const DEFAULT_IMAGE = `${SITE_URL}/og-image.png`;
 
 const COLLECTIBLE_DETAIL = /^\/collectibles\/([^/]+)(?:\/([^/]+))?\/?$/;
+const PIN_OG_IMAGE_SIZE = 800;
+
+function isExcessCollectiblesPathDepth(normalized) {
+  const parts = normalized.split("/").filter(Boolean);
+  return parts[0] === "collectibles" && parts.length > 3;
+}
 
 const STATIC_PAGE_META = {
   "/": {
@@ -105,12 +111,15 @@ function buildCollectibleDetailMeta(collectibleId, skuId) {
 
   const description = `Browse${finishPhrase} ${card.displayName} from ${card.setName} on ShardStash. Track your collection and find collectors to trade with.`;
 
+  const pinImage = pinOgImageUrl(card);
   return {
     title,
     description,
     pathname,
     url: absoluteUrl(pathname),
-    image: pinOgImageUrl(card) ?? DEFAULT_IMAGE,
+    image: pinImage ?? DEFAULT_IMAGE,
+    imageWidth: pinImage ? PIN_OG_IMAGE_SIZE : undefined,
+    imageHeight: pinImage ? PIN_OG_IMAGE_SIZE : undefined,
     notFound: false,
   };
 }
@@ -133,6 +142,10 @@ function notFoundMeta(pathname) {
 function resolveRouteSeo(pathname) {
   const path = typeof pathname === "string" ? pathname.split("?")[0] : "/";
   const normalized = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path || "/";
+
+  if (isExcessCollectiblesPathDepth(normalized)) {
+    return notFoundMeta(normalized);
+  }
 
   const collectibleMatch = COLLECTIBLE_DETAIL.exec(normalized);
   if (collectibleMatch) {
@@ -164,7 +177,12 @@ function isRouteMetaPath(pathname) {
   const path = pathname.split("?")[0];
   const normalized = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path || "/";
 
-  if (normalized === "/" || STATIC_PAGE_META[normalized] || COLLECTIBLE_DETAIL.test(normalized)) {
+  if (
+    normalized === "/" ||
+    STATIC_PAGE_META[normalized] ||
+    COLLECTIBLE_DETAIL.test(normalized) ||
+    isExcessCollectiblesPathDepth(normalized)
+  ) {
     return { handled: true, invalid: false };
   }
   return { handled: false, invalid: false };
@@ -197,5 +215,7 @@ module.exports = {
   pinOgImageUrl,
   isRouteMetaPath,
   parseRouteMetaPath,
+  isExcessCollectiblesPathDepth,
+  PIN_OG_IMAGE_SIZE,
   STATIC_PAGE_META,
 };

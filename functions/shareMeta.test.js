@@ -93,6 +93,45 @@ test("buildShareTitle uses display name", () => {
   assert.equal(buildShareTitle({ displayName: "Bryan" }), "Bryan's trade list on ShardStash");
 });
 
+const SHELL_WITHOUT_CANONICAL = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title>ShardStash</title>
+  <meta name="description" content="x">
+  <meta property="og:title" content="x">
+  <meta property="og:description" content="x">
+  <meta property="og:url" content="https://shardstash.web.app/">
+  <meta property="og:image" content="https://shardstash.web.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:title" content="x">
+  <meta name="twitter:description" content="x">
+  <meta name="twitter:image" content="https://shardstash.web.app/og-image.png">
+</head>
+<body></body>
+</html>`;
+
+test("injectShareMeta injects canonical and robots without replace expansion when shell lacks canonical", () => {
+  const url = "https://shardstash.web.app/collectibles/$&";
+  const html = injectShareMeta(SHELL_WITHOUT_CANONICAL, {
+    title: "Collectible not found · ShardStash",
+    description: "missing",
+    url,
+    robots: "noindex",
+  });
+  assert.match(
+    html,
+    /<link rel="canonical" href="https:\/\/shardstash\.web\.app\/collectibles\/\$&amp;">/,
+  );
+  assert.match(
+    html,
+    /property="og:url" content="https:\/\/shardstash\.web\.app\/collectibles\/\$&amp;"/,
+  );
+  assert.match(html, /<meta name="robots" content="noindex">\n<\/head>/);
+  assert.doesNotMatch(html, /href="[^"]*"><meta name="robots"/);
+  assert.equal((html.match(/<\/head>/g) ?? []).length, 1);
+});
+
 test("injectShareMeta replaces tags without interpreting $ in user data", () => {
   const dollarPayload = `Pat$' $& $1 $$`;
   const html = injectShareMeta(SAMPLE_HTML, {

@@ -25,10 +25,6 @@
         "function": "renderRouteMeta"
       },
       {
-        "source": "/",
-        "function": "renderRouteMeta"
-      },
-      {
         "source": "**",
         "destination": "/index.html"
       }
