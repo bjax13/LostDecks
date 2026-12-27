@@ -16,7 +16,7 @@ test("handleDiscordInteraction responds to PING with PONG", async () => {
     .export({ type: "spki", format: "der" })
     .subarray(-32)
     .toString("hex");
-  const timestamp = "1700000001";
+  const timestamp = String(Math.floor(Date.now() / 1000));
   const rawBody = Buffer.from(JSON.stringify({ type: 1 }), "utf8");
 
   const req = {

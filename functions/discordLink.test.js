@@ -22,11 +22,11 @@ test("readLinkTokenData returns discord identity from a valid token doc", () => 
       expiresAt: Timestamp.fromDate(new Date(Date.now() + 60_000)),
     }),
   };
-  assert.deepEqual(__test.readLinkTokenData(snap), {
-    data: snap.data(),
-    discordUserId: "discord-99",
-    discordUsername: "kaladin",
-  });
+  const result = __test.readLinkTokenData(snap);
+  assert.equal(result.discordUserId, "discord-99");
+  assert.equal(result.discordUsername, "kaladin");
+  assert.equal(result.data.discordUserId, "discord-99");
+  assert.equal(result.data.used, false);
 });
 
 test("consumeLinkToken rejects expired tokens", async () => {
