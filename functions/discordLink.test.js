@@ -12,6 +12,23 @@ test("completeDiscordLinkHandler requires a signed-in user", async () => {
   );
 });
 
+test("readLinkTokenData returns discord identity from a valid token doc", () => {
+  const snap = {
+    exists: true,
+    data: () => ({
+      used: false,
+      discordUserId: "discord-99",
+      discordUsername: "kaladin",
+      expiresAt: Timestamp.fromDate(new Date(Date.now() + 60_000)),
+    }),
+  };
+  assert.deepEqual(__test.readLinkTokenData(snap), {
+    data: snap.data(),
+    discordUserId: "discord-99",
+    discordUsername: "kaladin",
+  });
+});
+
 test("consumeLinkToken rejects expired tokens", async () => {
   const token = "b".repeat(64);
   const db = {

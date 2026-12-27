@@ -96,6 +96,10 @@ async function refreshUserShare(db, context) {
   if (!existing) {
     return { ok: false, reason: "no_share" };
   }
+  const ownerUid = typeof existing.ownerUid === "string" ? existing.ownerUid : "";
+  if (ownerUid !== context.uid) {
+    return { ok: false, reason: "not_owner" };
+  }
   const displayName = await resolveDisplayName(context.uid);
   const { docData, isoCount, uftCount } = buildShareSnapshotPayload({
     ownerUid: context.uid,
@@ -104,7 +108,8 @@ async function refreshUserShare(db, context) {
     matchKeep: context.matchKeep,
     preferences: context.preferences,
   });
-  await db.collection("shares").doc(shareId).update(docData);
+  const { ownerUid: _ownerUid, ...updateFields } = docData;
+  await db.collection("shares").doc(shareId).update(updateFields);
   return { ok: true, shareId, isoCount, uftCount };
 }
 

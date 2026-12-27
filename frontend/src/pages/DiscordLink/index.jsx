@@ -18,12 +18,28 @@ function DiscordLinkPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [needsForce, setNeedsForce] = useState(false);
+  const [tokenPreview, setTokenPreview] = useState(null);
+  const [tokenPreviewError, setTokenPreviewError] = useState(null);
 
   useEffect(() => {
-    if (!user?.uid || !functions) {
+    if (!user?.uid || !functions || !token) {
       setStatusLoading(false);
+      setTokenPreview(null);
       return undefined;
     }
+    const previewCallable = httpsCallable(functions, "previewDiscordLink");
+    previewCallable({ token })
+      .then((result) => {
+        const data = /** @type {{ discordUsername?: string }} */ (result.data);
+        setTokenPreview(data);
+        setTokenPreviewError(null);
+      })
+      .catch((err) => {
+        console.error("Failed to preview Discord link token", err);
+        setTokenPreview(null);
+        setTokenPreviewError(err?.message || "This link is invalid or expired.");
+      });
+
     const callable = httpsCallable(functions, "getDiscordLinkStatus");
     setStatusLoading(true);
     callable()
@@ -40,7 +56,7 @@ function DiscordLinkPage() {
         setError("Could not load your link status. Try again.");
       })
       .finally(() => setStatusLoading(false));
-  }, [user?.uid]);
+  }, [user?.uid, token]);
 
   useEffect(() => {
     if (authLoading) {
@@ -108,6 +124,20 @@ function DiscordLinkPage() {
           after 10 minutes.
         </p>
 
+        {tokenPreviewError ? (
+          <p className="discord-link-page__error" role="alert">
+            {tokenPreviewError}
+          </p>
+        ) : null}
+        {tokenPreview ? (
+          <p className="discord-link-page__notice" role="status">
+            You are linking Discord user{" "}
+            <strong>{tokenPreview.discordUsername || tokenPreview.discordUserId}</strong> to your
+            signed-in ShardStash account. Only confirm if you ran <code>/stash link</code> as that
+            user.
+          </p>
+        ) : null}
+
         {statusLoading ? <p>Checking existing links…</p> : null}
         {existingLink?.linked ? (
           <p className="discord-link-page__notice" role="status">
@@ -131,7 +161,7 @@ function DiscordLinkPage() {
         <div className="discord-link-page__actions">
           <button
             type="button"
-            disabled={submitting || Boolean(success)}
+            disabled={submitting || Boolean(success) || !tokenPreview || Boolean(tokenPreviewError)}
             onClick={() => confirmLink(needsForce)}
           >
             {submitting ? "Linking…" : needsForce ? "Replace existing link" : "Confirm link"}

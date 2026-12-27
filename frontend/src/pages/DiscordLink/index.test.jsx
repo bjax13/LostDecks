@@ -6,6 +6,7 @@ import DiscordLinkPage from "./index";
 
 const completeDiscordLinkMock = vi.fn();
 const getDiscordLinkStatusMock = vi.fn();
+const previewDiscordLinkMock = vi.fn();
 
 vi.mock("../../contexts/AuthContext", () => ({
   useAuth: () => ({
@@ -30,6 +31,9 @@ vi.mock("firebase/functions", () => ({
     if (name === "getDiscordLinkStatus") {
       return getDiscordLinkStatusMock;
     }
+    if (name === "previewDiscordLink" || name === "previewDiscordLinkToken") {
+      return previewDiscordLinkMock;
+    }
     return vi.fn();
   },
 }));
@@ -48,7 +52,11 @@ describe("DiscordLinkPage", () => {
   beforeEach(() => {
     completeDiscordLinkMock.mockReset();
     getDiscordLinkStatusMock.mockReset();
+    previewDiscordLinkMock.mockReset();
     getDiscordLinkStatusMock.mockResolvedValue({ data: { linked: false } });
+    previewDiscordLinkMock.mockResolvedValue({
+      data: { discordUsername: "collector", discordUserId: "1" },
+    });
     completeDiscordLinkMock.mockResolvedValue({
       data: { discordUsername: "collector", discordUserId: "1" },
     });
@@ -57,6 +65,8 @@ describe("DiscordLinkPage", () => {
   it("renders confirm link for signed-in users with a token", async () => {
     renderPage();
     expect(await screen.findByRole("heading", { name: /link discord/i })).toBeInTheDocument();
+    expect(await screen.findByText(/you are linking discord user/i)).toBeInTheDocument();
+    expect(screen.getByText("collector")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /confirm link/i })).toBeInTheDocument();
   });
 

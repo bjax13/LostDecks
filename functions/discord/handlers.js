@@ -85,6 +85,11 @@ async function handleStashShare(interaction) {
 
   const refreshed = await refreshUserShare(db, context);
   if (!refreshed.ok) {
+    if (refreshed.reason === "not_owner") {
+      return collectionsPageButton(
+        "Your saved public share id points at another collector's list. Create your own public trade list on ShardStash (Collection → ISO/UFT share), then run `/stash share` again.",
+      );
+    }
     return collectionsPageButton(
       "Your public trade list is not active. Enable sharing on ShardStash, then try again.",
     );

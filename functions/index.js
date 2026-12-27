@@ -32,6 +32,7 @@ const { renderShareMeta } = require("./shareMeta");
 const { discordInteractions } = require("./discord/interactions");
 const {
   completeDiscordLink,
+  previewDiscordLink,
   getDiscordLinkStatus,
   unlinkDiscordAccount,
 } = require("./discordLink");
@@ -263,6 +264,8 @@ exports.analyzeCollectionPhotos = analyzeCollectionPhotos;
 exports.renderShareMeta = renderShareMeta;
 exports.discordInteractions = discordInteractions;
 exports.completeDiscordLink = completeDiscordLink;
+exports.previewDiscordLink = previewDiscordLink;
+exports.previewDiscordLinkToken = previewDiscordLink;
 exports.getDiscordLinkStatus = getDiscordLinkStatus;
 exports.unlinkDiscordAccount = unlinkDiscordAccount;
 
