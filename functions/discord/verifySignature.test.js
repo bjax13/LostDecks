@@ -28,13 +28,35 @@ test("verifyDiscordRequestSignature rejects tampered bodies", () => {
   const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
   const rawPublic = publicKey.export({ type: "spki", format: "der" }).subarray(-32);
   const publicKeyHex = rawPublic.toString("hex");
-  const timestamp = "1700000000";
+  const nowMs = Date.UTC(2024, 0, 15, 12, 0, 0);
+  const timestamp = String(Math.floor(nowMs / 1000));
   const rawBody = Buffer.from('{"type":1}', "utf8");
   const signature = signBody({ privateKey, timestamp, body: rawBody });
 
   const tampered = Buffer.from('{"type":2}', "utf8");
   assert.equal(
-    verifyDiscordRequestSignature({ timestamp, signature, rawBody: tampered, publicKeyHex }),
+    verifyDiscordRequestSignature({
+      timestamp,
+      signature,
+      rawBody: tampered,
+      publicKeyHex,
+      nowMs,
+    }),
+    false,
+  );
+});
+
+test("verifyDiscordRequestSignature rejects stale timestamps", () => {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
+  const rawPublic = publicKey.export({ type: "spki", format: "der" }).subarray(-32);
+  const publicKeyHex = rawPublic.toString("hex");
+  const nowMs = Date.UTC(2024, 0, 15, 12, 0, 0);
+  const timestamp = String(Math.floor(nowMs / 1000) - 60 * 10);
+  const rawBody = Buffer.from('{"type":1}', "utf8");
+  const signature = signBody({ privateKey, timestamp, body: rawBody });
+
+  assert.equal(
+    verifyDiscordRequestSignature({ timestamp, signature, rawBody, publicKeyHex, nowMs }),
     false,
   );
 });
