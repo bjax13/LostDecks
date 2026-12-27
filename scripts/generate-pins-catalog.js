@@ -18,7 +18,9 @@ const CSV_PATH = path.join(ROOT, "scripts/data/pin-bluebook-gid788070872.csv");
 const STORE_MAP_PATH = path.join(ROOT, "scripts/data/pin-dragonsteel-store-map.json");
 const ARCHIVE_MAP_PATH = path.join(ROOT, "scripts/data/pin-archive-map.json");
 const IMAGE_MAP_PATH = path.join(ROOT, "scripts/data/pin-images.json");
-const OUT_PATH = path.join(ROOT, "frontend/src/storyData/pins-catalog.json");
+const OUT_PATH = process.env.PINS_CATALOG_OUT
+  ? path.resolve(process.env.PINS_CATALOG_OUT)
+  : path.join(ROOT, "frontend/src/storyData/pins-catalog.json");
 const STORE_URL_RE = /^https:\/\/www\.dragonsteelbooks\.com\/products\/[a-z0-9-]+$/;
 const ARCHIVE_URL_RE =
   /^https:\/\/web\.archive\.org\/web\/(\d{14})\/https:\/\/(?:www\.dragonsteelbooks\.com|store\.brandonsanderson\.com)\/products\/[a-z0-9-]+$/;
