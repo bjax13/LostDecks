@@ -29,6 +29,7 @@ const { loadMatchScanInputs } = require("./matchScanCache");
 const { analyzeCollectionPhotos } = require("./aiPhotoImport");
 const { getAdminImportsReportHandler } = require("./adminImportsReport");
 const { renderShareMeta } = require("./shareMeta");
+const { renderRouteMeta } = require("./routeMeta");
 const { discordInteractions } = require("./discord/interactions");
 const {
   completeDiscordLink,
@@ -262,6 +263,7 @@ exports.getAdminImportsReport = onCall(
 exports.deleteMyAccount = deleteMyAccount;
 exports.analyzeCollectionPhotos = analyzeCollectionPhotos;
 exports.renderShareMeta = renderShareMeta;
+exports.renderRouteMeta = renderRouteMeta;
 exports.discordInteractions = discordInteractions;
 exports.completeDiscordLink = completeDiscordLink;
 exports.previewDiscordLink = previewDiscordLink;

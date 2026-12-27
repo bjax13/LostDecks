@@ -41,4 +41,31 @@ test.describe("smoke (e2e)", () => {
     ).toBeVisible();
     await expect(page.getByRole("navigation").getByRole("link", { name: "Home" })).toBeVisible();
   });
+
+  test("home hero shows growth copy and primary CTA", async ({ page }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", {
+        level: 1,
+        name: "Find trades for your Brandon Sanderson cards and pins.",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "Track your Cosmere collection in minutes, flag your extras and wants, and get matched with collectors ready to swap.",
+      ),
+    ).toBeVisible();
+    const hero = page.locator("section.home-hero");
+    await expect(hero.getByRole("link", { name: "Find my trades" })).toHaveAttribute(
+      "href",
+      "/getting-started",
+    );
+    await expect(hero.getByRole("link", { name: "Already have a list? Sign in" })).toHaveAttribute(
+      "href",
+      "/auth/login",
+    );
+    await expect(hero.getByRole("link", { name: "log my chasm friend pins" })).toHaveCount(0);
+    await expect(hero.getByRole("button", { name: "Sign In" })).toHaveCount(0);
+    await expect(hero.getByRole("link", { name: "View Collectibles" })).toHaveCount(0);
+  });
 });

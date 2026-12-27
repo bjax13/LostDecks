@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GETTING_STARTED_STEP } from "../../analytics/events.js";
+import { PendingPicksApplier } from "../../hooks/useApplyPendingPicks.js";
+import { loadPendingPicks } from "../../lib/pendingPicks.js";
 import { TestMemoryRouter } from "../../test/router.jsx";
 import {
   COLLECTIBLE_TYPE_BOTH,
@@ -35,9 +37,13 @@ vi.mock("../Collection/utils/bulkImport", async (importOriginal) => {
     applyBulkCollectionUpdate: (...args) => mockApplyBulkCollectionUpdate(...args),
   };
 });
-vi.mock("../../analytics/posthog.js", () => ({
-  captureEvent: (...args) => mockCaptureEvent(...args),
-}));
+vi.mock("../../analytics/posthog.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    captureEvent: (...args) => mockCaptureEvent(...args),
+  };
+});
 
 function setupUser() {
   return userEvent.setup({ delay: null });
@@ -115,8 +121,14 @@ async function applyBulkQuantity(user, bulkActions, quantity) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
   mockUseAuth.mockReturnValue({ user: null });
-  mockUseUserCollection.mockReturnValue({ entries: [], status: "ready", error: null });
+  mockUseUserCollection.mockReturnValue({
+    entries: [],
+    status: "ready",
+    serverConfirmed: false,
+    error: null,
+  });
   mockApplyBulkCollectionUpdate.mockResolvedValue({
     created: 0,
     updated: 0,
@@ -1697,6 +1709,7 @@ describe("GettingStartedPage", { timeout: 20_000 }, () => {
     renderPage();
 
     await goToCardReview(user);
+    await setElsecallerStoryFoilsToSome(user);
     await user.click(screen.getByRole("button", { name: "Sign in and save" }));
 
     expect(mockCaptureEvent).toHaveBeenCalledWith("sign_in_prompted", {
@@ -1708,6 +1721,7 @@ describe("GettingStartedPage", { timeout: 20_000 }, () => {
       onSuccess: expect.any(Function),
     });
     expect(mockApplyBulkCollectionUpdate).not.toHaveBeenCalled();
+    expect(loadPendingPicks()?.source).toMatchObject({ flow: "manual_review" });
   });
 
   it("keeps save disabled when the collection hook is not ready", async () => {
@@ -1758,11 +1772,18 @@ describe("GettingStartedPage", { timeout: 20_000 }, () => {
     function ChasmAuthHarness() {
       const [authUser, setAuthUser] = useState(null);
       mockUseAuth.mockReturnValue({ user: authUser });
+      mockUseUserCollection.mockReturnValue({
+        entries: [],
+        status: "ready",
+        serverConfirmed: Boolean(authUser),
+        error: null,
+      });
       return (
         <TestMemoryRouter initialEntries={[chasmPath]}>
           <button type="button" onClick={() => setAuthUser({ uid: "user-1" })}>
             Finish sign in
           </button>
+          <PendingPicksApplier />
           <GettingStartedPage />
         </TestMemoryRouter>
       );
@@ -1968,11 +1989,16 @@ describe("GettingStartedPage", { timeout: 20_000 }, () => {
         initialMode: "register",
         onSuccess: expect.any(Function),
       });
+      expect(loadPendingPicks()?.quantities).toEqual({ "PIN-CF-01": 1 });
       expect(
         screen.getByRole("group", { name: /chasmfriends pins shredhead quantity, 1$/i }),
       ).toBeInTheDocument();
 
       await user.click(screen.getByRole("button", { name: "Finish sign in" }));
+
+      await waitFor(() => {
+        expect(mockApplyBulkCollectionUpdate).toHaveBeenCalled();
+      });
 
       expect(
         await screen.findByRole("link", { name: "done. see who needs yours" }),
@@ -1989,7 +2015,7 @@ describe("GettingStartedPage", { timeout: 20_000 }, () => {
       ).toBeInTheDocument();
 
       const rows = mockApplyBulkCollectionUpdate.mock.calls[0][0].rows;
-      expect(rows).toEqual([expect.objectContaining({ skuId: "PIN-CF-01", quantity: "1" })]);
+      expect(rows).toEqual([expect.objectContaining({ skuId: "PIN-CF-01", quantity: 1 })]);
       expect(rows.every((row) => Number(row.quantity) > 0)).toBe(true);
       expectNoCardWord();
     });
