@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { SIGN_IN_PROMPTED } from "../../../analytics/events.js";
+import { captureEvent } from "../../../analytics/posthog.js";
 import TradeFlagTag from "../../../components/TradeFlagTag.jsx";
 import { useAuthModal } from "../../../contexts/AuthModalContext.jsx";
 import { isRetiredPinId, resolveSkuId } from "../../../data/collectibles";
+import { bumpPendingPick } from "../../../lib/pendingPicks.js";
 import { CLEARED_UFT_TOAST, normalizeTradeFlag } from "../../../lib/tradeFlag.js";
 import { useCollectionQuantityMutations } from "../hooks/useCollectionQuantityMutations";
 import { getOwnedQuantity } from "../utils/ownedQuantities";
@@ -79,6 +83,8 @@ export default function AddToCollectionButton({
   const { addToCollection, decrementFromCollection, status, error, user, reset } =
     useCollectionQuantityMutations();
   const { openAuthModal } = useAuthModal();
+  const location = useLocation();
+  const signInPromptedRef = useRef(false);
   const [feedback, setFeedback] = useState(null);
   const [pendingFinish, setPendingFinish] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
@@ -115,8 +121,15 @@ export default function AddToCollectionButton({
     setPendingPinAdd(false);
     setPendingAction(null);
     setLastAction(null);
+    signInPromptedRef.current = false;
     reset();
   }, [item, reset]);
+
+  useEffect(() => {
+    if (user) {
+      signInPromptedRef.current = false;
+    }
+  }, [user]);
 
   useEffect(() => {
     if (status === "success") {
@@ -167,17 +180,34 @@ export default function AddToCollectionButton({
     }
   };
 
-  const requireUser = () => {
-    if (!user) {
-      openAuthModal({ reason: "add-to-collection" });
-      return false;
+  const openSignInForCollectibles = (finish, { persistPick = false } = {}) => {
+    if (persistPick) {
+      const skuId = finish != null ? resolveSkuId(item, finish) : pinSkuId;
+      if (skuId) {
+        bumpPendingPick(skuId, {
+          flow: "collectibles_add",
+          returnTo: `${location.pathname}${location.search}`,
+        });
+      }
     }
-    return true;
+    if (!signInPromptedRef.current) {
+      signInPromptedRef.current = true;
+      captureEvent(SIGN_IN_PROMPTED, { reason: "collectibles-add" });
+    }
+    openAuthModal({ reason: "add-to-collection", initialMode: "register" });
+  };
+
+  const requireUser = (finish, options = {}) => {
+    if (user) {
+      return true;
+    }
+    openSignInForCollectibles(finish, options);
+    return false;
   };
 
   const handleAdd = async (finish) => {
     if (!item) return;
-    if (!requireUser()) return;
+    if (!requireUser(finish, { persistPick: true })) return;
 
     try {
       if (finish) {
@@ -198,7 +228,7 @@ export default function AddToCollectionButton({
       notifyQuantityChange(result);
     } catch (err) {
       if (err?.code === "auth-required") {
-        openAuthModal({ reason: "add-to-collection" });
+        openSignInForCollectibles(finish, { persistPick: true });
       } else {
         setFeedback({ type: "error", message: errorMessage });
       }
@@ -207,7 +237,7 @@ export default function AddToCollectionButton({
 
   const handleDecrement = async (finish) => {
     if (!item) return;
-    if (!requireUser()) return;
+    if (!requireUser(finish, { persistPick: false })) return;
 
     try {
       if (finish) {
@@ -233,7 +263,7 @@ export default function AddToCollectionButton({
       notifyQuantityChange(result);
     } catch (err) {
       if (err?.code === "auth-required") {
-        openAuthModal({ reason: "add-to-collection" });
+        openSignInForCollectibles(finish, { persistPick: false });
       } else {
         setFeedback({ type: "error", message: errorMessage });
       }

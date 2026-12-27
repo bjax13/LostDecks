@@ -492,6 +492,29 @@ export function isManualReviewSyncedWithEntries(entries, tree, coverage, quantit
   return true;
 }
 
+/**
+ * Absolute desired quantities for pending-picks storage (signed-out Getting Started saves).
+ *
+ * @param {Record<string, string>} coverage
+ * @param {Record<string, number>} quantities
+ * @param {typeof gettingStartedTree} [tree]
+ * @returns {Record<string, number>}
+ */
+export function buildGettingStartedPickQuantities(coverage, quantities, tree = gettingStartedTree) {
+  /** @type {Record<string, number>} */
+  const picks = {};
+  for (const row of buildCollectionRows(coverage, quantities, DEFAULT_MANUAL_QUANTITY, tree)) {
+    const qty = Number(row.quantity);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      continue;
+    }
+    const skuKey = String(row.skuId).trim().toUpperCase();
+    if (!skuKey) continue;
+    picks[skuKey] = Math.max(picks[skuKey] ?? 0, Math.floor(qty));
+  }
+  return picks;
+}
+
 export function buildCollectionRows(
   coverage,
   quantities,
