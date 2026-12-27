@@ -8,10 +8,11 @@ export function readDiscordLinkToken() {
 }
 
 export function persistDiscordLinkToken(token) {
-  if (!token || typeof sessionStorage === "undefined") {
+  const trimmed = typeof token === "string" ? token.trim() : "";
+  if (!trimmed || typeof sessionStorage === "undefined") {
     return;
   }
-  sessionStorage.setItem(DISCORD_LINK_TOKEN_STORAGE_KEY, token);
+  sessionStorage.setItem(DISCORD_LINK_TOKEN_STORAGE_KEY, trimmed);
 }
 
 export function clearDiscordLinkToken() {

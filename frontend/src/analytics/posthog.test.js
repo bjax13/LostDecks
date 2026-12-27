@@ -155,6 +155,8 @@ describe("posthog analytics", () => {
     const loginUrl = `https://shardstash.web.app/auth/login?redirect=${encodeURIComponent(`/discord/link?token=${secret}`)}`;
     expect(sanitizePageViewUrl(loginUrl)).not.toContain(secret);
     expect(sanitizePageViewUrl(loginUrl)).toContain("redirect=%2Fdiscord%2Flink");
+    expect(sanitizePageViewUrl("")).toBe("");
+    expect(sanitizePageViewUrl("/relative?token=secret")).not.toContain("secret");
   });
 
   it("captures pageviews only after init", async () => {
