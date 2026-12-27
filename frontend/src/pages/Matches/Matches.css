@@ -161,6 +161,135 @@
   user-select: all;
 }
 
+.matches-empty-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.matches-empty-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0.35rem;
+}
+
+.matches-empty-actions-lead {
+  margin: 0;
+  color: #d7ceff;
+  line-height: 1.55;
+  font-size: 0.95rem;
+}
+
+.matches-empty-actions-status {
+  margin: 0;
+  color: #c7bbff;
+  line-height: 1.5;
+}
+
+.matches-empty-inline-link {
+  color: #e6dcff;
+}
+
+.matches-empty-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.matches-empty-section-title {
+  margin: 0;
+  font-size: 1rem;
+  color: #f0eaff;
+  font-weight: 600;
+}
+
+.matches-empty-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.matches-empty-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid rgba(132, 105, 221, 0.45);
+  border-radius: 12px;
+  background: rgba(45, 31, 82, 0.5);
+  color: #f4f1ff;
+  padding: 0.65rem 0.85rem;
+}
+
+.matches-empty-item-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.matches-empty-item-name {
+  min-width: 0;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.matches-empty-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.matches-empty-item-qty {
+  color: #d2c9ff;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.matches-empty-item-flags {
+  display: inline-flex;
+  gap: 0.35rem;
+}
+
+.matches-empty-flag {
+  min-height: 2.25rem;
+  min-width: 2.75rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(168, 139, 255, 0.55);
+  background: rgba(30, 22, 58, 0.85);
+  color: #e8dcff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.matches-empty-flag--active {
+  background: rgba(132, 105, 221, 0.95);
+  border-color: rgba(208, 187, 255, 0.9);
+  color: #ffffff;
+}
+
+.matches-empty-flag:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.matches-empty-share {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(132, 105, 221, 0.28);
+}
+
 .matches-toolbar.cards-toolbar {
   margin-top: 0;
   padding: 1.75rem;

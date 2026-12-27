@@ -32,6 +32,7 @@ import {
   subscribeUserPreferences,
 } from "../../lib/userPreferences";
 import { GuestMatchesPreview } from "../GuestPreview";
+import MatchesEmptyActions from "./components/MatchesEmptyActions.jsx";
 import MatchesToolbar from "./components/MatchesToolbar";
 import MatchesWelcomeShare from "./components/MatchesWelcomeShare.jsx";
 import { matchLaneLabels } from "./constants";
@@ -556,9 +557,10 @@ function MatchesContent() {
       ) : null}
 
       {showEmptyMatches ? (
-        <section className="matches-panel">
+        <section className="matches-panel matches-empty-panel">
           <h2>No reciprocal matches yet</h2>
           <p>{welcome ? MATCHES_WELCOME_BODY : MATCHES_EMPTY_BODY}</p>
+          <MatchesEmptyActions />
         </section>
       ) : null}
 

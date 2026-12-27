@@ -14,6 +14,7 @@ import {
   QR_PICKS_SAVED,
   SIGN_IN_PROMPTED,
   SIGNUP_COMPLETED,
+  TRADE_FLAG_SET,
   TRADE_LIST_SHARED,
 } from "./events.js";
 
@@ -46,6 +47,10 @@ export const ANALYTICS_EVENT_CATALOG = {
   [MATCHES_VIEWED]: {
     description: "Matches page loaded with results",
     properties: { matchCount: "number", callerOptedOut: "boolean", pageIndex: "number" },
+  },
+  [TRADE_FLAG_SET]: {
+    description: "User set or cleared ISO / UFT on an item",
+    properties: { flag: "iso | uft", skuId: "string" },
   },
   [ISO_UFT_COPIED]: {
     description: "ISO/UFT Discord post copied",

@@ -428,6 +428,112 @@ export function buildIsoUftSkuLists(entries, { matchKeep = DEFAULT_MATCH_KEEP_BY
   return { iso, uft, skippedEntries };
 }
 
+const MATCHES_EMPTY_ACTION_LIMIT = 12;
+
+function skuLaneAndCard(sku) {
+  const finish = sku.finish ? sku.finish.toUpperCase() : null;
+  const card = getCollectibleRecord(sku.cardId);
+  if (!card) {
+    return null;
+  }
+  for (const section of SECTIONS) {
+    if (section.predicate({ card, finish })) {
+      return { lane: section.lane, card, finish, section };
+    }
+  }
+  return null;
+}
+
+/**
+ * Spare / gap SKUs a collector can flag from Matches when matchCount is zero.
+ * @returns {{ uftCandidates: { skuId: string; owned: number; extras: number }[]; isoCandidates: { skuId: string }[] }}
+ */
+export function buildMatchesEmptyActionCandidates(
+  entries,
+  { matchKeep = DEFAULT_MATCH_KEEP_BY_LANE, limit = MATCHES_EMPTY_ACTION_LIMIT } = {},
+) {
+  const { ownedSkuCounts } = buildOwnedSkuCounts(entries);
+  const tradeFlags = buildTradeFlagsBySku(entries);
+  const ownedCardIds = buildOwnedCardIds(ownedSkuCounts);
+  const keepByLane = normalizeMatchKeep(matchKeep);
+  const storyOrder = datasetStories.map((story) => story.title);
+  const storyRank = (title) => {
+    const index = storyOrder.indexOf(title);
+    return index === -1 ? Number.POSITIVE_INFINITY : index;
+  };
+
+  const uftRows = [];
+  const isoRows = [];
+  const seenUft = new Set();
+  const seenIso = new Set();
+  const startedStoriesBySlug = new Map();
+
+  for (const sku of datasetSkus) {
+    const skuId = skuKey(sku.skuId);
+    const meta = skuLaneAndCard(sku);
+    if (!meta) {
+      continue;
+    }
+    const { lane, card, section } = meta;
+    let startedStories = startedStoriesBySlug.get(section.slug);
+    if (!startedStories) {
+      startedStories = buildStartedStoryTitles(section.predicate, ownedSkuCounts);
+      startedStoriesBySlug.set(section.slug, startedStories);
+    }
+    const keepThreshold = keepByLane[lane] ?? 1;
+    const ownedCount = ownedSkuCounts.get(skuId) ?? 0;
+    const flag = tradeFlags.get(skuId) || null;
+    const storyTitle = getStoryTitle(card);
+    const sortTuple = [storyRank(storyTitle), storyTitle, card.number ?? 0, skuId];
+
+    if (flag !== "uft" && ownedCount > keepThreshold && !seenUft.has(skuId)) {
+      seenUft.add(skuId);
+      uftRows.push({
+        skuId,
+        owned: ownedCount,
+        extras: ownedCount - keepThreshold,
+        sortTuple,
+      });
+    }
+
+    if (
+      flag !== "iso" &&
+      ownedCount === 0 &&
+      !ownedCardIds.has(sku.cardId) &&
+      startedStories.has(storyTitle) &&
+      !seenIso.has(skuId)
+    ) {
+      seenIso.add(skuId);
+      isoRows.push({ skuId, sortTuple });
+    }
+  }
+
+  const sortRows = (rows) =>
+    rows.sort((a, b) => {
+      const left = a.sortTuple;
+      const right = b.sortTuple;
+      for (let index = 0; index < left.length; index += 1) {
+        const cmp = left[index] < right[index] ? -1 : left[index] > right[index] ? 1 : 0;
+        if (cmp !== 0) {
+          return cmp;
+        }
+      }
+      return 0;
+    });
+
+  sortRows(uftRows);
+  sortRows(isoRows);
+
+  return {
+    uftCandidates: uftRows.slice(0, limit).map(({ skuId, owned, extras }) => ({
+      skuId,
+      owned,
+      extras,
+    })),
+    isoCandidates: isoRows.slice(0, limit).map(({ skuId }) => ({ skuId })),
+  };
+}
+
 /** Discord standard message character limit (4,000 with Nitro — we target the default). */
 export const DISCORD_MESSAGE_CHAR_LIMIT = 2000;
 
