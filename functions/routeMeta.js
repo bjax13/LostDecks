@@ -15,6 +15,8 @@ async function renderRouteMetaHtml(pathname) {
     description: meta.description,
     url: meta.url,
     image: meta.image,
+    imageWidth: meta.imageWidth,
+    imageHeight: meta.imageHeight,
     robots: meta.notFound ? "noindex" : undefined,
   });
   return { html: injected, notFound: meta.notFound };

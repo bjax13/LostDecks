@@ -21,11 +21,34 @@ const SAMPLE_HTML = `<!DOCTYPE html>
   <meta property="og:description" content="Track your Lost Tales Story Deck cards and ChasmFriends pins, and find collectors to trade with.">
   <meta property="og:url" content="https://shardstash.web.app/">
   <meta property="og:image" content="https://shardstash.web.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="ShardStash">
   <meta name="twitter:description" content="Track your Lost Tales Story Deck cards and ChasmFriends pins, and find collectors to trade with.">
   <meta name="twitter:image" content="https://shardstash.web.app/og-image.png">
   <link rel="canonical" href="https://shardstash.web.app/">
+</head>
+<body><div id="root"></div></body>
+</html>`;
+
+/** Production Vite shell shape: no pre-injected canonical link (see frontend/index.html). */
+const SHELL_WITHOUT_CANONICAL = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>ShardStash</title>
+  <meta name="description" content="Track your Lost Tales Story Deck cards and ChasmFriends pins, and find collectors to trade with.">
+  <meta property="og:title" content="ShardStash">
+  <meta property="og:description" content="Track your Lost Tales Story Deck cards and ChasmFriends pins, and find collectors to trade with.">
+  <meta property="og:url" content="https://shardstash.web.app/">
+  <meta property="og:image" content="https://shardstash.web.app/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ShardStash">
+  <meta name="twitter:description" content="Track your Lost Tales Story Deck cards and ChasmFriends pins, and find collectors to trade with.">
+  <meta name="twitter:image" content="https://shardstash.web.app/og-image.png">
 </head>
 <body><div id="root"></div></body>
 </html>`;
@@ -128,6 +151,42 @@ test("renderRouteMetaHtml pin with photo injects og:image", async () => {
     html,
     new RegExp(`property="og:image" content="${expected.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`),
   );
+  assert.match(html, /<meta property="og:image:width" content="800">/);
+  assert.match(html, /<meta property="og:image:height" content="800">/);
+  assert.doesNotMatch(html, /<meta property="og:image:width" content="1200">/);
+});
+
+function assertShellWithoutCanonicalMetaIntegrity(html, canonicalHref) {
+  const escapedHref = escapeHtml(canonicalHref);
+  assert.match(
+    html,
+    new RegExp(`<link rel="canonical" href="${escapedHref.replaceAll("$", "\\$")}">`),
+  );
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.doesNotMatch(
+    html,
+    new RegExp(`href="${escapedHref.replaceAll("$", "\\$")}"><meta name="robots"`),
+  );
+  assert.equal((html.match(/<\/head>/g) ?? []).length, 1);
+}
+
+test("renderRouteMetaHtml dollar-sign paths do not corrupt head without canonical shell", async () => {
+  __test.setBaseHtmlForTests(SHELL_WITHOUT_CANONICAL);
+  const cases = [
+    {
+      pathname: "/collectibles/$&",
+      href: "https://shardstash.web.app/collectibles/$&",
+    },
+    {
+      pathname: "/collectibles/$$",
+      href: "https://shardstash.web.app/collectibles/$$",
+    },
+  ];
+  for (const { pathname, href } of cases) {
+    const { html, notFound } = await renderRouteMetaHtml(pathname);
+    assert.equal(notFound, true, pathname);
+    assertShellWithoutCanonicalMetaIntegrity(html, href);
+  }
 });
 
 test("pinOgImageUrl returns null for invalid version", () => {
@@ -169,4 +228,35 @@ test("renderRouteMeta handler sets cache headers and status", async () => {
 test("buildCollectibleDetailMeta aligns canonical path without doubled sku", () => {
   const meta = buildCollectibleDetailMeta("PIN-CF-01", "PIN-CF-01");
   assert.equal(meta.url, "https://shardstash.web.app/collectibles/PIN-CF-01");
+});
+
+test("resolveRouteSeo excess collectibles depth is notFound", () => {
+  const meta = resolveRouteSeo("/collectibles/a/b/c");
+  assert.equal(meta.notFound, true);
+  assert.equal(meta.url, "https://shardstash.web.app/collectibles/a/b/c");
+});
+
+test("renderRouteMeta returns 404 for excess collectibles depth (no redirect)", async () => {
+  const calls = [];
+  const res = {
+    setHeader(key, value) {
+      calls.push([key, value]);
+    },
+    status(code) {
+      return {
+        send(body) {
+          calls.push(["status", code, body]);
+        },
+      };
+    },
+    redirect(code, dest) {
+      calls.push(["redirect", code, dest]);
+    },
+  };
+
+  await renderRouteMeta({ path: "/collectibles/a/b/c", url: "/collectibles/a/b/c" }, res);
+  assert.ok(calls.some((c) => c[0] === "status" && c[1] === 404));
+  assert.ok(!calls.some((c) => c[0] === "redirect"));
+  const body = calls.find((c) => c[0] === "status" && c[1] === 404)?.[2] ?? "";
+  assert.match(body, /<meta name="robots" content="noindex">/);
 });

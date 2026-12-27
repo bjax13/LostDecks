@@ -170,13 +170,21 @@ function buildShareTitle(share) {
 /**
  * Replace or inject Open Graph / Twitter meta tags in the SPA shell HTML.
  * @param {string} html
- * @param {{ title: string, description: string, url: string, image?: string, robots?: string }} meta
+ * @param {{ title: string, description: string, url: string, image?: string, imageWidth?: number, imageHeight?: number, robots?: string }} meta
  */
 function injectShareMeta(html, meta) {
   const title = escapeHtml(meta.title);
   const description = escapeHtmlAttr(meta.description);
   const url = escapeHtmlAttr(meta.url);
   const image = escapeHtmlAttr(meta.image || DEFAULT_IMAGE);
+  const imageWidth =
+    meta.imageWidth != null && Number.isFinite(Number(meta.imageWidth))
+      ? escapeHtmlAttr(String(meta.imageWidth))
+      : null;
+  const imageHeight =
+    meta.imageHeight != null && Number.isFinite(Number(meta.imageHeight))
+      ? escapeHtmlAttr(String(meta.imageHeight))
+      : null;
 
   let next = html;
   next = next.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`);
@@ -200,6 +208,18 @@ function injectShareMeta(html, meta) {
     /<meta property="og:image" content="[^"]*"\s*\/?>/,
     () => `<meta property="og:image" content="${image}">`,
   );
+  if (imageWidth) {
+    next = next.replace(
+      /<meta property="og:image:width" content="[^"]*"\s*\/?>/,
+      () => `<meta property="og:image:width" content="${imageWidth}">`,
+    );
+  }
+  if (imageHeight) {
+    next = next.replace(
+      /<meta property="og:image:height" content="[^"]*"\s*\/?>/,
+      () => `<meta property="og:image:height" content="${imageHeight}">`,
+    );
+  }
   next = next.replace(
     /<meta name="twitter:title" content="[^"]*"\s*\/?>/,
     () => `<meta name="twitter:title" content="${title}">`,
@@ -218,7 +238,7 @@ function injectShareMeta(html, meta) {
       () => `<link rel="canonical" href="${url}">`,
     );
   } else {
-    next = next.replace("</head>", `  <link rel="canonical" href="${url}">\n</head>`);
+    next = next.replace("</head>", () => `  <link rel="canonical" href="${url}">\n</head>`);
   }
   if (typeof meta.robots === "string" && meta.robots.length > 0) {
     const robots = escapeHtmlAttr(meta.robots);
@@ -228,7 +248,7 @@ function injectShareMeta(html, meta) {
         () => `<meta name="robots" content="${robots}">`,
       );
     } else {
-      next = next.replace("</head>", `  <meta name="robots" content="${robots}">\n</head>`);
+      next = next.replace("</head>", () => `  <meta name="robots" content="${robots}">\n</head>`);
     }
   }
   return next;
