@@ -1,5 +1,4 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { datasetMeta, pinDatasetMeta } from "../../data/collectibles";
 import { TestMemoryRouter } from "../../test/router.jsx";
@@ -56,7 +55,10 @@ describe("Home page", () => {
     renderHome();
 
     expect(
-      screen.getByRole("heading", { level: 1, name: /track your collectibles in one place/i }),
+      screen.getByRole("heading", {
+        level: 1,
+        name: /find trades for your brandon sanderson cards and pins/i,
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Supported Collections" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What You Can Do Today" })).toBeInTheDocument();
@@ -72,49 +74,21 @@ describe("Home page", () => {
   });
 
   describe("guest", () => {
-    it("calls openAuthModal when Sign In is clicked", async () => {
-      const user = userEvent.setup({ delay: null });
+    it("links hero sign-in text to /auth/login", () => {
       renderHome();
 
-      await user.click(screen.getByRole("button", { name: "Sign In" }));
-      expect(mockOpenAuthModal).toHaveBeenCalledWith({ reason: "home-sign-in" });
+      expect(screen.getByRole("link", { name: "Already have a list? Sign in" })).toHaveAttribute(
+        "href",
+        "/auth/login",
+      );
     });
 
-    it("links Getting Started to the dedicated setup page", () => {
+    it("links Find my trades to getting started", () => {
       renderHome();
 
-      expect(screen.getAllByRole("link", { name: "Getting Started" })[0]).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Find my trades" })).toHaveAttribute(
         "href",
         "/getting-started",
-      );
-    });
-
-    it("links the hero Chasm Friend shortcut to the filtered pin review", () => {
-      renderHome();
-      const hero = screen
-        .getByRole("heading", { level: 1, name: /track your collectibles in one place/i })
-        .closest("section");
-      expect(hero).toBeTruthy();
-      const actions = within(hero).getByRole("link", { name: "Getting Started" }).parentElement;
-      const actionNames = within(actions)
-        .getAllByRole("link")
-        .map((link) => link.textContent);
-      expect(actionNames.slice(0, 2)).toEqual(["Getting Started", "log my chasm friend pins"]);
-      expect(within(hero).getByRole("link", { name: "log my chasm friend pins" })).toHaveAttribute(
-        "href",
-        "/getting-started?pins=chasmfriends",
-      );
-    });
-
-    it("links View Collectibles in hero to /collectibles", () => {
-      renderHome();
-      const hero = screen
-        .getByRole("heading", { level: 1, name: /track your collectibles in one place/i })
-        .closest("section");
-      expect(hero).toBeTruthy();
-      expect(within(hero).getByRole("link", { name: "View Collectibles" })).toHaveAttribute(
-        "href",
-        "/collectibles",
       );
     });
 
@@ -146,9 +120,11 @@ describe("Home page", () => {
       });
     });
 
-    it("hides Sign In and shows welcome message", () => {
+    it("hides hero sign-in link and shows welcome message", () => {
       renderHome();
-      expect(screen.queryByRole("button", { name: "Sign In" })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Already have a list? Sign in" }),
+      ).not.toBeInTheDocument();
       expect(screen.getByText(/welcome back, collector/i)).toBeInTheDocument();
     });
 
