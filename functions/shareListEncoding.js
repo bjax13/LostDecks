@@ -11,6 +11,30 @@ const SHARE_UFT_MAX_LEN = 20000;
 
 const UFT_PAIR_BODY = `${SHARE_SKU_BODY}:[1-9][0-9]{0,2}`;
 
+function encodeIsoSkuList(skus) {
+  const list = Array.isArray(skus)
+    ? skus.filter((id) => typeof id === "string" && id.length > 0)
+    : [];
+  return list.join(",");
+}
+
+function encodeUftSkuList(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    return "";
+  }
+  return rows
+    .filter(
+      (row) =>
+        row &&
+        typeof row.skuId === "string" &&
+        Number.isInteger(row.quantity) &&
+        row.quantity >= 1 &&
+        row.quantity <= 999,
+    )
+    .map((row) => `${row.skuId}:${row.quantity}`)
+    .join(",");
+}
+
 function parseIsoSkuField(value) {
   if (typeof value !== "string" || value.length === 0) {
     return [];
@@ -85,6 +109,8 @@ module.exports = {
   SHARE_ISO_MAX_LEN,
   SHARE_UFT_MAX_LEN,
   SHARE_SKU_PATTERN,
+  encodeIsoSkuList,
+  encodeUftSkuList,
   parseIsoSkuField,
   parseUftSkuField,
   buildShareIsoRegex,
