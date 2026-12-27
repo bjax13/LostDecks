@@ -102,4 +102,50 @@ describe("DiscordLinkPage", () => {
     });
     expect(await screen.findByText(/linked discord user collector/i)).toBeInTheDocument();
   });
+
+  it("disables confirm when token preview fails", async () => {
+    previewDiscordLinkMock.mockRejectedValueOnce(new Error("expired"));
+    renderPage();
+    expect(await screen.findByText(/expired/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /confirm link/i })).toBeDisabled();
+  });
+
+  it("shows existing ShardStash Discord link when status reports linked", async () => {
+    getDiscordLinkStatusMock.mockResolvedValueOnce({
+      data: { linked: true, discordUsername: "old-name" },
+    });
+    renderPage();
+    expect(await screen.findByText(/already linked to discord \(old-name\)/i)).toBeInTheDocument();
+  });
+
+  it("prompts to replace when completeDiscordLink reports already-exists", async () => {
+    const user = userEvent.setup();
+    completeDiscordLinkMock.mockRejectedValueOnce({ code: "functions/already-exists" });
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /confirm link/i }));
+    expect(await screen.findByText(/already linked elsewhere/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /replace existing link/i })).toBeInTheDocument();
+  });
+
+  it("shows a generic success message when Discord username is missing", async () => {
+    const user = userEvent.setup();
+    completeDiscordLinkMock.mockResolvedValueOnce({ data: {} });
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /confirm link/i }));
+    expect(await screen.findByText(/discord account linked/i)).toBeInTheDocument();
+  });
+
+  it("shows link status error when getDiscordLinkStatus fails", async () => {
+    getDiscordLinkStatusMock.mockRejectedValueOnce(new Error("network"));
+    renderPage();
+    expect(await screen.findByText(/could not load your link status/i)).toBeInTheDocument();
+  });
+
+  it("falls back to discord user id when preview has no username", async () => {
+    previewDiscordLinkMock.mockResolvedValueOnce({
+      data: { discordUserId: "999" },
+    });
+    renderPage();
+    expect(await screen.findByText("999")).toBeInTheDocument();
+  });
 });
