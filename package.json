@@ -1,6 +1,9 @@
 {
   "name": "lost-tales-marketplace-repo",
   "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "format": "biome format --write .",
     "lint": "biome lint .",
