@@ -53,6 +53,7 @@ const RETIRED_IDS = [
   "PIN-CPS4-06",
   "PIN-CPS4-11",
   "PIN-CPS4-12",
+  "PIN-CPS4-13",
   "PIN-CYTO-01",
 ];
 const RENAMED = {
@@ -145,6 +146,7 @@ const PREVIOUS_PIN_IDS = [
   "PIN-CPS4-10",
   "PIN-CPS4-11",
   "PIN-CPS4-12",
+  "PIN-CPS4-13",
   "PIN-KRO-01",
   "PIN-KRO-02",
   "PIN-KRO-03",
@@ -316,6 +318,8 @@ test("listed pins omit retired ids, keep every previous id, and use the cleaned 
   assert.equal(byId.get("PIN-CPS4-08").name, "December");
   assert.equal(byId.get("PIN-CPS4-09").name, "The Girl Who Looked Up");
   assert.equal(byId.get("PIN-CPS4-10").name, "Coatrack Hoid");
+  assert.equal(byId.get("PIN-CPS4-13").name, "Series 4 - Pin 0 -");
+  assert.equal(byId.get("PIN-CPS4-13").number, 13);
   assert.equal(byId.get("PIN-CAMP-01").name, "Fires of December");
   assert.equal(byId.get("PIN-CYTO-01").name, "DDF Two-Tone");
   assert.equal(byId.get("PIN-CYTO-04").name, "Doom Slug");

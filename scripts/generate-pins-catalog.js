@@ -75,7 +75,8 @@ const DISPLAY_NAME_BY_ID = {
 /**
  * Stop listing these ids. Blank Series rows stay in the snapshot CSV so
  * assignNumbers does not move later ids (blank Series rows without a name
- * stay retired because SERIES_PIN_RE requires a name). PIN-CYTO-01 stays in the CSV so
+ * stay retired because SERIES_PIN_RE requires a name; the trailing blank Series 4
+ * Pin 0 row stays PIN-CPS4-13 for legacy imports). PIN-CYTO-01 stays in the CSV so
  * PIN-CYTO-02 and later keep their numbers.
  */
 const RETIRED_PIN_IDS = new Set([
@@ -84,6 +85,7 @@ const RETIRED_PIN_IDS = new Set([
   "PIN-CPS4-06",
   "PIN-CPS4-11",
   "PIN-CPS4-12",
+  "PIN-CPS4-13",
   "PIN-CYTO-01",
 ]);
 

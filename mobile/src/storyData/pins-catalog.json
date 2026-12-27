@@ -2606,6 +2606,19 @@
       "sourceName": null
     },
     {
+      "id": "PIN-CPS4-13",
+      "name": "Series 4 - Pin 0 -",
+      "series": "Character Pin Series 4",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 13,
+      "detail": "Character Pin Series 4 · US",
+      "country": "US",
+      "release": null,
+      "notes": null,
+      "sourceName": null
+    },
+    {
       "id": "PIN-CYTO-01",
       "name": "DDF Two-Tone",
       "series": "Cytoverse",

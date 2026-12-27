@@ -14,6 +14,7 @@ const RETIRED_IDS = [
   "PIN-CPS4-06",
   "PIN-CPS4-11",
   "PIN-CPS4-12",
+  "PIN-CPS4-13",
   "PIN-CYTO-01",
 ];
 
@@ -46,6 +47,8 @@ describe("pin catalog listing", () => {
     expect(getSkuRecord("PIN-CPS4-03")?.card?.displayName).toBe("Series 4 - Pin 3 -");
     expect(getCollectibleRecord("PIN-CPS4-00")?.displayName).toBe("Kara Stewart");
     expect(getCollectibleRecord("PIN-CPS4-08")?.displayName).toBe("December");
+    expect(getCollectibleRecord("PIN-CPS4-13")?.displayName).toBe("Series 4 - Pin 0 -");
+    expect(getSkuRecord("PIN-CPS4-13")?.card?.displayName).toBe("Series 4 - Pin 0 -");
     expect(getCollectibleRecord("PIN-CYTO-01")?.displayName).toBe("DDF Two-Tone");
 
     expect(getCollectibleRecord("PIN-CPS4-05")?.displayName).toBe("Captain Tress");
