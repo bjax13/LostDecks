@@ -1153,9 +1153,9 @@ describe("GettingStartedPage", { timeout: 20_000 }, () => {
     ).toHaveAttribute("title", "Sazed");
     expect(captain.closest(".getting-started__sku-list")).toHaveStyle({
       "--sku-cols": "4",
-      "--sku-rows": "1",
+      "--sku-rows": "2",
       "--sku-cols-narrow": "1",
-      "--sku-rows-narrow": "4",
+      "--sku-rows-narrow": "8",
     });
     expect(screen.queryByText("Series 4 - Pin 3 - :")).not.toBeInTheDocument();
     expect(screen.queryByText("Series 4 - Pin 0 - :")).not.toBeInTheDocument();

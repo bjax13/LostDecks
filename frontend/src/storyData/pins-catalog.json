@@ -2,8 +2,8 @@
   "meta": {
     "setId": "PINS",
     "setName": "Pins",
-    "totalUniquePins": 161,
-    "totalSkus": 161,
+    "totalUniquePins": 173,
+    "totalSkus": 173,
     "sources": [
       {
         "id": "ChasmFriends",
@@ -13,7 +13,7 @@
       {
         "id": "SCG",
         "name": "Sanderson Collectors Guild Pins",
-        "pinCount": 156,
+        "pinCount": 168,
         "sheetTitle": "Sanderson Collectors Guild Pin List",
         "sheetGid": "788070872",
         "dataAsOf": "2026-09-28"
@@ -922,6 +922,19 @@
       "storeMatch": "exact"
     },
     {
+      "id": "PIN-CPS4-00",
+      "name": "Kara Stewart",
+      "series": "Character Pin Series 4",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 0,
+      "detail": "Character Pin Series 4 · US",
+      "country": "US",
+      "release": "Released at DSNX26, later on the Dragonsteel store",
+      "notes": "VP of Merchandise and Events",
+      "sourceName": "Series 4 - Pin 0 - Kara Stewart"
+    },
+    {
       "id": "PIN-CPS4-01",
       "name": "Sazed",
       "series": "Character Pin Series 4",
@@ -981,6 +994,45 @@
       "sourceName": "Series 4 - Pin 7 - Maya",
       "storeUrl": "https://www.dragonsteelbooks.com/products/dcp-series-4-007-maya",
       "storeMatch": "exact"
+    },
+    {
+      "id": "PIN-CPS4-08",
+      "name": "December",
+      "series": "Character Pin Series 4",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 8,
+      "detail": "Character Pin Series 4 · US",
+      "country": "US",
+      "release": "Released at DSNX26, later on the Dragonsteel store",
+      "notes": null,
+      "sourceName": "Series 4 - Pin 8 - December"
+    },
+    {
+      "id": "PIN-CPS4-09",
+      "name": "The Girl Who Looked Up",
+      "series": "Character Pin Series 4",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 9,
+      "detail": "Character Pin Series 4 · US",
+      "country": "US",
+      "release": "Released at DSNX26, later on the Dragonsteel store",
+      "notes": null,
+      "sourceName": "Series 4 - Pin 9 - The Girl Who Looked Up"
+    },
+    {
+      "id": "PIN-CPS4-10",
+      "name": "Coatrack Hoid",
+      "series": "Character Pin Series 4",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 10,
+      "detail": "Character Pin Series 4 · US",
+      "country": "US",
+      "release": "Released at DSNX26, later on the Dragonsteel store",
+      "notes": null,
+      "sourceName": "Series 4 - Pin 10 - Coatrack Hoid"
     },
     {
       "id": "PIN-KRO-01",
@@ -2184,6 +2236,84 @@
       "storeMatch": "bundle"
     },
     {
+      "id": "PIN-CAMP-02",
+      "name": "Demon Pin #1",
+      "series": "Campaign Pin",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 2,
+      "detail": "Campaign Pin · US",
+      "country": "US",
+      "release": "Released at DSNX26 with the Fires of December demon pin set",
+      "notes": "Official backing card: Demon Pin #1",
+      "sourceName": null
+    },
+    {
+      "id": "PIN-CAMP-03",
+      "name": "Demon Pin #2",
+      "series": "Campaign Pin",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 3,
+      "detail": "Campaign Pin · US",
+      "country": "US",
+      "release": "Released at DSNX26 with the Fires of December demon pin set",
+      "notes": "Official backing card: Demon Pin #2",
+      "sourceName": null
+    },
+    {
+      "id": "PIN-CAMP-04",
+      "name": "Demon Pin #3",
+      "series": "Campaign Pin",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 4,
+      "detail": "Campaign Pin · US",
+      "country": "US",
+      "release": "Released at DSNX26 with the Fires of December demon pin set",
+      "notes": "Official backing card: Demon Pin #3",
+      "sourceName": null
+    },
+    {
+      "id": "PIN-CAMP-05",
+      "name": "Demon Pin #4",
+      "series": "Campaign Pin",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 5,
+      "detail": "Campaign Pin · US",
+      "country": "US",
+      "release": "Released at DSNX26 with the Fires of December demon pin set",
+      "notes": "Official backing card: Demon Pin #4",
+      "sourceName": null
+    },
+    {
+      "id": "PIN-CAMP-06",
+      "name": "Demon Pin #5",
+      "series": "Campaign Pin",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 6,
+      "detail": "Campaign Pin · US",
+      "country": "US",
+      "release": "Released at DSNX26 with the Fires of December demon pin set",
+      "notes": "Official backing card: Demon Pin #5",
+      "sourceName": null
+    },
+    {
+      "id": "PIN-CAMP-07",
+      "name": "Demon Pin #6",
+      "series": "Campaign Pin",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 7,
+      "detail": "Campaign Pin · US",
+      "country": "US",
+      "release": "Released at DSNX26 with the Fires of December demon pin set",
+      "notes": "Official backing card: Demon Pin #6",
+      "sourceName": null
+    },
+    {
       "id": "PIN-EVENT-01",
       "name": "StoryCon Event Pin",
       "series": "Event Pins",
@@ -2246,6 +2376,32 @@
       "country": "US",
       "release": "Convention exclusive at FanX 2026",
       "notes": null,
+      "sourceName": null
+    },
+    {
+      "id": "PIN-EVENT-06",
+      "name": "Dragonsteel Nexus 2026 Event Pin - Phoenix",
+      "series": "Event Pins",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 6,
+      "detail": "Event Pins · US",
+      "country": "US",
+      "release": "Convention exclusive at Dragonsteel Nexus 2026",
+      "notes": "Backing card: Dragonsteel Event Pin / DSNX 2026 con exclusive; winged design with DSNX 2026 text",
+      "sourceName": null
+    },
+    {
+      "id": "PIN-EVENT-07",
+      "name": "Dragonsteel Nexus 2026 Event Pin - Celestial",
+      "series": "Event Pins",
+      "catalog": "SCG",
+      "catalogName": "Sanderson Collectors Guild Pins",
+      "number": 7,
+      "detail": "Event Pins · US",
+      "country": "US",
+      "release": "Convention exclusive at Dragonsteel Nexus 2026",
+      "notes": "Backing card: Dragonsteel Event Pin / DSNX 2026 con exclusive; crescent moon and star motif",
       "sourceName": null
     },
     {
@@ -2417,45 +2573,6 @@
       "catalog": "SCG",
       "catalogName": "Sanderson Collectors Guild Pins",
       "number": 6,
-      "detail": "Character Pin Series 4 · US",
-      "country": "US",
-      "release": null,
-      "notes": null,
-      "sourceName": null
-    },
-    {
-      "id": "PIN-CPS4-08",
-      "name": "Series 4 - Pin 8 -",
-      "series": "Character Pin Series 4",
-      "catalog": "SCG",
-      "catalogName": "Sanderson Collectors Guild Pins",
-      "number": 8,
-      "detail": "Character Pin Series 4 · US",
-      "country": "US",
-      "release": null,
-      "notes": null,
-      "sourceName": null
-    },
-    {
-      "id": "PIN-CPS4-09",
-      "name": "Series 4 - Pin 9 -",
-      "series": "Character Pin Series 4",
-      "catalog": "SCG",
-      "catalogName": "Sanderson Collectors Guild Pins",
-      "number": 9,
-      "detail": "Character Pin Series 4 · US",
-      "country": "US",
-      "release": null,
-      "notes": null,
-      "sourceName": null
-    },
-    {
-      "id": "PIN-CPS4-10",
-      "name": "Series 4 - Pin 10 -",
-      "series": "Character Pin Series 4",
-      "catalog": "SCG",
-      "catalogName": "Sanderson Collectors Guild Pins",
-      "number": 10,
       "detail": "Character Pin Series 4 · US",
       "country": "US",
       "release": null,
@@ -2802,6 +2919,11 @@
       "finish": null
     },
     {
+      "skuId": "PIN-CPS4-00",
+      "cardId": "PIN-CPS4-00",
+      "finish": null
+    },
+    {
       "skuId": "PIN-CPS4-01",
       "cardId": "PIN-CPS4-01",
       "finish": null
@@ -2819,6 +2941,21 @@
     {
       "skuId": "PIN-CPS4-07",
       "cardId": "PIN-CPS4-07",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-CPS4-08",
+      "cardId": "PIN-CPS4-08",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-CPS4-09",
+      "cardId": "PIN-CPS4-09",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-CPS4-10",
+      "cardId": "PIN-CPS4-10",
       "finish": null
     },
     {
@@ -3247,6 +3384,36 @@
       "finish": null
     },
     {
+      "skuId": "PIN-CAMP-02",
+      "cardId": "PIN-CAMP-02",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-CAMP-03",
+      "cardId": "PIN-CAMP-03",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-CAMP-04",
+      "cardId": "PIN-CAMP-04",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-CAMP-05",
+      "cardId": "PIN-CAMP-05",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-CAMP-06",
+      "cardId": "PIN-CAMP-06",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-CAMP-07",
+      "cardId": "PIN-CAMP-07",
+      "finish": null
+    },
+    {
       "skuId": "PIN-EVENT-01",
       "cardId": "PIN-EVENT-01",
       "finish": null
@@ -3269,6 +3436,16 @@
     {
       "skuId": "PIN-EVENT-05",
       "cardId": "PIN-EVENT-05",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-EVENT-06",
+      "cardId": "PIN-EVENT-06",
+      "finish": null
+    },
+    {
+      "skuId": "PIN-EVENT-07",
+      "cardId": "PIN-EVENT-07",
       "finish": null
     },
     {
