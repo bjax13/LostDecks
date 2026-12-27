@@ -110,7 +110,7 @@ Stable handles from this repo:
 - Getting Started profile choices and Account match toggles are radios or checkboxes inside a label. `click` activates that label.
 - Login h1: `Sign in to ShardStash`; Register h1: `Create your ShardStash account`
 - Collection h1: `Your Collection` (auth-gated; unauthenticated visitors land on `/auth/login` unless guest preview is active)
-- Matches h1: `Matches`; checkboxes `Only my state` and `Only my country` above the list (hidden when matching is disabled). Account h1: `Account Settings`; field group `Location for match filters` with Country select.
+- Matches h1: `Matches`; checkboxes `Only my state` and `Only my country` above the list (hidden when matching is disabled). Account h1: `Account Settings`; field group `Location for match filters` with Country combobox.
 
 Read `features/README.md` and the matching feature file before driving. A proof that uses one convenient entry point is incomplete when the map lists others.
 
