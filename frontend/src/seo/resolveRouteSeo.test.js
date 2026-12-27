@@ -35,6 +35,7 @@ describe("resolveRouteSeo", () => {
     expect(resolveRouteSeo("/collectibles/").pathname).toBe("/collectibles");
     expect(resolveRouteSeo("/admin/reports").title).toBe("Admin · ShardStash");
     expect(resolveRouteSeo("/terms?ref=footer").pathname).toBe("/terms");
+    expect(resolveRouteSeo("/discord/link").title).toBe("Link Discord · ShardStash");
     expect(resolveRouteSeo(null).pathname).toBe("/");
     expect(resolveRouteSeo("/does-not-exist").title).toBe("Page not found · ShardStash");
   });

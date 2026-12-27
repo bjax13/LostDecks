@@ -31,6 +31,12 @@ test("duplicate pin names require clarification without series cue", () => {
   }
 });
 
+test("Cosmere in duplicate list is ambiguous when only the bare series name appears in text", () => {
+  const parsed = parseTradeMessageContent("ISO\nTress, Yumi, Cosmere, Doom Slug, Bridge Four");
+  const ambiguousNames = parsed.ambiguous.map((entry) => entry.name).sort();
+  assert.deepEqual(ambiguousNames, ["Bridge Four", "Cosmere", "Doom Slug", "Tress", "Yumi"]);
+});
+
 test("story, herald, and nonsense shorthands resolve SKUs", () => {
   const story = parseToken("E5", { line: "E5 foil", sectionFinish: "FOIL" });
   assert.ok(story.skuIds[0].includes("ELS-05-FOIL"));

@@ -79,3 +79,38 @@ test("handleDiscordInteraction returns 401 for invalid signatures", async () => 
   await __test.handleDiscordInteraction(req, res, "aa".repeat(32));
   assert.equal(statusCode, 401);
 });
+
+test("deliverInteractionResult does not double-write res when deferred follow-up fails", async () => {
+  const interaction = { application_id: "app", token: "tok" };
+  let jsonCalls = 0;
+  const res = {
+    headersSent: false,
+    status() {
+      return this;
+    },
+    json(payload) {
+      jsonCalls += 1;
+      assert.equal(payload.type, 5);
+      return this;
+    },
+  };
+
+  const fetchImpl = async (url, init) => {
+    if (init?.method === "PATCH") {
+      return { ok: true, text: async () => "" };
+    }
+    return {
+      ok: false,
+      status: 429,
+      text: async () => "rate limited",
+    };
+  };
+
+  await __test.deliverInteractionResult(
+    interaction,
+    res,
+    { initial: { data: { content: "chunk-1" } }, followUps: ["chunk-2"] },
+    fetchImpl,
+  );
+  assert.equal(jsonCalls, 1);
+});

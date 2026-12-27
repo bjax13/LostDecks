@@ -5,7 +5,8 @@ const { onRequest } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const { verifyDiscordRequestSignature } = require("./verifySignature");
 const { routeInteraction } = require("./handlers");
-const { sendFollowUpMessages } = require("./followUp");
+const { sendDeferredEphemeralChunks } = require("./followUp");
+const { deferredEphemeral } = require("./responses");
 
 const DISCORD_PUBLIC_KEY = defineSecret("DISCORD_PUBLIC_KEY");
 
@@ -25,7 +26,37 @@ function readRawBody(req) {
   return Buffer.alloc(0);
 }
 
-async function handleDiscordInteraction(req, res, publicKeyHex) {
+function initialContent(initial) {
+  if (initial?.data && typeof initial.data.content === "string") {
+    return initial.data.content;
+  }
+  return "";
+}
+
+async function deliverInteractionResult(interaction, res, { initial, followUps }, fetchImpl) {
+  const hasFollowUps = Array.isArray(followUps) && followUps.length > 0;
+  if (!hasFollowUps) {
+    res.status(200).json(initial);
+    return;
+  }
+
+  const chunks = [initialContent(initial), ...followUps].filter(
+    (chunk) => typeof chunk === "string" && chunk.length > 0,
+  );
+  res.status(200).json(deferredEphemeral());
+  try {
+    await sendDeferredEphemeralChunks({
+      applicationId: interaction.application_id,
+      interactionToken: interaction.token,
+      chunks,
+      fetchImpl,
+    });
+  } catch (followErr) {
+    logger.error("Discord deferred follow-up failed", followErr);
+  }
+}
+
+async function handleDiscordInteraction(req, res, publicKeyHex, { fetchImpl } = {}) {
   const signature = req.get("X-Signature-Ed25519") || req.get("x-signature-ed25519");
   const timestamp = req.get("X-Signature-Timestamp") || req.get("x-signature-timestamp");
   const rawBody = readRawBody(req);
@@ -57,26 +88,19 @@ async function handleDiscordInteraction(req, res, publicKeyHex) {
   }
 
   try {
-    const { initial, followUps } = await routeInteraction(interaction);
-    res.status(200).json(initial);
-
-    if (Array.isArray(followUps) && followUps.length > 0) {
-      await sendFollowUpMessages({
-        applicationId: interaction.application_id,
-        interactionToken: interaction.token,
-        chunks: followUps,
-        ephemeral: true,
-      });
-    }
+    const routed = await routeInteraction(interaction);
+    await deliverInteractionResult(interaction, res, routed, fetchImpl ?? globalThis.fetch);
   } catch (err) {
     logger.error("Discord interaction failed", err);
-    res.status(200).json({
-      type: 4,
-      data: {
-        content: "Something went wrong on ShardStash. Try again in a moment.",
-        flags: 64,
-      },
-    });
+    if (!res.headersSent) {
+      res.status(200).json({
+        type: 4,
+        data: {
+          content: "Something went wrong on ShardStash. Try again in a moment.",
+          flags: 64,
+        },
+      });
+    }
   }
 }
 
@@ -105,6 +129,7 @@ module.exports = {
   discordInteractions,
   __test: {
     handleDiscordInteraction,
+    deliverInteractionResult,
     readRawBody,
     INTERACTION_PING,
     INTERACTION_APPLICATION_COMMAND,

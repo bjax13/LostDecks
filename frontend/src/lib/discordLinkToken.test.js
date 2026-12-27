@@ -26,6 +26,14 @@ describe("discordLinkToken", () => {
     expect(readDiscordLinkToken()).toBe("abc");
   });
 
+  it("consumeDiscordLinkTokenFromUrl ignores other routes", () => {
+    const token = "c".repeat(64);
+    window.history.replaceState({}, "", `/matches?token=${token}`);
+    consumeDiscordLinkTokenFromUrl();
+    expect(readDiscordLinkToken()).toBe("");
+    expect(window.location.search).toContain("token=");
+  });
+
   it("consumeDiscordLinkTokenFromUrl strips query and stores token", () => {
     const token = "d".repeat(64);
     window.history.replaceState({}, "", `/discord/link?token=${token}&foo=bar`);

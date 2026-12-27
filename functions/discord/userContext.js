@@ -81,12 +81,8 @@ function buildShareSnapshotPayload({ ownerUid, displayName, entries, matchKeep, 
       : "";
   const region =
     typeof preferences.matchRegion === "string" ? preferences.matchRegion.trim().slice(0, 60) : "";
-  if (handle) {
-    docData.discordHandle = handle;
-  }
-  if (region) {
-    docData.region = region;
-  }
+  docData.discordHandle = handle || FieldValue.delete();
+  docData.region = region || FieldValue.delete();
   return { docData, isoCount: iso.length, uftCount: uft.length };
 }
 

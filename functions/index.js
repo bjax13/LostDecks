@@ -265,7 +265,6 @@ exports.renderShareMeta = renderShareMeta;
 exports.discordInteractions = discordInteractions;
 exports.completeDiscordLink = completeDiscordLink;
 exports.previewDiscordLink = previewDiscordLink;
-exports.previewDiscordLinkToken = previewDiscordLink;
 exports.getDiscordLinkStatus = getDiscordLinkStatus;
 exports.unlinkDiscordAccount = unlinkDiscordAccount;
 

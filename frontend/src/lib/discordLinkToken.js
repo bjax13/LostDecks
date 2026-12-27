@@ -27,6 +27,10 @@ export function consumeDiscordLinkTokenFromUrl() {
   if (typeof window === "undefined" || !window.location) {
     return;
   }
+  const { pathname } = window.location;
+  if (pathname !== "/discord/link" && !pathname.startsWith("/discord/link/")) {
+    return;
+  }
   const params = new URLSearchParams(window.location.search);
   const token = params.get("token")?.trim() ?? "";
   if (!token) {

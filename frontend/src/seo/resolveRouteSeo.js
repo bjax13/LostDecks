@@ -44,6 +44,10 @@ const STATIC_PAGE_META = {
     title: `Account · ${SITE_NAME}`,
     description: DEFAULT_DESCRIPTION,
   },
+  "/discord/link": {
+    title: `Link Discord · ${SITE_NAME}`,
+    description: "Confirm linking your Discord account to ShardStash after using /stash link.",
+  },
   "/auth/login": {
     title: `Sign in · ${SITE_NAME}`,
     description: "Sign in to ShardStash to track your collection and find trade matches.",

@@ -1,6 +1,7 @@
 "use strict";
 
-const { FieldValue, getFirestore } = require("firebase-admin/firestore");
+const adminFirestore = require("firebase-admin/firestore");
+const { FieldValue } = adminFirestore;
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
 const {
   createDiscordLinkToken,
@@ -54,45 +55,61 @@ async function completeDiscordLinkHandler(request) {
   }
   const force = request.data?.force === true;
 
-  const db = getFirestore();
-  const { ref: tokenRef, data: tokenData, discordUserId } = await consumeLinkToken(db, token);
+  const db = adminFirestore.getFirestore();
+  const tokenRef = db.collection("discordLinkTokens").doc(token);
+  let discordUserId = "";
+  let discordUsername = "";
 
-  const existingForDiscord = await db.collection("discordLinks").doc(discordUserId).get();
-  if (existingForDiscord.exists) {
-    const existingUid = existingForDiscord.data()?.uid;
-    if (existingUid && existingUid !== uid && !force) {
-      throw new HttpsError(
-        "already-exists",
-        "This Discord account is already linked to another ShardStash user.",
-      );
+  await db.runTransaction(async (tx) => {
+    const tokenSnap = await tx.get(tokenRef);
+    const { data: tokenData, discordUserId: tokenDiscordUserId } = readLinkTokenData(tokenSnap);
+    discordUserId = tokenDiscordUserId;
+    discordUsername =
+      typeof tokenData.discordUsername === "string" ? tokenData.discordUsername : "";
+
+    const existingForDiscordRef = db.collection("discordLinks").doc(discordUserId);
+    const existingForDiscord = await tx.get(existingForDiscordRef);
+    if (existingForDiscord.exists) {
+      const existingUid = existingForDiscord.data()?.uid;
+      if (existingUid && existingUid !== uid && !force) {
+        throw new HttpsError(
+          "already-exists",
+          "This Discord account is already linked to another ShardStash user.",
+        );
+      }
     }
-  }
 
-  const existingForUser = await getDiscordLinkForUserId(db, uid);
-  if (existingForUser && existingForUser.discordUserId !== discordUserId && !force) {
-    throw new HttpsError(
-      "already-exists",
-      "Your ShardStash account is already linked to a different Discord account.",
-    );
-  }
+    const userLinksQuery = db.collection("discordLinks").where("uid", "==", uid).limit(1);
+    const userLinksSnap = await tx.get(userLinksQuery);
+    let priorDiscordUserId = null;
+    if (!userLinksSnap.empty) {
+      const priorDoc = userLinksSnap.docs[0];
+      if (priorDoc.id !== discordUserId) {
+        if (!force) {
+          throw new HttpsError(
+            "already-exists",
+            "Your ShardStash account is already linked to a different Discord account.",
+          );
+        }
+        priorDiscordUserId = priorDoc.id;
+      }
+    }
 
-  const batch = db.batch();
-  batch.set(db.collection("discordLinks").doc(discordUserId), {
-    uid,
-    discordUsername: tokenData.discordUsername || "",
-    linkedAt: FieldValue.serverTimestamp(),
+    tx.set(existingForDiscordRef, {
+      uid,
+      discordUsername,
+      linkedAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(tokenRef, { used: true, usedAt: FieldValue.serverTimestamp(), uid });
+    if (priorDiscordUserId) {
+      tx.delete(db.collection("discordLinks").doc(priorDiscordUserId));
+    }
   });
-  batch.update(tokenRef, { used: true, usedAt: FieldValue.serverTimestamp(), uid });
-  await batch.commit();
-
-  if (existingForUser && existingForUser.discordUserId !== discordUserId) {
-    await db.collection("discordLinks").doc(existingForUser.discordUserId).delete();
-  }
 
   return {
     linked: true,
     discordUserId,
-    discordUsername: tokenData.discordUsername || "",
+    discordUsername,
   };
 }
 
@@ -105,7 +122,7 @@ async function previewDiscordLinkHandler(request) {
   if (!/^[\da-f]{64}$/i.test(token)) {
     throw new HttpsError("invalid-argument", "Invalid link token.");
   }
-  const db = getFirestore();
+  const db = adminFirestore.getFirestore();
   const snap = await db.collection("discordLinkTokens").doc(token).get();
   const { discordUserId, discordUsername } = readLinkTokenData(snap);
   return { discordUserId, discordUsername };
@@ -116,7 +133,7 @@ async function getDiscordLinkStatusHandler(request) {
   if (!uid) {
     throw new HttpsError("unauthenticated", "You must be signed in.");
   }
-  const db = getFirestore();
+  const db = adminFirestore.getFirestore();
   const link = await getDiscordLinkForUserId(db, uid);
   if (!link) {
     return { linked: false };
@@ -134,7 +151,7 @@ async function unlinkDiscordAccountHandler(request) {
   if (!uid) {
     throw new HttpsError("unauthenticated", "You must be signed in.");
   }
-  const db = getFirestore();
+  const db = adminFirestore.getFirestore();
   const removed = await deleteDiscordLinksForUid(db, uid);
   return { unlinked: removed > 0 };
 }

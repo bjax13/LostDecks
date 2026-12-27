@@ -57,12 +57,21 @@ function pinsByName() {
   return pinsByName._cache;
 }
 
-function seriesCueInText(text, pin) {
+function seriesCueMatchesPinToken(seriesOrCatalogValue, pinToken) {
+  if (!pinToken || !DUPLICATE_PIN_NAMES.has(pinToken)) {
+    return false;
+  }
+  return normalizeToken(seriesOrCatalogValue) === normalizeToken(pinToken);
+}
+
+function seriesCueInText(text, pin, pinToken = "") {
   const series = pin.series || "";
   const catalog = pin.catalog || "";
   const hay = normalizeToken(text);
   if (series && hay.includes(normalizeToken(series))) {
-    return true;
+    if (!seriesCueMatchesPinToken(series, pinToken)) {
+      return true;
+    }
   }
   if (catalog && hay.includes(normalizeToken(catalog))) {
     return true;
@@ -87,7 +96,7 @@ function resolvePinFromToken(token, contextLine) {
     return { skuIds: getSkuIdsForCollectible(exact[0].id), ambiguous: null };
   }
   if (exact?.length > 1) {
-    const filtered = exact.filter((pin) => seriesCueInText(contextLine, pin));
+    const filtered = exact.filter((pin) => seriesCueInText(contextLine, pin, token));
     if (filtered.length === 1) {
       return { skuIds: getSkuIdsForCollectible(filtered[0].id), ambiguous: null };
     }
@@ -121,7 +130,7 @@ function resolvePinFromToken(token, contextLine) {
     return { skuIds: getSkuIdsForCollectible(matches[0].id), ambiguous: null };
   }
   if (matches.length > 1) {
-    const filtered = matches.filter((pin) => seriesCueInText(contextLine, pin));
+    const filtered = matches.filter((pin) => seriesCueInText(contextLine, pin, token));
     if (filtered.length === 1) {
       return { skuIds: getSkuIdsForCollectible(filtered[0].id), ambiguous: null };
     }
