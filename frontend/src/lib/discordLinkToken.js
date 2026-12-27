@@ -21,3 +21,20 @@ export function clearDiscordLinkToken() {
   }
   sessionStorage.removeItem(DISCORD_LINK_TOKEN_STORAGE_KEY);
 }
+
+/** Persist token and remove it from the address bar before analytics or routing. */
+export function consumeDiscordLinkTokenFromUrl() {
+  if (typeof window === "undefined" || !window.location) {
+    return;
+  }
+  const params = new URLSearchParams(window.location.search);
+  const token = params.get("token")?.trim() ?? "";
+  if (!token) {
+    return;
+  }
+  persistDiscordLinkToken(token);
+  params.delete("token");
+  const search = params.toString();
+  const next = `${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`;
+  window.history.replaceState(window.history.state, "", next);
+}

@@ -4,8 +4,10 @@ import App from "./App.jsx";
 import { capturePostHogException, initPostHog } from "./analytics/posthog.js";
 import AppErrorBoundary from "./components/AppErrorBoundary.jsx";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
+import { consumeDiscordLinkTokenFromUrl } from "./lib/discordLinkToken.js";
 import "../styles.css";
 
+consumeDiscordLinkTokenFromUrl();
 initPostHog();
 
 ReactDOM.createRoot(document.getElementById("root"), {

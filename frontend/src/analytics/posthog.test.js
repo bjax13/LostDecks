@@ -71,6 +71,7 @@ describe("posthog analytics", () => {
         api_host: "https://us.i.posthog.com",
         capture_pageview: false,
         capture_exceptions: true,
+        before_send: expect.any(Function),
         disable_surveys_automatic_display: true,
         advanced_enable_surveys: true,
       }),
@@ -144,6 +145,23 @@ describe("posthog analytics", () => {
       callback([], { isLoaded: true });
     });
     await expect(fetchPostHogFeedbackSurveyAvailability()).resolves.toBe(false);
+  });
+
+  it("sanitizePostHogEvent strips tokens from automatic URL properties", async () => {
+    const { sanitizePostHogEvent } = await import("./posthog.js");
+    const secret = "c".repeat(64);
+    const dirty = `https://shardstash.web.app/discord/link?token=${secret}`;
+    const cleaned = sanitizePostHogEvent({
+      event: "$pageleave",
+      properties: {
+        $current_url: dirty,
+        $session_entry_url: dirty,
+        other: 1,
+      },
+    });
+    expect(cleaned.properties.$current_url).not.toContain(secret);
+    expect(cleaned.properties.$session_entry_url).not.toContain(secret);
+    expect(cleaned.properties.other).toBe(1);
   });
 
   it("sanitizePageViewUrl strips discord link tokens from analytics URLs", async () => {

@@ -111,6 +111,7 @@ export function initPostHog() {
     // Custom FAB triggers surveys; do not show PostHog's automatic survey chrome.
     disable_surveys_automatic_display: true,
     advanced_enable_surveys: true,
+    before_send: sanitizePostHogEvent,
   });
   initialized = true;
 }
@@ -169,6 +170,35 @@ export function sanitizePageViewUrl(href) {
       .replace(/\?&/g, "?")
       .replace(/[?&]$/, "");
   }
+}
+
+const POSTHOG_URL_PROPERTY_KEYS = [
+  "$current_url",
+  "$session_entry_url",
+  "$initial_current_url",
+  "$referrer",
+];
+
+export function sanitizePostHogEvent(event) {
+  if (!event || typeof event !== "object") {
+    return event;
+  }
+  const properties = event.properties;
+  if (!properties || typeof properties !== "object") {
+    return event;
+  }
+  let changed = false;
+  const next = { ...properties };
+  for (const prop of POSTHOG_URL_PROPERTY_KEYS) {
+    if (typeof next[prop] === "string") {
+      const sanitized = sanitizePageViewUrl(next[prop]);
+      if (sanitized !== next[prop]) {
+        next[prop] = sanitized;
+        changed = true;
+      }
+    }
+  }
+  return changed ? { ...event, properties: next } : event;
 }
 
 export function capturePostHogPageView() {

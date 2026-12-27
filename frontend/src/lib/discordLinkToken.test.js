@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   clearDiscordLinkToken,
+  consumeDiscordLinkTokenFromUrl,
   DISCORD_LINK_TOKEN_STORAGE_KEY,
   persistDiscordLinkToken,
   readDiscordLinkToken,
@@ -23,6 +24,16 @@ describe("discordLinkToken", () => {
   it("trims whitespace when reading", () => {
     persistDiscordLinkToken("  abc  ");
     expect(readDiscordLinkToken()).toBe("abc");
+  });
+
+  it("consumeDiscordLinkTokenFromUrl strips query and stores token", () => {
+    const token = "d".repeat(64);
+    window.history.replaceState({}, "", `/discord/link?token=${token}&foo=bar`);
+    consumeDiscordLinkTokenFromUrl();
+    expect(readDiscordLinkToken()).toBe(token);
+    expect(window.location.pathname).toBe("/discord/link");
+    expect(window.location.search).toBe("?foo=bar");
+    expect(window.location.href).not.toContain(token);
   });
 
   it("ignores empty tokens on persist", () => {
