@@ -3,6 +3,7 @@
 const { getAuth } = require("firebase-admin/auth");
 const { FieldValue, getFirestore } = require("firebase-admin/firestore");
 const { HttpsError, onCall } = require("firebase-functions/v2/https");
+const { deleteDiscordLinksForUid } = require("./discord/linkFirestore");
 
 function uidOrEmpty(value) {
   return typeof value === "string" ? value : "";
@@ -75,6 +76,7 @@ async function deleteMyAccountHandler(request) {
   const db = getFirestore();
   await deleteQueryInBatches(db.collection("collections").where("ownerUid", "==", uid));
   await tombstoneUserOwnedShares(db, uid);
+  await deleteDiscordLinksForUid(db, uid);
   const preferencesRef = db.collection("userPreferences").doc(uid);
   await preferencesRef.delete();
   await db.collection("rateLimits").doc(uid).delete(); // harmless if missing

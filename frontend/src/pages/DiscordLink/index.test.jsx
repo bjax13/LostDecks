@@ -1,0 +1,86 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import DiscordLinkPage from "./index";
+
+const completeDiscordLinkMock = vi.fn();
+const getDiscordLinkStatusMock = vi.fn();
+
+vi.mock("../../contexts/AuthContext", () => ({
+  useAuth: () => ({
+    user: { uid: "user-1", email: "test@example.com" },
+    loading: false,
+  }),
+}));
+
+vi.mock("../../components/Auth/AuthGuard", () => ({
+  default: ({ children }) => children,
+}));
+
+vi.mock("../../lib/firebase", () => ({
+  functions: {},
+}));
+
+vi.mock("firebase/functions", () => ({
+  httpsCallable: (_functions, name) => {
+    if (name === "completeDiscordLink") {
+      return completeDiscordLinkMock;
+    }
+    if (name === "getDiscordLinkStatus") {
+      return getDiscordLinkStatusMock;
+    }
+    return vi.fn();
+  },
+}));
+
+function renderPage(token = "a".repeat(64)) {
+  return render(
+    <MemoryRouter initialEntries={[`/discord/link?token=${encodeURIComponent(token)}`]}>
+      <Routes>
+        <Route path="/discord/link" element={<DiscordLinkPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe("DiscordLinkPage", () => {
+  beforeEach(() => {
+    completeDiscordLinkMock.mockReset();
+    getDiscordLinkStatusMock.mockReset();
+    getDiscordLinkStatusMock.mockResolvedValue({ data: { linked: false } });
+    completeDiscordLinkMock.mockResolvedValue({
+      data: { discordUsername: "collector", discordUserId: "1" },
+    });
+  });
+
+  it("renders confirm link for signed-in users with a token", async () => {
+    renderPage();
+    expect(await screen.findByRole("heading", { name: /link discord/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /confirm link/i })).toBeInTheDocument();
+  });
+
+  it("shows guidance when token query param is missing", () => {
+    render(
+      <MemoryRouter initialEntries={["/discord/link"]}>
+        <Routes>
+          <Route path="/discord/link" element={<DiscordLinkPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/missing link token/i)).toBeInTheDocument();
+  });
+
+  it("calls completeDiscordLink when confirming", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /confirm link/i }));
+    await waitFor(() => {
+      expect(completeDiscordLinkMock).toHaveBeenCalledWith({
+        token: "a".repeat(64),
+        force: false,
+      });
+    });
+    expect(await screen.findByText(/linked discord user collector/i)).toBeInTheDocument();
+  });
+});

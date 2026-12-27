@@ -19,6 +19,7 @@ import Register from "./pages/Auth/Register";
 import CollectibleDetailPage from "./pages/CollectibleDetail";
 import CollectiblesPage from "./pages/Collectibles";
 import CollectionPage from "./pages/Collection";
+import DiscordLinkPage from "./pages/DiscordLink";
 import GettingStartedPage from "./pages/GettingStarted";
 import Home from "./pages/Home";
 import PrivacyPolicy from "./pages/Legal/PrivacyPolicy.jsx";
@@ -156,6 +157,7 @@ function App() {
               <Route path="/t/:shareId" element={<PublicTradeListPage />} />
               <Route path="/matches" element={<MatchesPage />} />
               <Route path="/account" element={<AccountPage />} />
+              <Route path="/discord/link" element={<DiscordLinkPage />} />
               <Route path="/admin/*" element={<AdminPage />} />
               <Route path="/auth/login" element={<Login />} />
               <Route path="/auth/register" element={<Register />} />
