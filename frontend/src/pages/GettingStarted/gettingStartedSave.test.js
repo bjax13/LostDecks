@@ -3,6 +3,7 @@ import { applyBulkCollectionUpdate } from "../Collection/utils/bulkImport.js";
 import {
   buildGettingStartedManualReviewSaveRows,
   buildGettingStartedNonDestructiveSaveRows,
+  buildGettingStartedPickQuantities,
   createCoverageState,
   filterChasmFriendsTree,
   filterGettingStartedTree,
@@ -236,5 +237,22 @@ describe("Getting Started explicit None removals", () => {
     });
 
     expect(rows).toEqual([expect.objectContaining({ skuId: "PIN-CF-01", quantity: "0" })]);
+  });
+
+  it("builds absolute pick quantities for pending-picks storage", () => {
+    const reviewTree = filterChasmFriendsTree();
+    const coverage = createCoverageState("none", reviewTree);
+    const pinGroup = reviewTree
+      .flatMap((section) => section.children)
+      .find((group) => group.skus.some((sku) => sku.skuId === "PIN-CF-01"));
+    coverage[pinGroup.id] = "all";
+
+    expect(buildGettingStartedPickQuantities(coverage, {}, reviewTree)).toEqual({
+      "PIN-CF-01": 1,
+      "PIN-CF-02": 1,
+      "PIN-CF-03": 1,
+      "PIN-CF-04": 1,
+      "PIN-CF-05": 1,
+    });
   });
 });

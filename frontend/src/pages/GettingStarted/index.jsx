@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   GETTING_STARTED_SAVED,
   GETTING_STARTED_STEP,
@@ -13,13 +13,14 @@ import { useCollectionReviewEditor } from "../../components/CollectionReviewEdit
 import { useAuth } from "../../contexts/AuthContext";
 import { useAuthModal } from "../../contexts/AuthModalContext.jsx";
 import { decodeHavePrefill } from "../../lib/havePrefill.js";
-import { mergePickRows, savePendingPicks } from "../../lib/pendingPicks.js";
+import { loadPendingPicks, mergePickRows, savePendingPicks } from "../../lib/pendingPicks.js";
 import pinsCatalog from "../../storyData/pins-catalog.json";
 import { useUserCollection } from "../Collection/hooks/useUserCollection";
 import { applyBulkCollectionUpdate } from "../Collection/utils/bulkImport";
 import { collectionEntriesHydrationKey } from "../Collection/utils/collectionEntrySku.js";
 import {
   buildGettingStartedManualReviewSaveRows,
+  buildGettingStartedPickQuantities,
   COLLECTIBLE_TYPE_BOTH,
   COLLECTIBLE_TYPE_CARDS,
   COLLECTIBLE_TYPE_PINS,
@@ -169,6 +170,7 @@ function StepIndicator({ step, profile, collectibleType, onSelectStep }) {
 }
 
 export default function GettingStartedPage() {
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const fullPinReview = isFullPinReviewParam(searchParams);
   const chasmFriendsShortcut = isChasmFriendsParam(searchParams);
@@ -190,7 +192,13 @@ export default function GettingStartedPage() {
   const [quantities, setQuantities] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
-  const [chasmSaved, setChasmSaved] = useState(false);
+  const [chasmSaved, setChasmSaved] = useState(() => location.state?.chasmSaved === true);
+  const chasmSavedFromQuery = searchParams.get("saved") === "1";
+  useEffect(() => {
+    if (location.state?.chasmSaved === true || chasmSavedFromQuery) {
+      setChasmSaved(true);
+    }
+  }, [location.state?.chasmSaved, chasmSavedFromQuery]);
   const urlBootstrappedRef = useRef(false);
   const pendingSaveRef = useRef(false);
   const chasmTrackedRef = useRef(false);
@@ -563,13 +571,27 @@ export default function GettingStartedPage() {
       return;
     }
     if (!user) {
-      pendingSaveRef.current = true;
+      const pickQuantities = buildGettingStartedPickQuantities(coverage, quantities, reviewTree);
+      const persisted =
+        Object.keys(pickQuantities).length > 0
+          ? savePendingPicks(pickQuantities, {
+              flow: "manual_review",
+              utm_source: searchParams.get("utm_source"),
+              utm_campaign: searchParams.get("utm_campaign"),
+              ...(chasmFriendsShortcut ? { chasmFriends: true } : {}),
+            })
+          : false;
+      if (!persisted) {
+        pendingSaveRef.current = true;
+      }
       captureEvent(SIGN_IN_PROMPTED, { reason: "getting-started-save" });
       openAuthModal({
         reason: "getting-started-save",
         initialMode: "register",
         onSuccess: () => {
-          pendingSaveRef.current = true;
+          if (!loadPendingPicks()) {
+            pendingSaveRef.current = true;
+          }
         },
       });
       return;
@@ -633,9 +655,13 @@ export default function GettingStartedPage() {
     }
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: retry save once after auth modal success
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry save when localStorage is unavailable
   useEffect(() => {
     if (!user || !pendingSaveRef.current || saving || !collectionReady) {
+      return;
+    }
+    if (loadPendingPicks()) {
+      pendingSaveRef.current = false;
       return;
     }
     pendingSaveRef.current = false;
@@ -649,7 +675,8 @@ export default function GettingStartedPage() {
     };
 
     if (!user) {
-      savePendingPicks(pickQuantities, source);
+      savePendingPicks(pickQuantities, { ...source, flow: "quick_pins" });
+      captureEvent(SIGN_IN_PROMPTED, { reason: "qr-picks" });
       openAuthModal({
         reason: "qr-picks",
         initialMode: "register",

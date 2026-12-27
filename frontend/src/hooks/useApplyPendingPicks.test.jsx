@@ -52,7 +52,7 @@ describe("PendingPicksApplier", () => {
   });
 
   it("applies pending picks once and navigates to matches welcome", async () => {
-    savePendingPicks({ "PIN-CF-01": 2, "PIN-CF-02": 1 });
+    savePendingPicks({ "PIN-CF-01": 2, "PIN-CF-02": 1 }, { flow: "quick_pins" });
     render(<PendingPicksApplier />);
 
     await waitFor(() => {
@@ -248,6 +248,41 @@ describe("PendingPicksApplier", () => {
     });
   });
 
+  it("lands manual getting started saves on collections onboarding", async () => {
+    savePendingPicks({ "PIN-CF-01": 2, "PIN-CF-02": 1 }, { flow: "manual_review" });
+    render(<PendingPicksApplier />);
+
+    await waitFor(() => {
+      expect(mockApplyBulk).toHaveBeenCalledTimes(1);
+    });
+    expect(mockNavigate).toHaveBeenCalledWith("/collections", {
+      replace: true,
+      state: { onboardingComplete: true },
+    });
+    expect(mockCaptureEvent).toHaveBeenCalledWith(
+      "getting_started_saved",
+      expect.objectContaining({ flow: "manual_review" }),
+    );
+  });
+
+  it("returns to collectibles after signed-out add picks apply", async () => {
+    savePendingPicks(
+      { "LT24-ELS-01-DUN": 1 },
+      { flow: "collectibles_add", returnTo: "/collectibles?category=pin" },
+    );
+    mockUseUserCollection.mockReturnValue({
+      entries: [],
+      status: "ready",
+      serverConfirmed: true,
+    });
+    render(<PendingPicksApplier />);
+
+    await waitFor(() => {
+      expect(mockApplyBulk).toHaveBeenCalledTimes(1);
+    });
+    expect(mockNavigate).toHaveBeenCalledWith("/collectibles?category=pin", { replace: true });
+  });
+
   it("stops after max attempts, keeps pending picks, and surfaces an alert", async () => {
     vi.useFakeTimers();
     savePendingPicks({ "PIN-CF-01": 2 });
@@ -266,6 +301,6 @@ describe("PendingPicksApplier", () => {
     expect(mockNavigate).not.toHaveBeenCalled();
     expect(mockCaptureQrPicksSaved).not.toHaveBeenCalled();
     expect(window.localStorage.getItem("pendingPinPicks")).not.toBeNull();
-    expect(screen.getByRole("alert")).toHaveTextContent(/couldn't save your QR pin picks/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/couldn't save your pending picks/i);
   });
 });

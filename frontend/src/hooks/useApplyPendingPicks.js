@@ -4,7 +4,12 @@ import { GETTING_STARTED_SAVED } from "../analytics/events.js";
 import { captureEvent } from "../analytics/posthog.js";
 import { captureQrPicksSaved } from "../analytics/qrPicksAnalytics.js";
 import { useAuth } from "../contexts/AuthContext";
-import { clearPendingPicks, loadPendingPicks, mergePickRows } from "../lib/pendingPicks.js";
+import {
+  clearPendingPicks,
+  loadPendingPicks,
+  mergePickRows,
+  navigateAfterPendingPicksApply,
+} from "../lib/pendingPicks.js";
 import { useUserCollection } from "../pages/Collection/hooks/useUserCollection";
 import { applyBulkCollectionUpdate } from "../pages/Collection/utils/bulkImport";
 import { COLLECTIBLE_TYPE_PINS } from "../pages/GettingStarted/gettingStartedCatalog";
@@ -15,7 +20,7 @@ export const PENDING_PICKS_APPLY_MAX_ATTEMPTS = 3;
 export const PENDING_PICKS_RETRY_BACKOFF_MS = [400, 1200];
 
 const APPLY_FAILURE_MESSAGE =
-  "We couldn't save your QR pin picks after a few tries. They're still saved on this device—open Collection to import them.";
+  "We couldn't save your pending picks after a few tries. They're still saved on this device—open Collection to import them.";
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -67,15 +72,16 @@ export function useApplyPendingPicks() {
             rowsWritten: rows.length,
             source: pending.source,
           });
+          const pendingFlow = pending.source?.flow ?? "quick_pins";
           captureEvent(GETTING_STARTED_SAVED, {
             collectibleType: COLLECTIBLE_TYPE_PINS,
-            flow: "quick_pins",
+            flow: pendingFlow === "manual_review" ? "manual_review" : "quick_pins",
             created: bulkResult?.created ?? 0,
             updated: bulkResult?.updated ?? 0,
             deleted: bulkResult?.deleted ?? 0,
           });
           clearPendingPicks();
-          navigate("/matches?welcome=1", { replace: true });
+          navigateAfterPendingPicksApply(pending, navigate);
           return;
         } catch (error) {
           console.error("Failed to apply pending pin picks", error);
