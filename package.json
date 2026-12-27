@@ -30,11 +30,11 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "cross-env": "^10.1.0",
     "husky": "9.1.7",
-    "lint-staged": "17.7.0",
-    "sharp": "^0.33.5"
+    "lint-staged": "17.7.1",
+    "sharp": "^0.35.6"
   },
   "lint-staged": {
     "*": "biome check --write --no-errors-on-unmatched --files-ignore-unknown=true"
