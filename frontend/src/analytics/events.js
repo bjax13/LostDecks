@@ -5,6 +5,7 @@ export const GETTING_STARTED_SAVED = "getting_started_saved";
 export const ITEM_ADDED = "item_added";
 export const BULK_IMPORT_APPLIED = "bulk_import_applied";
 export const MATCHES_VIEWED = "matches_viewed";
+export const TRADE_FLAG_SET = "trade_flag_set";
 export const ISO_UFT_COPIED = "iso_uft_copied";
 export const TRADE_LIST_SHARED = "trade_list_shared";
 export const SIGN_IN_PROMPTED = "sign_in_prompted";

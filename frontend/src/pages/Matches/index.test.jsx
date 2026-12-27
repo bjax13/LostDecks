@@ -54,6 +54,10 @@ vi.mock("./components/MatchesWelcomeShare.jsx", () => ({
   default: () => <button type="button">Share your list</button>,
 }));
 
+vi.mock("./components/MatchesEmptyActions.jsx", () => ({
+  default: () => <div data-testid="matches-empty-actions">Empty actions</div>,
+}));
+
 import MatchesPage from "./index.jsx";
 
 function renderMatches(path = "/matches") {
@@ -543,6 +547,7 @@ describe("MatchesPage", () => {
         "Collect copies above what you keep, or mark ISO or UFT on an item's page, then check back as more collectors join.",
       ),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("matches-empty-actions")).toBeInTheDocument();
     expect(screen.queryByText(/2\+/)).not.toBeInTheDocument();
     expect(screen.queryByText(/duplicates/i)).not.toBeInTheDocument();
   });

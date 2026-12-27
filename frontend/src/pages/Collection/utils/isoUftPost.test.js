@@ -3,6 +3,7 @@ import {
   buildIsoUftPost,
   buildIsoUftPostTree,
   buildIsoUftSkuLists,
+  buildMatchesEmptyActionCandidates,
   buildShareUrl,
   DEFAULT_DISCORD_HEADING,
   DEFAULT_EXCLUDED_SECTION_IDS,
@@ -693,5 +694,55 @@ describe("isoUftPost", () => {
 
     expect(iso).toContain("ISO-STORY-FOIL");
     expect(uft).toEqual([{ skuId: "UFT-STORY-FOIL", quantity: 2 }]);
+  });
+
+  it("buildMatchesEmptyActionCandidates lists unflagged spares and ISO gaps", () => {
+    const { uftCandidates, isoCandidates } = buildMatchesEmptyActionCandidates(
+      [
+        { skuId: "uft-story-foil", quantity: 3 },
+        { skuId: "owned-story-foil", quantity: 1 },
+      ],
+      { matchKeep: { dun: 1, foil: 1, pins: 1 } },
+    );
+
+    expect(uftCandidates).toEqual([
+      expect.objectContaining({ skuId: "UFT-STORY-FOIL", owned: 3, extras: 2 }),
+    ]);
+    expect(isoCandidates.map((row) => row.skuId)).toContain("ISO-STORY-FOIL");
+  });
+
+  it("buildMatchesEmptyActionCandidates keeps flagged rows visible for toggling off", () => {
+    const { uftCandidates, isoCandidates } = buildMatchesEmptyActionCandidates(
+      [
+        { skuId: "uft-story-foil", quantity: 3, tradeFlag: "uft" },
+        { skuId: "iso-story-foil", quantity: 0, tradeFlag: "iso" },
+        { skuId: "owned-story-foil", quantity: 1 },
+      ],
+      { matchKeep: { dun: 1, foil: 1, pins: 1 } },
+    );
+
+    expect(uftCandidates.map((row) => row.skuId)).toContain("UFT-STORY-FOIL");
+    expect(isoCandidates.map((row) => row.skuId)).toContain("ISO-STORY-FOIL");
+  });
+
+  it("buildMatchesEmptyActionCandidates respects the limit option", () => {
+    collectiblesState.skus = [
+      { skuId: "uft-a", cardId: "c-a", finish: "FOIL" },
+      { skuId: "uft-b", cardId: "c-b", finish: "FOIL" },
+    ];
+    collectiblesState.cardById = {
+      "c-a": { category: "story", number: 1, storyTitle: "Alpha" },
+      "c-b": { category: "story", number: 2, storyTitle: "Alpha" },
+    };
+
+    const { uftCandidates } = buildMatchesEmptyActionCandidates(
+      [
+        { skuId: "uft-a", quantity: 3 },
+        { skuId: "uft-b", quantity: 4 },
+      ],
+      { matchKeep: { dun: 1, foil: 1, pins: 1 }, limit: 1 },
+    );
+
+    expect(uftCandidates).toHaveLength(1);
   });
 });

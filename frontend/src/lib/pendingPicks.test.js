@@ -118,6 +118,11 @@ describe("pendingPicks", () => {
     });
   });
 
+  it("rejects blank sku ids when bumping pending picks", () => {
+    expect(bumpPendingPick("  ")).toBe(false);
+    expect(bumpPendingPick(null)).toBe(false);
+  });
+
   it("bumps pending pick quantities for signed-out collectibles adds", () => {
     expect(
       bumpPendingPick("pin-cf-01", { flow: "collectibles_add", returnTo: "/collectibles" }),
@@ -186,6 +191,24 @@ describe("navigateAfterPendingPicksApply", () => {
       navigate,
     );
     expect(navigate).toHaveBeenCalledWith("/collectibles?category=pin", { replace: true });
+  });
+
+  it("routes manual review without chasm to collections onboarding", () => {
+    navigateAfterPendingPicksApply({ source: { flow: "manual_review" } }, navigate);
+    expect(navigate).toHaveBeenCalledWith("/collections", {
+      replace: true,
+      state: { onboardingComplete: true },
+    });
+  });
+
+  it("defaults unknown flows to matches welcome", () => {
+    navigateAfterPendingPicksApply({ source: { flow: "quick_pins" } }, navigate);
+    expect(navigate).toHaveBeenCalledWith("/matches?welcome=1", { replace: true });
+  });
+
+  it("uses /collectibles when collectibles_add omits returnTo", () => {
+    navigateAfterPendingPicksApply({ source: { flow: "collectibles_add" } }, navigate);
+    expect(navigate).toHaveBeenCalledWith("/collectibles", { replace: true });
   });
 });
 
