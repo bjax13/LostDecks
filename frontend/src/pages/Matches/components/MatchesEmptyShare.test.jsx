@@ -11,6 +11,8 @@ const mockShareTradeListLink = vi.fn();
 const mockCaptureEvent = vi.fn();
 const mockEnableShare = vi.fn();
 const mockRefreshShare = vi.fn();
+const mockFetchShareSnapshot = vi.fn();
+const mockRevokePublicShare = vi.fn();
 
 vi.mock("../../../contexts/AuthContext", () => ({
   useAuth: (...args) => mockUseAuth(...args),
@@ -37,6 +39,15 @@ vi.mock("../../../hooks/useTradeShare.js", () => ({
 vi.mock("../../../lib/shareTradeListLink.js", () => ({
   shareTradeListLink: (...args) => mockShareTradeListLink(...args),
 }));
+
+vi.mock("../../../lib/tradeShares.js", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    fetchShareSnapshot: (...args) => mockFetchShareSnapshot(...args),
+    revokePublicShare: (...args) => mockRevokePublicShare(...args),
+  };
+});
 
 vi.mock("../../Collection/utils/isoUftPost.js", async (importOriginal) => {
   const actual = await importOriginal();
@@ -74,6 +85,8 @@ describe("MatchesEmptyShare", () => {
     });
     mockEnableShare.mockResolvedValue("minted-share");
     mockRefreshShare.mockResolvedValue("existing-share");
+    mockFetchShareSnapshot.mockResolvedValue({ id: "existing" });
+    mockRevokePublicShare.mockResolvedValue(undefined);
     mockShareTradeListLink.mockResolvedValue("copy");
     mockUseTradeShare.mockReturnValue({
       busy: false,
@@ -242,13 +255,116 @@ describe("MatchesEmptyShare", () => {
       });
       return () => {};
     });
+    mockFetchShareSnapshot.mockResolvedValue({ id: "existing" });
 
     render(<MatchesEmptyShare />);
     await user.click(screen.getByRole("button", { name: /share your list/i }));
 
     await waitFor(() => {
+      expect(mockFetchShareSnapshot).toHaveBeenCalledWith("existing");
       expect(mockRefreshShare).toHaveBeenCalledTimes(1);
       expect(mockEnableShare).not.toHaveBeenCalled();
+    });
+  });
+
+  it("keeps the stored share id when refreshShare returns null but the snapshot exists", async () => {
+    const user = userEvent.setup();
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext?.({
+        publicShareId: "existing",
+        matchKeep: { dun: 1, foil: 1, pins: 1 },
+        discordHandle: "",
+        matchRegion: "",
+      });
+      return () => {};
+    });
+    mockFetchShareSnapshot.mockResolvedValue({ id: "existing" });
+    mockRefreshShare.mockResolvedValue(null);
+
+    render(<MatchesEmptyShare />);
+    await user.click(screen.getByRole("button", { name: /share your list/i }));
+
+    await waitFor(() => {
+      expect(mockShareTradeListLink).toHaveBeenCalled();
+    });
+  });
+
+  it("surfaces a share error when tombstone recovery mint fails", async () => {
+    const user = userEvent.setup();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext?.({
+        publicShareId: "stale-share",
+        matchKeep: { dun: 1, foil: 1, pins: 1 },
+        discordHandle: "",
+        matchRegion: "",
+      });
+      return () => {};
+    });
+    mockFetchShareSnapshot.mockResolvedValue(null);
+    mockEnableShare.mockRejectedValue(new Error("mint failed"));
+
+    render(<MatchesEmptyShare />);
+    await user.click(screen.getByRole("button", { name: /share your list/i }));
+
+    expect(await screen.findByText(/could not share your link/i)).toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  it("still mints when tombstone revoke fails but the share doc is missing", async () => {
+    const user = userEvent.setup();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext?.({
+        publicShareId: "stale-share",
+        matchKeep: { dun: 1, foil: 1, pins: 1 },
+        discordHandle: "",
+        matchRegion: "",
+      });
+      return () => {};
+    });
+    mockFetchShareSnapshot.mockResolvedValue(null);
+    mockRevokePublicShare.mockRejectedValue(new Error("revoke failed"));
+    mockEnableShare.mockResolvedValue("replacement-share");
+
+    render(<MatchesEmptyShare />);
+    await user.click(screen.getByRole("button", { name: /share your list/i }));
+
+    await waitFor(() => {
+      expect(mockEnableShare).toHaveBeenCalledWith({ forceMint: true });
+    });
+    consoleError.mockRestore();
+  });
+
+  it("revokes a tombstoned stored id and mints on click instead of refreshShare", async () => {
+    const user = userEvent.setup();
+    mockSubscribeUserPreferences.mockImplementation((_uid, onNext) => {
+      onNext?.({
+        publicShareId: "stale-share",
+        matchKeep: { dun: 1, foil: 1, pins: 1 },
+        discordHandle: "",
+        matchRegion: "",
+      });
+      return () => {};
+    });
+    mockFetchShareSnapshot.mockResolvedValue(null);
+    mockEnableShare.mockResolvedValue("replacement-share");
+
+    render(<MatchesEmptyShare />);
+
+    expect(mockFetchShareSnapshot).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: /share your list/i }));
+
+    await waitFor(() => {
+      expect(mockFetchShareSnapshot).toHaveBeenCalledWith("stale-share");
+      expect(mockRevokePublicShare).toHaveBeenCalledWith({
+        userId: "user-1",
+        shareId: "stale-share",
+      });
+      expect(mockRefreshShare).not.toHaveBeenCalled();
+      expect(mockEnableShare).toHaveBeenCalledWith({ forceMint: true });
+      expect(mockShareTradeListLink).toHaveBeenCalled();
     });
   });
 });

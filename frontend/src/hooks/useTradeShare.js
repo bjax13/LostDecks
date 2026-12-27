@@ -49,27 +49,32 @@ export function useTradeShare({
     [userId, displayName, entries, matchKeep, discordHandle, region],
   );
 
-  const enableShare = useCallback(async () => {
-    if (!userId || !beginOperation("enabling")) {
-      return null;
-    }
-    setError(null);
-    try {
-      const shareId = publicShareId || generateShareId();
-      if (publicShareId) {
-        await refreshPublicShare({ userId, shareId, payload });
-      } else {
-        await enablePublicShare({ userId, shareId, payload });
+  const enableShare = useCallback(
+    async (options = {}) => {
+      const forceMint = options?.forceMint === true;
+      if (!userId || !beginOperation("enabling")) {
+        return null;
       }
-      return shareId;
-    } catch (err) {
-      console.error("Failed to enable public share", err);
-      setError(err);
-      throw err;
-    } finally {
-      finishOperation();
-    }
-  }, [beginOperation, finishOperation, payload, publicShareId, userId]);
+      setError(null);
+      try {
+        const useStored = Boolean(publicShareId) && !forceMint;
+        const shareId = useStored ? publicShareId : generateShareId();
+        if (useStored) {
+          await refreshPublicShare({ userId, shareId, payload });
+        } else {
+          await enablePublicShare({ userId, shareId, payload });
+        }
+        return shareId;
+      } catch (err) {
+        console.error("Failed to enable public share", err);
+        setError(err);
+        throw err;
+      } finally {
+        finishOperation();
+      }
+    },
+    [beginOperation, finishOperation, payload, publicShareId, userId],
+  );
 
   const refreshShare = useCallback(async () => {
     if (!userId || !publicShareId || !beginOperation("refreshing")) {

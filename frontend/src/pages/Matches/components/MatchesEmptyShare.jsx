@@ -5,6 +5,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { useTradeShare } from "../../../hooks/useTradeShare.js";
 import { CopyToClipboardError } from "../../../lib/copyToClipboard.js";
 import { shareTradeListLink } from "../../../lib/shareTradeListLink.js";
+import { fetchShareSnapshot, revokePublicShare } from "../../../lib/tradeShares.js";
 import {
   DEFAULT_MATCH_KEEP_BY_LANE,
   subscribeUserPreferences,
@@ -89,7 +90,19 @@ export default function MatchesEmptyShare() {
     try {
       let shareId = publicShareId;
       if (shareId) {
-        await refreshShare();
+        const snapshot = await fetchShareSnapshot(shareId);
+        if (!snapshot) {
+          const tombstonedId = shareId;
+          try {
+            await revokePublicShare({ userId: ownerUid, shareId: tombstonedId });
+          } catch (revokeErr) {
+            console.error("Failed to clear tombstoned trade list share", revokeErr);
+          }
+          setPublicShareId("");
+          shareId = await enableShare({ forceMint: true });
+        } else {
+          shareId = (await refreshShare()) ?? shareId;
+        }
       } else {
         shareId = await enableShare();
       }

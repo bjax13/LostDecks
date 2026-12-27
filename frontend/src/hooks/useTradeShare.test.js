@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_MATCH_KEEP_BY_LANE } from "../lib/userPreferences.js";
 import { useTradeShare } from "./useTradeShare.js";
 
@@ -27,6 +27,14 @@ const baseArgs = {
 };
 
 describe("useTradeShare", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    enablePublicShareMock.mockResolvedValue(undefined);
+    refreshPublicShareMock.mockResolvedValue(undefined);
+    revokePublicShareMock.mockResolvedValue(undefined);
+    generateShareIdMock.mockReturnValue("generated-id");
+  });
+
   it("ignores overlapping enableShare calls", async () => {
     let resolveEnable;
     enablePublicShareMock.mockImplementation(
@@ -56,6 +64,42 @@ describe("useTradeShare", () => {
     expect(await first).toBe("generated-id");
     expect(await second).toBeNull();
     expect(result.current.operation).toBe("idle");
+  });
+
+  it("refreshes when forceMint is explicitly false and a share id is stored", async () => {
+    const { result } = renderHook(() =>
+      useTradeShare({ ...baseArgs, publicShareId: "existing-id" }),
+    );
+
+    await act(async () => {
+      await expect(result.current.enableShare({ forceMint: false })).resolves.toBe("existing-id");
+    });
+
+    expect(refreshPublicShareMock).toHaveBeenCalledTimes(1);
+    expect(enablePublicShareMock).not.toHaveBeenCalled();
+  });
+
+  it("treats enableShare options without forceMint like a normal enable", async () => {
+    const { result } = renderHook(() => useTradeShare(baseArgs));
+
+    await act(async () => {
+      await expect(result.current.enableShare({})).resolves.toBe("generated-id");
+    });
+
+    expect(enablePublicShareMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("mints a new public share when forceMint is set despite a stored id", async () => {
+    const { result } = renderHook(() => useTradeShare({ ...baseArgs, publicShareId: "stale-id" }));
+
+    await act(async () => {
+      await expect(result.current.enableShare({ forceMint: true })).resolves.toBe("generated-id");
+    });
+
+    expect(enablePublicShareMock).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1", shareId: "generated-id" }),
+    );
+    expect(refreshPublicShareMock).not.toHaveBeenCalled();
   });
 
   it("refreshes an existing public share instead of minting a new id", async () => {
