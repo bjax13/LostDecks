@@ -130,6 +130,16 @@ describe("pendingPicks", () => {
     });
   });
 
+  it("rejects protocol-relative returnTo paths", () => {
+    savePendingPicks(
+      { "PIN-CF-01": 1 },
+      { flow: "collectibles_add", returnTo: "//evil.test/path" },
+    );
+    expect(loadPendingPicks()?.source.returnTo).toBeUndefined();
+    savePendingPicks({ "PIN-CF-01": 1 }, { flow: "collectibles_add", returnTo: "/collectibles" });
+    expect(loadPendingPicks()?.source.returnTo).toBe("/collectibles");
+  });
+
   it("defaults missing source and still loads quantities", () => {
     window.localStorage.setItem(
       "pendingPinPicks",

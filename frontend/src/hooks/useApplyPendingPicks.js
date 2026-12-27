@@ -12,7 +12,10 @@ import {
 } from "../lib/pendingPicks.js";
 import { useUserCollection } from "../pages/Collection/hooks/useUserCollection";
 import { applyBulkCollectionUpdate } from "../pages/Collection/utils/bulkImport";
-import { COLLECTIBLE_TYPE_PINS } from "../pages/GettingStarted/gettingStartedCatalog";
+import {
+  COLLECTIBLE_TYPE_PINS,
+  collectibleTypeFromPickQuantities,
+} from "../pages/GettingStarted/gettingStartedCatalog";
 
 /** @internal Visible to tests */
 export const PENDING_PICKS_APPLY_MAX_ATTEMPTS = 3;
@@ -66,20 +69,30 @@ export function useApplyPendingPicks() {
                   allowPins: true,
                 })
               : null;
-          captureQrPicksSaved({
-            user,
-            quantities: pending.quantities,
-            rowsWritten: rows.length,
-            source: pending.source,
-          });
           const pendingFlow = pending.source?.flow ?? "quick_pins";
-          captureEvent(GETTING_STARTED_SAVED, {
-            collectibleType: COLLECTIBLE_TYPE_PINS,
-            flow: pendingFlow === "manual_review" ? "manual_review" : "quick_pins",
-            created: bulkResult?.created ?? 0,
-            updated: bulkResult?.updated ?? 0,
-            deleted: bulkResult?.deleted ?? 0,
-          });
+          if (pendingFlow === "quick_pins") {
+            captureQrPicksSaved({
+              user,
+              quantities: pending.quantities,
+              rowsWritten: rows.length,
+              source: pending.source,
+            });
+            captureEvent(GETTING_STARTED_SAVED, {
+              collectibleType: COLLECTIBLE_TYPE_PINS,
+              flow: "quick_pins",
+              created: bulkResult?.created ?? 0,
+              updated: bulkResult?.updated ?? 0,
+              deleted: bulkResult?.deleted ?? 0,
+            });
+          } else if (pendingFlow === "manual_review") {
+            captureEvent(GETTING_STARTED_SAVED, {
+              collectibleType: collectibleTypeFromPickQuantities(pending.quantities),
+              flow: "manual_review",
+              created: bulkResult?.created ?? 0,
+              updated: bulkResult?.updated ?? 0,
+              deleted: bulkResult?.deleted ?? 0,
+            });
+          }
           clearPendingPicks();
           navigateAfterPendingPicksApply(pending, navigate);
           return;

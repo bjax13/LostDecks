@@ -1033,7 +1033,10 @@ export default function GettingStartedPage() {
                 <button
                   type="button"
                   className="getting-started__button is-primary"
-                  onClick={() => openAuthModal({ reason: "getting-started-import" })}
+                  onClick={() => {
+                    captureEvent(SIGN_IN_PROMPTED, { reason: "getting-started-import" });
+                    openAuthModal({ reason: "getting-started-import" });
+                  }}
                 >
                   Sign in to import
                 </button>

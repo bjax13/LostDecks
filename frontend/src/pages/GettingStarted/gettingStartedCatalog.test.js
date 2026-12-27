@@ -10,6 +10,7 @@ import {
   COLLECTIBLE_TYPE_PINS,
   CONDENSED_PIN_COLUMNS,
   CONDENSED_PIN_COLUMNS_NARROW,
+  collectibleTypeFromPickQuantities,
   createCoverageState,
   DEFAULT_MANUAL_QUANTITY,
   deriveReviewStateFromEntries,
@@ -111,6 +112,16 @@ describe("gettingStartedCatalog", () => {
     expect(formatCollectionQuantityNoun(COLLECTIBLE_TYPE_PINS)).toBe("pins");
     expect(formatCollectionQuantityNoun(COLLECTIBLE_TYPE_BOTH)).toBe("items");
     expect(formatCollectionQuantityNoun(COLLECTIBLE_TYPE_CARDS)).toBe("cards");
+  });
+
+  it("infers collectible type from pick quantities", () => {
+    expect(collectibleTypeFromPickQuantities({ "PIN-CF-01": 1 })).toBe(COLLECTIBLE_TYPE_PINS);
+    expect(collectibleTypeFromPickQuantities({ "LT24-ELS-01-DUN": 1 })).toBe(
+      COLLECTIBLE_TYPE_CARDS,
+    );
+    expect(collectibleTypeFromPickQuantities({ "PIN-CF-01": 1, "LT24-ELS-01-DUN": 1 })).toBe(
+      COLLECTIBLE_TYPE_BOTH,
+    );
   });
 
   it("omits unused detail from tree SKU objects", () => {

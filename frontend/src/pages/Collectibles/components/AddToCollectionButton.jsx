@@ -192,7 +192,7 @@ export default function AddToCollectionButton({
     }
     if (!signInPromptedRef.current) {
       signInPromptedRef.current = true;
-      captureEvent(SIGN_IN_PROMPTED, { reason: "collectibles-add" });
+      captureEvent(SIGN_IN_PROMPTED, { reason: "add-to-collection" });
     }
     openAuthModal({ reason: "add-to-collection", initialMode: "register" });
   };
