@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  bumpPendingPick,
   clearPendingPicks,
   loadPendingPicks,
+  mergePickQuantitiesMax,
   mergePickRows,
+  navigateAfterPendingPicksApply,
   savePendingPicks,
 } from "./pendingPicks.js";
 
@@ -106,6 +109,27 @@ describe("pendingPicks", () => {
     expect(loadPendingPicks()).toBeNull();
   });
 
+  it("merges quantities with max when saving again", () => {
+    savePendingPicks({ "PIN-CF-01": 1 }, { flow: "quick_pins" });
+    savePendingPicks({ "PIN-CF-01": 3, "PIN-CF-02": 1 }, { flow: "quick_pins" });
+    expect(loadPendingPicks()?.quantities).toEqual({
+      "PIN-CF-01": 3,
+      "PIN-CF-02": 1,
+    });
+  });
+
+  it("bumps pending pick quantities for signed-out collectibles adds", () => {
+    expect(
+      bumpPendingPick("pin-cf-01", { flow: "collectibles_add", returnTo: "/collectibles" }),
+    ).toBe(true);
+    expect(bumpPendingPick("PIN-CF-01", { flow: "collectibles_add" })).toBe(true);
+    expect(loadPendingPicks()?.quantities).toEqual({ "PIN-CF-01": 2 });
+    expect(loadPendingPicks()?.source).toMatchObject({
+      flow: "collectibles_add",
+      returnTo: "/collectibles",
+    });
+  });
+
   it("defaults missing source and still loads quantities", () => {
     window.localStorage.setItem(
       "pendingPinPicks",
@@ -116,6 +140,42 @@ describe("pendingPicks", () => {
       }),
     );
     expect(loadPendingPicks()?.source).toEqual({});
+  });
+});
+
+describe("mergePickQuantitiesMax", () => {
+  it("keeps the higher quantity per sku", () => {
+    expect(mergePickQuantitiesMax({ "PIN-CF-01": 2 }, { "PIN-CF-01": 1, "PIN-CF-02": 3 })).toEqual({
+      "PIN-CF-01": 2,
+      "PIN-CF-02": 3,
+    });
+  });
+});
+
+describe("navigateAfterPendingPicksApply", () => {
+  const navigate = vi.fn();
+
+  beforeEach(() => {
+    navigate.mockClear();
+  });
+
+  it("routes manual chasm saves back to the shortcut with saved state", () => {
+    navigateAfterPendingPicksApply(
+      { source: { flow: "manual_review", chasmFriends: true } },
+      navigate,
+    );
+    expect(navigate).toHaveBeenCalledWith("/getting-started?pins=chasmfriends&saved=1", {
+      replace: true,
+      state: { chasmSaved: true },
+    });
+  });
+
+  it("routes collectibles adds back to the saved return path", () => {
+    navigateAfterPendingPicksApply(
+      { source: { flow: "collectibles_add", returnTo: "/collectibles?category=pin" } },
+      navigate,
+    );
+    expect(navigate).toHaveBeenCalledWith("/collectibles?category=pin", { replace: true });
   });
 });
 

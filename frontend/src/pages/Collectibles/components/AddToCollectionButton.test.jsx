@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadPendingPicks } from "../../../lib/pendingPicks.js";
 import "../Collectibles.css";
 import AddToCollectionButton, {
   formatFinishLabel,
@@ -21,10 +22,23 @@ vi.mock("firebase/firestore", () => ({
 }));
 
 const openAuthModal = vi.fn();
+const mockCaptureEvent = vi.fn();
 
 vi.mock("../../../contexts/AuthModalContext.jsx", () => ({
   useAuthModal: () => ({ openAuthModal }),
 }));
+
+vi.mock("../../../analytics/posthog.js", () => ({
+  captureEvent: (...args) => mockCaptureEvent(...args),
+}));
+
+vi.mock("react-router-dom", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    useLocation: () => ({ pathname: "/collectibles", search: "?category=pin" }),
+  };
+});
 
 const mockUser = { uid: "test-user" };
 
@@ -73,6 +87,11 @@ const baseCollectible = {
 function renderButton(props = {}) {
   return render(<AddToCollectionButton collectible={baseCollectible} {...props} />);
 }
+
+beforeEach(() => {
+  window.localStorage.clear();
+  mockCaptureEvent.mockClear();
+});
 
 describe("formatFinishLabel", () => {
   it("returns empty string for missing or non-string values", () => {
@@ -303,8 +322,30 @@ describe("AddToCollectionButton", () => {
     renderButton();
 
     await user.click(screen.getByRole("button", { name: "Add Dun" }));
-    expect(openAuthModal).toHaveBeenCalledWith({ reason: "add-to-collection" });
+    expect(openAuthModal).toHaveBeenCalledWith({
+      reason: "add-to-collection",
+      initialMode: "register",
+    });
+    expect(mockCaptureEvent).toHaveBeenCalledWith("sign_in_prompted", {
+      reason: "collectibles-add",
+    });
+    expect(loadPendingPicks()?.quantities).toEqual({ "LT24-ELS-01-DUN": 1 });
     expect(hookState.addToCollection).not.toHaveBeenCalled();
+  });
+
+  it("fires sign_in_prompted only once for repeated signed-out adds", async () => {
+    const user = userEvent.setup();
+    hookState.user = null;
+    renderButton();
+
+    await user.click(screen.getByRole("button", { name: "Add Dun" }));
+    await user.click(screen.getByRole("button", { name: "Add Foil" }));
+
+    expect(mockCaptureEvent).toHaveBeenCalledTimes(1);
+    expect(loadPendingPicks()?.quantities).toEqual({
+      "LT24-ELS-01-DUN": 1,
+      "LT24-ELS-01-FOIL": 1,
+    });
   });
 
   it("opens auth modal when decrement is clicked while signed out", async () => {
@@ -313,7 +354,11 @@ describe("AddToCollectionButton", () => {
     renderButton({ ownedBySkuId: { "LT24-ELS-01-DUN": 2 } });
 
     await user.click(screen.getByRole("button", { name: "Decrease Dun · x2" }));
-    expect(openAuthModal).toHaveBeenCalledWith({ reason: "add-to-collection" });
+    expect(openAuthModal).toHaveBeenCalledWith({
+      reason: "add-to-collection",
+      initialMode: "register",
+    });
+    expect(loadPendingPicks()).toBeNull();
     expect(hookState.decrementFromCollection).not.toHaveBeenCalled();
   });
 
@@ -326,8 +371,12 @@ describe("AddToCollectionButton", () => {
 
     await user.click(screen.getByRole("button", { name: "Add Foil" }));
     await waitFor(() => {
-      expect(openAuthModal).toHaveBeenCalledWith({ reason: "add-to-collection" });
+      expect(openAuthModal).toHaveBeenCalledWith({
+        reason: "add-to-collection",
+        initialMode: "register",
+      });
     });
+    expect(loadPendingPicks()?.quantities).toEqual({ "LT24-ELS-01-FOIL": 1 });
   });
 
   it("shows inline error when addToCollection throws a non-auth error", async () => {
