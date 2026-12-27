@@ -50,7 +50,7 @@ describe("decodeHavePrefill", () => {
   });
 
   it("decodes toy o1 ordinal payload against live catalog hash", () => {
-    const seed = decodeHavePrefill("o1.701cf02d.0,3,5,23:2,47", ctx);
+    const seed = decodeHavePrefill("o1.53189de2.0,3,5,27:2,4j", ctx);
     expect(seed.status).toBe("applied");
     expect(seed.quantities).toEqual({
       "PIN-CF-01": 1,
@@ -75,7 +75,7 @@ describe("decodeHavePrefill", () => {
   it("soft-fails malformed o1 payloads and accepts an empty item list", () => {
     expect(decodeHavePrefill("o1.", ctx).status).toBe("soft-failed");
     expect(decodeHavePrefill("o1.nothex!!.0", ctx).status).toBe("soft-failed");
-    const emptyItems = decodeHavePrefill("o1.701cf02d.", ctx);
+    const emptyItems = decodeHavePrefill("o1.53189de2.", ctx);
     expect(emptyItems.status).toBe("applied");
     expect(emptyItems.quantities).toEqual({});
   });
@@ -88,7 +88,7 @@ describe("decodeHavePrefill", () => {
   });
 
   it("skips out-of-bounds ordinal indices without inventing skus", () => {
-    const seed = decodeHavePrefill("o1.701cf02d.0,zzzz,3", ctx);
+    const seed = decodeHavePrefill("o1.53189de2.0,zzzz,3", ctx);
     expect(seed.status).toBe("applied");
     expect(seed.quantities).toEqual({
       "PIN-CF-01": 1,

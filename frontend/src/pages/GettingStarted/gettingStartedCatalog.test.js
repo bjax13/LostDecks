@@ -173,16 +173,24 @@ describe("gettingStartedCatalog", () => {
     const pins = gettingStartedTree.find((section) => section.id === "pins");
     const series4 = pins.children.find((group) => group.label === "Character Pin Series 4");
     expect(series4.skus.map((sku) => formatSkuNumberLabel(sku))).toEqual([
+      "Kara Stewart",
       "Sazed",
       "Sarene",
       "Captain Tress",
       "Maya",
+      "December",
+      "The Girl Who Looked Up",
+      "Coatrack Hoid",
     ]);
     expect(series4.skus.map((sku) => sku.skuId)).toEqual([
+      "PIN-CPS4-00",
       "PIN-CPS4-01",
       "PIN-CPS4-02",
       "PIN-CPS4-05",
       "PIN-CPS4-07",
+      "PIN-CPS4-08",
+      "PIN-CPS4-09",
+      "PIN-CPS4-10",
     ]);
 
     const shelf = pins.children.find((group) => group.label === "Sandershelf");

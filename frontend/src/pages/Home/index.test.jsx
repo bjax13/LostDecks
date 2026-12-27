@@ -161,7 +161,7 @@ describe("Home page", () => {
       expect(within(snapshot).getByText("Pins")).toBeInTheDocument();
       expect(within(snapshot).getByText("2 / 215")).toBeInTheDocument();
       expect(within(snapshot).getByText("1 / 215")).toBeInTheDocument();
-      expect(within(snapshot).getByText("0 / 161")).toBeInTheDocument();
+      expect(within(snapshot).getByText("0 / 173")).toBeInTheDocument();
     });
 
     it("hides onboarding footer when the user already tracks items", () => {

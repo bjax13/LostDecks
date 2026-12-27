@@ -51,12 +51,8 @@ const RETIRED_IDS = [
   "PIN-CPS4-03",
   "PIN-CPS4-04",
   "PIN-CPS4-06",
-  "PIN-CPS4-08",
-  "PIN-CPS4-09",
-  "PIN-CPS4-10",
   "PIN-CPS4-11",
   "PIN-CPS4-12",
-  "PIN-CPS4-13",
   "PIN-CYTO-01",
 ];
 const RENAMED = {
@@ -142,13 +138,13 @@ const PREVIOUS_PIN_IDS = [
   "PIN-CPS4-04",
   "PIN-CPS4-05",
   "PIN-CPS4-06",
+  "PIN-CPS4-00",
   "PIN-CPS4-07",
   "PIN-CPS4-08",
   "PIN-CPS4-09",
   "PIN-CPS4-10",
   "PIN-CPS4-11",
   "PIN-CPS4-12",
-  "PIN-CPS4-13",
   "PIN-KRO-01",
   "PIN-KRO-02",
   "PIN-KRO-03",
@@ -235,11 +231,19 @@ const PREVIOUS_PIN_IDS = [
   "PIN-RECK-01",
   "PIN-WHBALL-01",
   "PIN-CAMP-01",
+  "PIN-CAMP-02",
+  "PIN-CAMP-03",
+  "PIN-CAMP-04",
+  "PIN-CAMP-05",
+  "PIN-CAMP-06",
+  "PIN-CAMP-07",
   "PIN-EVENT-01",
   "PIN-EVENT-02",
   "PIN-EVENT-03",
   "PIN-EVENT-04",
   "PIN-EVENT-05",
+  "PIN-EVENT-06",
+  "PIN-EVENT-07",
   "PIN-OTHER-01",
   "PIN-OTHER-02",
   "PIN-OTHER-03",
@@ -256,7 +260,7 @@ test("pins catalog includes ChasmFriends and blue-book series groupings", () => 
   const catalog = JSON.parse(fs.readFileSync(CATALOG_PATH, "utf8"));
 
   assert.equal(catalog.meta.setName, "Pins");
-  assert.equal(catalog.meta.totalUniquePins, 161);
+  assert.equal(catalog.meta.totalUniquePins, 173);
   assert.ok(catalog.meta.series.includes("ChasmFriends"));
   assert.ok(catalog.meta.series.includes("Character Pin Series 1"));
   assert.equal(catalog.meta.series[0], "ChasmFriends");
@@ -307,8 +311,11 @@ test("listed pins omit retired ids, keep every previous id, and use the cleaned 
   assert.equal(byId.get("PIN-CPS4-01").number, 1);
   assert.equal(byId.get("PIN-CPS4-07").name, "Maya");
   assert.equal(byId.get("PIN-CPS4-07").number, 7);
-  assert.equal(byId.get("PIN-CPS4-13").name, "Series 4 - Pin 0 -");
-  assert.equal(byId.get("PIN-CPS4-13").number, 13);
+  assert.equal(byId.get("PIN-CPS4-00").name, "Kara Stewart");
+  assert.equal(byId.get("PIN-CPS4-00").number, 0);
+  assert.equal(byId.get("PIN-CPS4-08").name, "December");
+  assert.equal(byId.get("PIN-CPS4-09").name, "The Girl Who Looked Up");
+  assert.equal(byId.get("PIN-CPS4-10").name, "Coatrack Hoid");
   assert.equal(byId.get("PIN-CAMP-01").name, "Fires of December");
   assert.equal(byId.get("PIN-CYTO-01").name, "DDF Two-Tone");
   assert.equal(byId.get("PIN-CYTO-04").name, "Doom Slug");
