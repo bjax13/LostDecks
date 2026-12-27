@@ -9,6 +9,26 @@
         "function": "renderShareMeta"
       },
       {
+        "source": "/collectibles/**",
+        "function": "renderRouteMeta"
+      },
+      {
+        "source": "/collectibles",
+        "function": "renderRouteMeta"
+      },
+      {
+        "source": "/getting-started",
+        "function": "renderRouteMeta"
+      },
+      {
+        "source": "/about",
+        "function": "renderRouteMeta"
+      },
+      {
+        "source": "/",
+        "function": "renderRouteMeta"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

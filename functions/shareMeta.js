@@ -170,7 +170,7 @@ function buildShareTitle(share) {
 /**
  * Replace or inject Open Graph / Twitter meta tags in the SPA shell HTML.
  * @param {string} html
- * @param {{ title: string, description: string, url: string, image?: string }} meta
+ * @param {{ title: string, description: string, url: string, image?: string, robots?: string }} meta
  */
 function injectShareMeta(html, meta) {
   const title = escapeHtml(meta.title);
@@ -219,6 +219,17 @@ function injectShareMeta(html, meta) {
     );
   } else {
     next = next.replace("</head>", `  <link rel="canonical" href="${url}">\n</head>`);
+  }
+  if (typeof meta.robots === "string" && meta.robots.length > 0) {
+    const robots = escapeHtmlAttr(meta.robots);
+    if (/<meta name="robots" content="[^"]*"\s*\/?>/.test(next)) {
+      next = next.replace(
+        /<meta name="robots" content="[^"]*"\s*\/?>/,
+        () => `<meta name="robots" content="${robots}">`,
+      );
+    } else {
+      next = next.replace("</head>", `  <meta name="robots" content="${robots}">\n</head>`);
+    }
   }
   return next;
 }
@@ -327,6 +338,7 @@ const renderShareMeta = onRequest(
 
 module.exports = {
   renderShareMeta,
+  loadBaseHtmlAsync,
   escapeHtml,
   escapeHtmlAttr,
   injectShareMeta,
