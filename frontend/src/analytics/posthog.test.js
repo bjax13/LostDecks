@@ -146,6 +146,17 @@ describe("posthog analytics", () => {
     await expect(fetchPostHogFeedbackSurveyAvailability()).resolves.toBe(false);
   });
 
+  it("sanitizePageViewUrl strips discord link tokens from analytics URLs", async () => {
+    const { sanitizePageViewUrl } = await import("./posthog.js");
+    const secret = "a".repeat(64);
+    expect(sanitizePageViewUrl(`https://shardstash.web.app/discord/link?token=${secret}`)).toBe(
+      "https://shardstash.web.app/discord/link",
+    );
+    const loginUrl = `https://shardstash.web.app/auth/login?redirect=${encodeURIComponent(`/discord/link?token=${secret}`)}`;
+    expect(sanitizePageViewUrl(loginUrl)).not.toContain(secret);
+    expect(sanitizePageViewUrl(loginUrl)).toContain("redirect=%2Fdiscord%2Flink");
+  });
+
   it("captures pageviews only after init", async () => {
     vi.stubEnv("VITE_POSTHOG_KEY", "");
     const { initPostHog, capturePostHogPageView } = await import("./posthog.js");

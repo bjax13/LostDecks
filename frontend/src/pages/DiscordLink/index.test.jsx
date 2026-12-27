@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DISCORD_LINK_TOKEN_STORAGE_KEY } from "../../lib/discordLinkToken";
 import DiscordLinkPage from "./index";
 
 const completeDiscordLinkMock = vi.fn();
@@ -50,6 +51,7 @@ function renderPage(token = "a".repeat(64)) {
 
 describe("DiscordLinkPage", () => {
   beforeEach(() => {
+    sessionStorage.clear();
     completeDiscordLinkMock.mockReset();
     getDiscordLinkStatusMock.mockReset();
     previewDiscordLinkMock.mockReset();
@@ -79,6 +81,13 @@ describe("DiscordLinkPage", () => {
       </MemoryRouter>,
     );
     expect(screen.getByText(/missing link token/i)).toBeInTheDocument();
+  });
+
+  it("stores the token in sessionStorage and strips it from the URL", async () => {
+    const token = "b".repeat(64);
+    renderPage(token);
+    await screen.findByRole("heading", { name: /link discord/i });
+    expect(sessionStorage.getItem(DISCORD_LINK_TOKEN_STORAGE_KEY)).toBe(token);
   });
 
   it("calls completeDiscordLink when confirming", async () => {

@@ -147,12 +147,36 @@ export function openPostHogFeedbackSurvey() {
   });
 }
 
+/** Strip one-time secrets from URLs before analytics or logging. */
+export function sanitizePageViewUrl(href) {
+  if (typeof href !== "string" || href.length === 0) {
+    return href;
+  }
+  try {
+    const url = new URL(href);
+    url.searchParams.delete("token");
+    const redirect = url.searchParams.get("redirect");
+    if (redirect?.includes("token")) {
+      const nested = new URL(redirect, url.origin);
+      nested.searchParams.delete("token");
+      const pathname = nested.pathname || "/discord/link";
+      url.searchParams.set("redirect", `${pathname}${nested.search}`);
+    }
+    return url.toString();
+  } catch {
+    return href
+      .replace(/([?&])token=[^&]*/gi, "$1")
+      .replace(/\?&/g, "?")
+      .replace(/[?&]$/, "");
+  }
+}
+
 export function capturePostHogPageView() {
   if (!initialized) {
     return;
   }
   posthog.capture("$pageview", {
-    $current_url: window.location.href,
+    $current_url: sanitizePageViewUrl(window.location.href),
   });
 }
 

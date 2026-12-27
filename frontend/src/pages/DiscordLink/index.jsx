@@ -1,8 +1,13 @@
 import { httpsCallable } from "firebase/functions";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import AuthGuard from "../../components/Auth/AuthGuard";
 import { useAuth } from "../../contexts/AuthContext";
+import {
+  clearDiscordLinkToken,
+  persistDiscordLinkToken,
+  readDiscordLinkToken,
+} from "../../lib/discordLinkToken";
 import { functions } from "../../lib/firebase";
 import "./DiscordLink.css";
 
@@ -10,7 +15,18 @@ function DiscordLinkPage() {
   const { user, loading: authLoading } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const token = useMemo(() => searchParams.get("token")?.trim() ?? "", [searchParams]);
+  const [linkToken, setLinkToken] = useState("");
+
+  useLayoutEffect(() => {
+    const fromUrl = searchParams.get("token")?.trim() ?? "";
+    if (fromUrl) {
+      persistDiscordLinkToken(fromUrl);
+      setLinkToken(fromUrl);
+      navigate("/discord/link", { replace: true });
+      return;
+    }
+    setLinkToken(readDiscordLinkToken());
+  }, [navigate, searchParams]);
 
   const [statusLoading, setStatusLoading] = useState(true);
   const [existingLink, setExistingLink] = useState(null);
@@ -22,13 +38,13 @@ function DiscordLinkPage() {
   const [tokenPreviewError, setTokenPreviewError] = useState(null);
 
   useEffect(() => {
-    if (!user?.uid || !functions || !token) {
+    if (!user?.uid || !functions || !linkToken) {
       setStatusLoading(false);
       setTokenPreview(null);
       return undefined;
     }
     const previewCallable = httpsCallable(functions, "previewDiscordLink");
-    previewCallable({ token })
+    previewCallable({ token: linkToken })
       .then((result) => {
         const data = /** @type {{ discordUsername?: string }} */ (result.data);
         setTokenPreview(data);
@@ -56,21 +72,21 @@ function DiscordLinkPage() {
         setError("Could not load your link status. Try again.");
       })
       .finally(() => setStatusLoading(false));
-  }, [user?.uid, token]);
+  }, [linkToken, user?.uid]);
 
   useEffect(() => {
     if (authLoading) {
       return;
     }
-    if (!user && token) {
-      const redirect = `/discord/link?token=${encodeURIComponent(token)}`;
-      navigate(`/auth/login?redirect=${encodeURIComponent(redirect)}`, { replace: true });
+    if (!user && linkToken) {
+      persistDiscordLinkToken(linkToken);
+      navigate("/auth/login?redirect=/discord/link", { replace: true });
     }
-  }, [authLoading, navigate, token, user]);
+  }, [authLoading, linkToken, navigate, user]);
 
   const confirmLink = useCallback(
     async (force = false) => {
-      if (!functions || !token) {
+      if (!functions || !linkToken) {
         return;
       }
       setSubmitting(true);
@@ -78,8 +94,9 @@ function DiscordLinkPage() {
       setSuccess(null);
       try {
         const callable = httpsCallable(functions, "completeDiscordLink");
-        const result = await callable({ token, force });
+        const result = await callable({ token: linkToken, force });
         const data = /** @type {{ discordUsername?: string }} */ (result.data);
+        clearDiscordLinkToken();
         setSuccess(
           data?.discordUsername
             ? `Linked Discord user ${data.discordUsername}.`
@@ -100,10 +117,10 @@ function DiscordLinkPage() {
         setSubmitting(false);
       }
     },
-    [token],
+    [linkToken],
   );
 
-  if (!token) {
+  if (!linkToken) {
     return (
       <section className="discord-link-page">
         <h1>Discord link</h1>
