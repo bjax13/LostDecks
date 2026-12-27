@@ -5,6 +5,7 @@ import {
   AI_PHOTO_IMPORT_ITEMS_FOUND,
   AI_PHOTO_IMPORT_PHOTOS_SENT,
   BULK_IMPORT_APPLIED,
+  CTA_CLICKED,
   GETTING_STARTED_SAVED,
   GETTING_STARTED_STEP,
   ISO_UFT_COPIED,
@@ -58,6 +59,10 @@ export const ANALYTICS_EVENT_CATALOG = {
   [SIGN_IN_PROMPTED]: {
     description: "Sign-in modal opened",
     properties: { reason: "string" },
+  },
+  [CTA_CLICKED]: {
+    description: "Marketing or in-app CTA clicked",
+    properties: { cta: "string" },
   },
   [QR_PICKS_SAVED]: {
     description: "QR or Nexus pending picks saved to collection",

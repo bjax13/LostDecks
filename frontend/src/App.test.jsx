@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -31,9 +31,10 @@ describe("App (integration)", () => {
     expect(screen.getByRole("link", { name: "Collectibles" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ShardStash" })).toHaveAttribute("href", "/");
     expect(screen.getByRole("link", { name: "Matches" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(
-      await screen.findByRole("link", { name: /sign in/i }, { timeout: 500 }),
-    ).toBeInTheDocument();
+      await within(nav).findByRole("link", { name: "Sign in" }, { timeout: 500 }),
+    ).toHaveAttribute("href", "/auth/login");
     const footer = screen.getByRole("contentinfo");
     expect(footer).toHaveClass("site-footer");
     expect(window.getComputedStyle(footer).position).not.toBe("fixed");
