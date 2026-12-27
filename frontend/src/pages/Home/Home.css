@@ -53,6 +53,24 @@
   gap: 0.75rem;
 }
 
+.home-hero__sign-in {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+}
+
+.home-hero__sign-in-link {
+  color: rgba(206, 193, 255, 0.75);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  text-decoration-color: rgba(206, 193, 255, 0.35);
+  transition: color 0.2s ease;
+}
+
+.home-hero__sign-in-link:hover {
+  color: rgba(232, 220, 255, 0.95);
+  text-decoration-color: rgba(232, 220, 255, 0.5);
+}
+
 .home-hero__welcome {
   margin: 1rem 0 0;
   color: rgba(206, 193, 255, 0.85);
