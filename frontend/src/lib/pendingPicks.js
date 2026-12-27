@@ -70,7 +70,9 @@ export function normalizePendingPickSource(raw) {
   const flow =
     typeof source.flow === "string" && PENDING_FLOWS.has(source.flow) ? source.flow : undefined;
   const returnTo =
-    typeof source.returnTo === "string" && source.returnTo.startsWith("/")
+    typeof source.returnTo === "string" &&
+    source.returnTo.startsWith("/") &&
+    !source.returnTo.startsWith("//")
       ? source.returnTo
       : undefined;
   return {

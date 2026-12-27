@@ -4,7 +4,7 @@ import {
   getCollectibleRecord,
   pinDatasetMeta,
 } from "../../data/collectibles";
-import { groupCollectionEntriesBySku } from "../Collection/utils/bulkImport.js";
+import { groupCollectionEntriesBySku, isPinSkuId } from "../Collection/utils/bulkImport.js";
 import {
   ownedQuantityFromEntry,
   resolveCollectionEntrySkuId,
@@ -153,6 +153,39 @@ export function includesPins(collectibleType) {
 
 export function includesCards(collectibleType) {
   return collectibleType === COLLECTIBLE_TYPE_CARDS || collectibleType === COLLECTIBLE_TYPE_BOTH;
+}
+
+/**
+ * Infer Getting Started `collectibleType` from absolute pick quantities (e.g. pending manual review).
+ *
+ * @param {Record<string, number> | null | undefined} quantities
+ * @returns {CollectibleType}
+ */
+export function collectibleTypeFromPickQuantities(quantities) {
+  let hasPins = false;
+  let hasCards = false;
+  for (const [skuId, rawQty] of Object.entries(quantities ?? {})) {
+    const qty =
+      typeof rawQty === "number" && Number.isFinite(rawQty) ? Math.max(0, Math.floor(rawQty)) : 0;
+    if (qty <= 0) {
+      continue;
+    }
+    if (isPinSkuId(skuId)) {
+      hasPins = true;
+    } else {
+      hasCards = true;
+    }
+    if (hasPins && hasCards) {
+      return COLLECTIBLE_TYPE_BOTH;
+    }
+  }
+  if (hasPins) {
+    return COLLECTIBLE_TYPE_PINS;
+  }
+  if (hasCards) {
+    return COLLECTIBLE_TYPE_CARDS;
+  }
+  return COLLECTIBLE_TYPE_BOTH;
 }
 
 export function createCoverageState(defaultStatus, tree = gettingStartedTree) {

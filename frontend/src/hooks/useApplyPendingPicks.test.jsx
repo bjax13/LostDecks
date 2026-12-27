@@ -22,9 +22,13 @@ vi.mock("../pages/Collection/hooks/useUserCollection", () => ({
   useUserCollection: (...args) => mockUseUserCollection(...args),
 }));
 
-vi.mock("../pages/Collection/utils/bulkImport", () => ({
-  applyBulkCollectionUpdate: (...args) => mockApplyBulk(...args),
-}));
+vi.mock("../pages/Collection/utils/bulkImport", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    applyBulkCollectionUpdate: (...args) => mockApplyBulk(...args),
+  };
+});
 
 vi.mock("../analytics/qrPicksAnalytics.js", () => ({
   captureQrPicksSaved: (...args) => mockCaptureQrPicksSaved(...args),
@@ -259,10 +263,60 @@ describe("PendingPicksApplier", () => {
       replace: true,
       state: { onboardingComplete: true },
     });
-    expect(mockCaptureEvent).toHaveBeenCalledWith(
-      "getting_started_saved",
-      expect.objectContaining({ flow: "manual_review" }),
-    );
+    expect(mockCaptureQrPicksSaved).not.toHaveBeenCalled();
+    expect(mockCaptureEvent).toHaveBeenCalledWith("getting_started_saved", {
+      collectibleType: "pins",
+      flow: "manual_review",
+      created: 0,
+      updated: 1,
+      deleted: 0,
+    });
+  });
+
+  it("fires getting_started_saved with cards collectibleType for manual review picks", async () => {
+    savePendingPicks({ "LT24-ELS-01-DUN": 1 }, { flow: "manual_review" });
+    mockUseUserCollection.mockReturnValue({
+      entries: [],
+      status: "ready",
+      serverConfirmed: true,
+    });
+    mockApplyBulk.mockResolvedValue({ created: 1, updated: 0, deleted: 0 });
+    render(<PendingPicksApplier />);
+
+    await waitFor(() => {
+      expect(mockApplyBulk).toHaveBeenCalledTimes(1);
+    });
+    expect(mockCaptureQrPicksSaved).not.toHaveBeenCalled();
+    expect(mockCaptureEvent).toHaveBeenCalledWith("getting_started_saved", {
+      collectibleType: "cards",
+      flow: "manual_review",
+      created: 1,
+      updated: 0,
+      deleted: 0,
+    });
+  });
+
+  it("fires getting_started_saved with both collectibleType for mixed manual review picks", async () => {
+    savePendingPicks({ "PIN-CF-01": 1, "LT24-ELS-01-DUN": 1 }, { flow: "manual_review" });
+    mockUseUserCollection.mockReturnValue({
+      entries: [],
+      status: "ready",
+      serverConfirmed: true,
+    });
+    mockApplyBulk.mockResolvedValue({ created: 2, updated: 0, deleted: 0 });
+    render(<PendingPicksApplier />);
+
+    await waitFor(() => {
+      expect(mockApplyBulk).toHaveBeenCalledTimes(1);
+    });
+    expect(mockCaptureQrPicksSaved).not.toHaveBeenCalled();
+    expect(mockCaptureEvent).toHaveBeenCalledWith("getting_started_saved", {
+      collectibleType: "both",
+      flow: "manual_review",
+      created: 2,
+      updated: 0,
+      deleted: 0,
+    });
   });
 
   it("returns to collectibles after signed-out add picks apply", async () => {
@@ -281,6 +335,8 @@ describe("PendingPicksApplier", () => {
       expect(mockApplyBulk).toHaveBeenCalledTimes(1);
     });
     expect(mockNavigate).toHaveBeenCalledWith("/collectibles?category=pin", { replace: true });
+    expect(mockCaptureQrPicksSaved).not.toHaveBeenCalled();
+    expect(mockCaptureEvent).not.toHaveBeenCalled();
   });
 
   it("stops after max attempts, keeps pending picks, and surfaces an alert", async () => {

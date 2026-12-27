@@ -534,6 +534,9 @@ describe("GettingStartedPage", { timeout: 20_000 }, () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/export as csv and upload/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /sign in to import/i }));
+    expect(mockCaptureEvent).toHaveBeenCalledWith("sign_in_prompted", {
+      reason: "getting-started-import",
+    });
     expect(mockOpenAuthModal).toHaveBeenCalledWith({ reason: "getting-started-import" });
   });
 

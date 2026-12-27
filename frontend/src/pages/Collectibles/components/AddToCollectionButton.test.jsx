@@ -327,7 +327,7 @@ describe("AddToCollectionButton", () => {
       initialMode: "register",
     });
     expect(mockCaptureEvent).toHaveBeenCalledWith("sign_in_prompted", {
-      reason: "collectibles-add",
+      reason: "add-to-collection",
     });
     expect(loadPendingPicks()?.quantities).toEqual({ "LT24-ELS-01-DUN": 1 });
     expect(hookState.addToCollection).not.toHaveBeenCalled();
