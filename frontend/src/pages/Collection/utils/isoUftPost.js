@@ -486,7 +486,7 @@ export function buildMatchesEmptyActionCandidates(
     const storyTitle = getStoryTitle(card);
     const sortTuple = [storyRank(storyTitle), storyTitle, card.number ?? 0, skuId];
 
-    if (flag !== "uft" && ownedCount > keepThreshold && !seenUft.has(skuId)) {
+    if (ownedCount > keepThreshold && !seenUft.has(skuId)) {
       seenUft.add(skuId);
       uftRows.push({
         skuId,
@@ -496,13 +496,9 @@ export function buildMatchesEmptyActionCandidates(
       });
     }
 
-    if (
-      flag !== "iso" &&
-      ownedCount === 0 &&
-      !ownedCardIds.has(sku.cardId) &&
-      startedStories.has(storyTitle) &&
-      !seenIso.has(skuId)
-    ) {
+    const isoGap =
+      ownedCount === 0 && !ownedCardIds.has(sku.cardId) && startedStories.has(storyTitle);
+    if ((isoGap || flag === "iso") && !seenIso.has(skuId)) {
       seenIso.add(skuId);
       isoRows.push({ skuId, sortTuple });
     }

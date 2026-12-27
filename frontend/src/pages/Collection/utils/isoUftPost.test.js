@@ -711,7 +711,7 @@ describe("isoUftPost", () => {
     expect(isoCandidates.map((row) => row.skuId)).toContain("ISO-STORY-FOIL");
   });
 
-  it("buildMatchesEmptyActionCandidates skips items already flagged ISO or UFT", () => {
+  it("buildMatchesEmptyActionCandidates keeps flagged rows visible for toggling off", () => {
     const { uftCandidates, isoCandidates } = buildMatchesEmptyActionCandidates(
       [
         { skuId: "uft-story-foil", quantity: 3, tradeFlag: "uft" },
@@ -721,8 +721,8 @@ describe("isoUftPost", () => {
       { matchKeep: { dun: 1, foil: 1, pins: 1 } },
     );
 
-    expect(uftCandidates).toEqual([]);
-    expect(isoCandidates).toEqual([]);
+    expect(uftCandidates.map((row) => row.skuId)).toContain("UFT-STORY-FOIL");
+    expect(isoCandidates.map((row) => row.skuId)).toContain("ISO-STORY-FOIL");
   });
 
   it("buildMatchesEmptyActionCandidates respects the limit option", () => {

@@ -290,6 +290,11 @@
   border-top: 1px solid rgba(132, 105, 221, 0.28);
 }
 
+.matches-empty-share .matches-contact-button {
+  flex: none;
+  align-self: flex-start;
+}
+
 .matches-toolbar.cards-toolbar {
   margin-top: 0;
   padding: 1.75rem;
