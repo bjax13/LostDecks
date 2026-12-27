@@ -15,6 +15,7 @@ import {
   captureSignupCompleted,
 } from "../analytics/authCompletion.js";
 import { resetPostHogUser, syncPostHogUser } from "../analytics/posthog.js";
+import { clearDiscordLinkToken } from "../lib/discordLinkToken.js";
 import { auth, googleProvider, hasFirebaseConfig } from "../lib/firebase";
 
 const AuthContext = createContext(null);
@@ -142,6 +143,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     clearError();
+    clearDiscordLinkToken();
     try {
       await signOut(auth);
       resetPostHogUser();

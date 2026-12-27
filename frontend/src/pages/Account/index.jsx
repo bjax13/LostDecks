@@ -69,6 +69,10 @@ function AccountPage() {
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
+  const [discordAppLink, setDiscordAppLink] = useState(null);
+  const [discordAppLoading, setDiscordAppLoading] = useState(false);
+  const [discordAppError, setDiscordAppError] = useState(null);
+  const [discordUnlinking, setDiscordUnlinking] = useState(false);
 
   useEffect(() => {
     if (!user?.uid) {
@@ -120,6 +124,45 @@ function AccountPage() {
 
     return () => unsubscribe();
   }, [user?.uid]);
+
+  useEffect(() => {
+    if (!user?.uid || !functions) {
+      setDiscordAppLink(null);
+      setDiscordAppLoading(false);
+      return undefined;
+    }
+    const callable = httpsCallable(functions, "getDiscordLinkStatus");
+    setDiscordAppLoading(true);
+    setDiscordAppError(null);
+    callable()
+      .then((result) => {
+        const data = /** @type {{ linked?: boolean, discordUsername?: string }} */ (result.data);
+        setDiscordAppLink(data?.linked ? data : null);
+      })
+      .catch((err) => {
+        console.error("Failed to load Discord app link status", err);
+        setDiscordAppError("Could not load Discord link status.");
+      })
+      .finally(() => setDiscordAppLoading(false));
+  }, [user?.uid]);
+
+  const handleDiscordUnlink = async () => {
+    if (!functions) {
+      return;
+    }
+    setDiscordUnlinking(true);
+    setDiscordAppError(null);
+    try {
+      const callable = httpsCallable(functions, "unlinkDiscordAccount");
+      await callable();
+      setDiscordAppLink(null);
+    } catch (err) {
+      console.error("Discord unlink failed", err);
+      setDiscordAppError(err?.message || "Could not unlink Discord.");
+    } finally {
+      setDiscordUnlinking(false);
+    }
+  };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset editor when the signed-in user changes, not when displayName updates after save
   useEffect(() => {
@@ -728,6 +771,35 @@ function AccountPage() {
               {preferencesError ? (
                 <p className="account-error">Could not update preferences. Please try again.</p>
               ) : null}
+            </section>
+          ) : null}
+
+          {user ? (
+            <section className="account-section" aria-labelledby="account-discord-app-heading">
+              <h2 id="account-discord-app-heading">Discord app</h2>
+              <p className="account-hint">
+                Link the ShardStash Discord bot to use <code>/stash</code> commands. Run{" "}
+                <code>/stash link</code> in Discord, then confirm here.
+              </p>
+              {discordAppLoading ? <p className="account-status">Checking Discord link…</p> : null}
+              {discordAppLink?.linked ? (
+                <p className="account-status">
+                  Linked to Discord
+                  {discordAppLink.discordUsername ? ` (${discordAppLink.discordUsername})` : ""}.
+                </p>
+              ) : (
+                <p className="account-status">Not linked.</p>
+              )}
+              <div className="account-discord-app-actions">
+                <button
+                  type="button"
+                  onClick={handleDiscordUnlink}
+                  disabled={discordUnlinking || !discordAppLink?.linked}
+                >
+                  {discordUnlinking ? "Unlinking…" : "Unlink Discord"}
+                </button>
+              </div>
+              {discordAppError ? <p className="account-error">{discordAppError}</p> : null}
             </section>
           ) : null}
 

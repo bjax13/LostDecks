@@ -10,6 +10,8 @@ const {
   isValidShareIsoField,
   isValidShareUftField,
   sanitizeIsoUftForMeta,
+  encodeIsoSkuList,
+  encodeUftSkuList,
   SHARE_ISO_MAX_LEN,
   SHARE_UFT_MAX_LEN,
 } = require("./shareListEncoding");
@@ -51,4 +53,16 @@ test("sanitizeIsoUftForMeta parses csv for OG counts", () => {
   });
   assert.equal(share.iso.length, skuIds.length);
   assert.equal(share.uft.length, 0);
+});
+
+test("encodeIsoSkuList and encodeUftSkuList round-trip csv fields", () => {
+  const iso = ["LT24-ELS-01-FOIL", "PIN-SHELF-01"];
+  assert.equal(encodeIsoSkuList(iso), iso.join(","));
+  assert.equal(
+    encodeUftSkuList([
+      { skuId: "LT24-ELS-01-FOIL", quantity: 2 },
+      { skuId: "PIN-SHELF-01", quantity: 1 },
+    ]),
+    "LT24-ELS-01-FOIL:2,PIN-SHELF-01:1",
+  );
 });

@@ -10,6 +10,8 @@ const mockSubscribeUserPreferences = vi.hoisted(() => vi.fn());
 const mockUpdateUserPreferences = vi.hoisted(() => vi.fn());
 const mockHttpsCallable = vi.hoisted(() => vi.fn());
 const mockDeleteMyAccount = vi.hoisted(() => vi.fn());
+const mockGetDiscordLinkStatus = vi.hoisted(() => vi.fn());
+const mockUnlinkDiscordAccount = vi.hoisted(() => vi.fn());
 const mockResetPostHogUser = vi.hoisted(() => vi.fn());
 const mockLogout = vi.hoisted(() => vi.fn());
 
@@ -97,7 +99,19 @@ describe("AccountPage", () => {
     mockUpdateDisplayName.mockResolvedValue(undefined);
     mockLogout.mockResolvedValue(undefined);
     mockDeleteMyAccount.mockResolvedValue({ data: { deleted: true } });
-    mockHttpsCallable.mockReturnValue(mockDeleteMyAccount);
+    mockGetDiscordLinkStatus.mockResolvedValue({
+      data: { linked: true, discordUsername: "kaladin" },
+    });
+    mockUnlinkDiscordAccount.mockResolvedValue({ data: { unlinked: true } });
+    mockHttpsCallable.mockImplementation((_functions, name) => {
+      if (name === "getDiscordLinkStatus") {
+        return mockGetDiscordLinkStatus;
+      }
+      if (name === "unlinkDiscordAccount") {
+        return mockUnlinkDiscordAccount;
+      }
+      return mockDeleteMyAccount;
+    });
     mockUseGuestPreview.mockReturnValue({ isGuestPreview: false });
     mockUseAuth.mockReturnValue({
       user: MOCK_USER,
@@ -901,5 +915,16 @@ describe("AccountPage", () => {
 
     expect(locationField("Country")).toHaveValue("United States");
     expect(locationField("State/Province")).toHaveValue("California");
+  });
+
+  it("shows Discord app link status and unlinks on request", async () => {
+    const user = userEvent.setup();
+    renderAccountPage();
+
+    expect(await screen.findByText(/linked to discord \(kaladin\)/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /unlink discord/i }));
+    expect(mockUnlinkDiscordAccount).toHaveBeenCalled();
+    expect(await screen.findByText(/^not linked\./i)).toBeInTheDocument();
   });
 });

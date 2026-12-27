@@ -1,0 +1,27 @@
+.discord-link-page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.discord-link-page__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  margin-top: 1.25rem;
+}
+
+.discord-link-page__error {
+  color: var(--color-danger, #b42318);
+}
+
+.discord-link-page__success {
+  color: var(--color-success, #067647);
+}
+
+.discord-link-page__notice {
+  background: var(--surface-muted, #f4f4f5);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
