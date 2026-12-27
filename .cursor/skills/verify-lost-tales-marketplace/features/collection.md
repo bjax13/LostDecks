@@ -1,6 +1,6 @@
 # Collection
 
-Collection is the signed-in inventory: quantities already saved for the collector, getting-started setup that writes those quantities, and bulk CSV / ISO-UFT tools.
+Collection is the signed-in inventory: quantities already saved for the collector, getting-started setup that writes those quantities, and bulk CSV, ISO-UFT, and AI photo tools.
 
 ## Sub-features
 
