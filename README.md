@@ -7,6 +7,12 @@ wireframe has been created to outline navigation and page structure.
 
 ## Getting Started
 
+### Prerequisites
+
+- **Node.js 20.9+** for repo-root tooling (`sharp` in pin-photo scripts, Biome, Husky). CI and deploy workflows use **Node 22**; Cloud Functions target **Node 24** (`functions/package.json` `engines`).
+- **Java 21+** for Firebase emulators (`firebase-tools@15`).
+- **npm 9+**
+
 ### One-command local stack (recommended)
 
 From the **repo / worktree root** (the directory that contains this `README.md`

@@ -20,6 +20,8 @@ ShardStash is a single-product Vite + React 19 SPA (`frontend/`) backed by Fireb
 
 Work from the **repo / worktree root** (directory with root `package.json` / `README.md`). Cursor worktrees are often `~/.cursor/worktrees/LostDecks/<name>` — `npm run dev:local` prints the absolute path at startup.
 
+**Node:** root `package.json` requires **Node.js ≥20.9.0** (`sharp`). CI and deploy workflows use Node **22**; `functions/` declares Node **24** for production Functions.
+
 1. **Repo root** (Biome + Husky): `npm install` — installs Biome, Husky, and lint-staged; enables the pre-commit hook that runs Biome on staged files. Skipping root install means hooks and `npm run ci` are unavailable.
 2. **Frontend**: `cd frontend && npm install` (or `npm install --prefix frontend`)
 3. **Functions** (emulator / seed / callable work): `cd functions && npm install` (or `npm install --prefix functions`)
