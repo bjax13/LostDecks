@@ -51,6 +51,7 @@ Preconditions:
 - Add Dun / Add Foil sit on the tile beside the expandable heading. Click the button on its own; do not also click the heading in the same step.
 - Detail `← Back` uses history. If you opened `/collectibles/LT24-ELS-01` directly, Back may leave the catalog. Prefer opening detail from the grid during this recipe.
 - `Browse pins` arrives with Category already set to Pins. The Rarity filter is not shown for that category, and Sub Category lists series (`All series`) instead of stories. Reset filters before proving an All-categories search.
+- The catalog Category option is `Pins`. On a pin detail page the Details Category value is `Pin`, not `Pins`.
 - `select --label Category` without `--exact` also matches `Sub Category`. Pass `--exact`.
 - The grid heading click expands the tile. It does not open the detail page. Use the visible `details ›` link, the id link after expanding, or a table row.
 - `View details for <title>` is a prefix match. `View details for M-Bot` also matches `M-Bot Drone`, `M-Bot Mini`, and `M-Bot (Dutch)`. Pass `--exact`.
