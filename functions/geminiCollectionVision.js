@@ -1,5 +1,8 @@
 "use strict";
 
+/** Default vision model when GEMINI_MODEL is unset (see ai.google.dev/gemini-api/docs/deprecations). */
+const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
+
 const MAX_EXTRACTION_ITEMS = 50;
 const MAX_STRING_LENGTH = {
   name: 200,
@@ -104,7 +107,7 @@ function normalizeExtractionItems(raw) {
  * @param {{ mimeType: string, dataBase64: string }[]} images
  */
 async function extractCollectiblesFromImages(deps, images) {
-  const modelName = deps.model || process.env.GEMINI_MODEL || "gemini-2.0-flash-lite";
+  const modelName = deps.model || process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
   const factory =
     deps.clientFactory ||
     ((apiKey) => {
@@ -156,6 +159,7 @@ async function extractCollectiblesFromImages(deps, images) {
 }
 
 module.exports = {
+  DEFAULT_GEMINI_MODEL,
   EXTRACTION_PROMPT,
   RESPONSE_SCHEMA,
   MAX_EXTRACTION_ITEMS,
