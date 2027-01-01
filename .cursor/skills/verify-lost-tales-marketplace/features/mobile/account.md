@@ -20,7 +20,7 @@ Preconditions:
 
 - Signed in as `collector.one@example.com`; mobile launch ran `seed-emulator-share.mjs` (public share id `mobilescreens`).
 
-- **Session card.** Run `$VERIFY drive goto --path /` then `$VERIFY drive click --role tab --name Account --scope tab`. Heading `Account` is visible; display name field placeholder `Display name`. Email `collector.one@example.com` appears in Session and again under contact sharing.
+- **Session card.** Run `$VERIFY drive goto --path /` then `$VERIFY drive click --role tab --name Account --scope tab`. Headings `Account` and in-body `ShardStash` are visible; display name field placeholder `Display name`. Email `collector.one@example.com` appears in Session and again under contact sharing.
 - **Display name.** Run `$VERIFY drive fill --placeholder "Display name" --value "Collector One Verified"`, `$VERIFY drive click --role button --name "Save display name"`. Name persists after tab switch away and back.
 - **Public trade list.** Section label `Public trade list` shows URL containing `/t/mobilescreens`; run `$VERIFY drive click --role button --name "Copy link"` and expect status text `Link copied` or clipboard success without error banner.
 - **Open in app.** Run `$VERIFY drive click --role button --name "Open in app"`. Path `/t/mobilescreens` loads public lists (see public-trade-list feature).
