@@ -7,17 +7,18 @@ Matches shows reciprocal extras between collectors, grouped as a person card wit
 - `matches-gate` redirects signed-out visitors to login unless guest preview is active.
 - `matches-seeded` lists Collector Two as a counterparty for Collector One.
 - `matches-location` shows `Only my state` and `Only my country` above the list. With no country saved, checking either opens a dialog instead of filtering. Both checkboxes are hidden while matching is disabled.
-- `matches-empty` shows `No reciprocal matches yet` when the signed-in user has no matches.
+- `matches-empty` shows `No reciprocal matches yet` when the signed-in user has no matches, plus spare/gap ISO and UFT rows and `Share your list`.
 - `matches-opt-out` honors Account `Include me in Matches` and shows matching-disabled copy.
 - `account-match-lanes` shows Dun cards, Foil cards, and Pins checkboxes under that control, each with a Keep select defaulting to 1. The checkboxes and Keep selects are disabled while matching is excluded.
 - `account-location` shows `Location for match filters` with a Country combobox. That is where the Matches location dialog sends you. It is optional and is not shown to other collectors.
 - `account-profile` shows display name and email on Account Settings.
+- `account-discord-app` shows the `Discord app` region with `/stash link` instructions and `Not linked.` for a seed user.
 
 ## How to get to it (user POV)
 
 - Choose `Matches` in the primary navigation.
 - Open `/matches` directly.
-- Choose `Account` in the primary navigation, then toggle `Include me in Matches`, the Dun cards, Foil cards, and Pins lane checkboxes, or set Country under `Location for match filters`.
+- Choose `Account` in the primary navigation, then toggle `Include me in Matches`, the Dun cards, Foil cards, and Pins lane checkboxes, set Country under `Location for match filters`, or read `Discord app` status.
 - On Matches, check `Only my state` or `Only my country`.
 - Open `/account` directly.
 
@@ -35,6 +36,8 @@ Preconditions:
 - **Location filters.** Above the list, run `$VERIFY drive expect --role checkbox --name "Only my state"` and `$VERIFY drive expect --role checkbox --name "Only my country"`. With no country saved, each checkbox opens the same Account prompt. Run `$VERIFY drive click --role checkbox --name "Only my state"`, expect dialog `Set your country (and state) on your Account page to use this filter.`, then `$VERIFY drive click --role button --name Close`. Run `$VERIFY drive click --role checkbox --name "Only my country"`, expect that same dialog, then `$VERIFY drive click --role button --name Close`. The list still shows Collector Two.
 - **Account profile.** Open Account. Run `$VERIFY drive click --role link --name Account --scope nav`. Headings `Account Settings` and `Profile overview` show display name `Collector One` and email `collector.one@example.com`.
 - **Match lanes.** On Account, checkboxes `Dun cards`, `Foil cards`, and `Pins` sit under `Include me in Matches` and are checked. Each has a Keep select (`Keep Dun cards`, `Keep Foil cards`, `Keep Pins`) on 1. Run `$VERIFY drive expect --role checkbox --name "Dun cards"`, `$VERIFY drive expect --role checkbox --name "Foil cards"`, `$VERIFY drive expect --role checkbox --name "Pins"`, `$VERIFY drive expect --role combobox --name "Keep Dun cards"`, `$VERIFY drive expect --role group --name "Location for match filters"`, and `$VERIFY drive expect --role combobox --name "Country"`.
+- **Discord app status.** On the same Account page, run `$VERIFY drive expect --role heading --name "Discord app"` and `$VERIFY drive expect --text "Not linked."`.
+- **Empty matches.** With Collector One signed in, uncheck `Dun cards`, `Foil cards`, and `Pins` on Account and wait until saving finishes. Open Matches. If the cached list is still showing, wait until `Refresh` is enabled and run `$VERIFY drive click --role button --name Refresh`. Heading `No reciprocal matches yet` is visible, with `Flag spares or gaps here to get discovered faster` and button `Share your list`. Re-check the three lanes afterward.
 - **Opt out.** Uncheck matching. Run `$VERIFY drive click --role checkbox --name "Include me in Matches"`. Wait until `Saving preference…` is gone. The three lane checkboxes are disabled. Open Matches again. Run `$VERIFY drive click --role link --name Matches --scope nav`. If Collector Two is still listed, wait until `Refresh` is enabled (the previous result is cached for about 30 seconds) and run `$VERIFY drive click --role button --name Refresh`. Heading `Matching is disabled for your account` is visible and Collector Two is not listed.
 - **Restore opt-in.** Return to Account, check `Include me in Matches` again, and wait until saving finishes so later runs keep the seed behavior.
 - **Proof.** Capture Collector One's matches before any opt-out. Run `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/matches/collector-one.png --full-page` and `$VERIFY drive snapshot --path /tmp/lost-tales-verify/artifacts/matches/collector-one.aria.txt` while `Collector Two` is visible. Artifacts show Matches, the counterparty heading, dun piles, and signed-in nav.
@@ -50,3 +53,5 @@ Preconditions:
 - `$VERIFY seed` after an opt-out restores `matchingOptOut: false` and all three match lanes enabled for seed users.
 - Google-only accounts are out of scope here; prove with the seeded email user.
 - Empty lanes are omitted. Seeded Collector One vs Two has a dun lane only.
+- Seeded Collector One is not empty. Reach `matches-empty` by turning off all three match lanes, then Refresh after the cache countdown. Disabling lanes is not the same as unchecking `Include me in Matches`.
+- `expect --text "Collector One"` on Account also matches nav `Hi, Collector One`. Pass `--exact` or assert `Profile overview` instead. Email `collector.one@example.com` appears in Profile overview and again under `My true email`.

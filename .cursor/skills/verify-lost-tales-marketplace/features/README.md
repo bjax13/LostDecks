@@ -49,6 +49,7 @@ Keep implementation details out of the map. Name only user paths, stable handles
 - [Matches](./matches.md) covers reciprocal trade matches and the Account matching opt-out.
 - [Admin](./admin.md) covers the admin collector directory and the non-admin denial.
 - [Public trade list](./public-trade-list.md) covers the read-only `/t/:shareId` page and enabling a share from Collection.
+- [Discord link](./discord-link.md) covers `/discord/link` and the Account `Discord app` status.
 
 ## Features (mobile — Expo `mobile/`)
 

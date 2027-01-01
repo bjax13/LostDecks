@@ -11,13 +11,12 @@ Collectibles is the public catalog: search, filter, and sort Stormlight Lost Tal
 - `collectibles-detail` opens a collectible from the visible details link or from the id link inside an expanded tile, then returns with Back.
 - `collectibles-pin-photo` shows `no photo yet` on a pin tile that has no photo, and `No photo yet. Have this pin?` with `Send us a photo.` on that detail page.
 - `collectibles-pin-store` shows a Dragonsteel store link or an archived store link on pin detail when that pin has one.
-- `collectibles-add-signed-out` opens the sign-in modal instead of writing a collection entry.
+- `collectibles-add-signed-out` opens the register auth modal (`Create Account`) and stores the pending pick locally instead of writing a collection entry.
 
 ## How to get to it (user POV)
 
 - Choose `Collectibles` in the primary navigation.
-- Choose `View Collectibles` or `Browse Items` on Home.
-- Choose `Browse catalog` or `Browse pins` under Supported Collections.
+- Choose `Browse Items` on Home, or `Browse catalog` / `Browse pins` under Supported Collections.
 - Open `/collectibles` directly.
 - Open `/collectibles/<collectibleId>` from a grid tile in either way: choose the visible `details ›` link (accessible name `View details for <title>`, for example `View details for Elsecaller #01`), or expand the title heading and choose the link named with the collectible id (`LT24-ELS-01`). In table view, choose the row or that same details link.
 
@@ -39,7 +38,7 @@ Preconditions:
 - **Sub Category filter.** Restrict to Elsecaller. Run `$VERIFY drive select --label "Sub Category" --value Elsecaller`. Visible titles are Elsecaller cards.
 - **Table view.** Switch layout. Run `$VERIFY drive click --role button --name "Table view"`. A region named `Collectibles table` is visible with column `Name / Detail`.
 - **Grid view.** Switch back. Run `$VERIFY drive click --role button --name "Grid view"` and `$VERIFY drive click --role button --name "Reset filters"`.
-- **Signed-out add.** On a story card, choose Add Dun. Run `$VERIFY drive click --role button --name "Add Dun" --nth 0`. A heading `Sign In` appears (auth modal). Close it with `$VERIFY drive click --role button --name ×`. Pin tiles use `Add to collection` instead of `Add Dun`; that button opens the same modal while signed out.
+- **Signed-out add.** On a story card, choose Add Dun. Run `$VERIFY drive click --role button --name "Add Dun" --nth 0`. A heading `Create Account` appears (auth modal in register mode). Close it with `$VERIFY drive click --role button --name ×`. Pin tiles use `Add to collection` instead of `Add Dun`; that button opens the same modal while signed out. After a later email sign-in, pending picks from this add can return the collector to `/collectibles`.
 - **Pin store link.** Open a pin that is still sold. Run `$VERIFY drive goto --path /`, `$VERIFY drive click --role link --name "Browse pins"`, `$VERIFY drive fill --label Search --value Brandon`, and `$VERIFY drive click --role link --name "View details for Brandon" --exact`. The heading `Brandon` is visible, the Details Category pill is `Pin`, Rarity is not on the page, and a link `Dragonsteel store` is visible. Capture `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/collectibles/pin-brandon-store.png --full-page`.
 - **Archived store link.** Open a pin whose store page is archived. Run `$VERIFY drive goto --path /collectibles`, `$VERIFY drive select --label Category --value Pins --exact`, `$VERIFY drive fill --label Search --value M-Bot`, and `$VERIFY drive click --role link --name "View details for M-Bot" --exact`. A link `Archived Dragonsteel store page (Wayback Machine, May 2022)` is visible.
 - **No photo.** Open a pin with an empty photo slot. Run `$VERIFY drive goto --path /collectibles`, `$VERIFY drive select --label Category --value Pins --exact`, `$VERIFY drive fill --label Search --value Shredhead`, and `$VERIFY drive expect --role img --name "no photo yet"`. Then `$VERIFY drive click --role link --name "View details for Shredhead" --exact`. The page shows `No photo yet. Have this pin?` and a link `Send us a photo.` Capture `$VERIFY drive screenshot --path /tmp/lost-tales-verify/artifacts/collectibles/pin-shredhead-nophoto.png --full-page`.
@@ -56,4 +55,5 @@ Preconditions:
 - The grid heading click expands the tile. It does not open the detail page. Use the visible `details ›` link, the id link after expanding, or a table row.
 - `View details for <title>` is a prefix match. `View details for M-Bot` also matches `M-Bot Drone`, `M-Bot Mini`, and `M-Bot (Dutch)`. Pass `--exact`.
 - The search field's placeholder is `Search by ID, story, series, or variant`. The accessible name used by `fill` is the label `Search`.
-- Signed-out add must not leave a collection row. Confirm by signing in later only if the recipe is collection, not here.
+- Signed-out add must not write Firestore while still signed out. It does persist a local pending pick. After sign-in, that pick can apply and navigate back to the catalog `returnTo` path. Confirm Collection only in the collection recipe, and `$VERIFY seed` plus a fresh login if a later recipe expects the default `/` landing.
+- Pin detail Category appears twice (hero pill and Details). `expect --text Pin` is a strict-mode trap; use the snapshot or `View details` heading instead.
