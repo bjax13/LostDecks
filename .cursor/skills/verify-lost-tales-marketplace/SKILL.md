@@ -6,7 +6,7 @@ description: Verify ShardStash (Vite web SPA and Expo mobile web) through the re
 
 # Verify ShardStash
 
-ShardStash is a Vite + React 18 SPA in `frontend/` and an Expo/React Native app in `mobile/`, both backed by Firebase Auth, Firestore, and callable Cloud Functions in `functions/`. Verification drives either surface through Playwright:
+ShardStash is a Vite + React 19 SPA in `frontend/` and an Expo/React Native app in `mobile/`, both backed by Firebase Auth, Firestore, and callable Cloud Functions in `functions/`. Verification drives either surface through Playwright:
 
 | Surface           | Launch                            | URL                     | Viewport |
 | ----------------- | --------------------------------- | ----------------------- | -------- |
@@ -103,14 +103,15 @@ Stable handles from this repo:
 
 **Mobile** tab bar (`--scope tab`, role `tab`): accessible names include icon glyphs plus `Browse`, `Stash`, `Matches`, `Account` (`--name Browse` still matches). Login screen heading `Sign in`; fields `Email` / `Password` placeholders; button `Sign in`. Account → `Sign out`. Collectible rows are buttons named `Open <displayName>`. Stack screens hide the tab bar; `goto --path /` before tab clicks.
 
-- Home h1: `Track your collectibles in one place.` Hero link `log my chasm friend pins` opens Getting Started with heading `which chasm friends do you have?` (`/getting-started?pins=chasmfriends`).
+- Home h1: `Find trades for your Brandon Sanderson cards and pins.` Hero link `Find my trades` opens Getting Started. Signed out, `Already have a list? Sign in` opens `/auth/login`. Footer `Getting Started` and `Browse Items` remain on the home page.
 - Collectibles h1: `Collectibles`; search label `Search`; filters `Category`, `Sub Category`, `Rarity` (`Rarity` is absent when Category is `Pins`); buttons `Grid view`, `Table view`, `Reset filters`. Pin detail Category reads `Pin`; the catalog filter option is `Pins`.
 - Public trade list (`/t/<shareId>`): heading `<name>'s trade list`, or `This list isn't shared anymore` when the id is unknown. Publish from Collection → `Copy ISO/UFT post` → checkbox `Share a public trade list link`. The preview host is `shardstash.web.app`; open the `/t/<shareId>` path on the local app.
 - A catalog tile heading expands the tile. Inside the expanded body, the id link's accessible name is the collectible id (`LT24-ELS-01`). A separate always-visible `details ›` link is named `View details for <title>` (`View details for Elsecaller #01`). Pass `--exact` when one title is a prefix of another (`M-Bot` also matches `M-Bot Drone`). Table view is a region named `Collectibles table`.
 - Getting Started profile choices and Account match toggles are radios or checkboxes inside a label. `click` activates that label.
 - Login h1: `Sign in to ShardStash`; Register h1: `Create your ShardStash account`
 - Collection h1: `Your Collection` (auth-gated; unauthenticated visitors land on `/auth/login` unless guest preview is active)
-- Matches h1: `Matches`; checkboxes `Only my state` and `Only my country` above the list (hidden when matching is disabled). Account h1: `Account Settings`; field group `Location for match filters` with Country combobox.
+- Matches h1: `Matches`; checkboxes `Only my state` and `Only my country` above the list (hidden when matching is disabled). Empty signed-in Matches shows `No reciprocal matches yet` plus ISO/UFT suggestion rows and `Share your list`. Account h1: `Account Settings`; field group `Location for match filters` with Country combobox; region `Discord app`.
+- Discord link (`/discord/link`): without a token the heading is `Discord link` and the page asks the collector to run `/stash link`. A token opens `Link Discord to ShardStash`. Completing a real Discord `/stash link` token is out of emulator scope.
 
 Read `features/README.md` and the matching feature file before driving. A proof that uses one convenient entry point is incomplete when the map lists others.
 
