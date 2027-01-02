@@ -26,19 +26,21 @@ test("tradeable-count fixtures match across copies", async () => {
 
   for (const testCase of fixtures.cases) {
     const prefs = testCase.prefs ?? fixtures.defaults.prefs;
-    const entry = { ...testCase.entry };
     for (const [name, mod] of [
       ["frontend", frontend],
       ["functions", functionsCopy],
       ["mcp", mcp],
     ]) {
+      const resolvedEntry = testCase.aggregateDocs
+        ? mod.aggregateSkuTradeEntryFromDocs(testCase.aggregateDocs)
+        : { ...testCase.entry };
       assert.equal(
-        mod.getTradeableCount(entry, prefs, { keepMode: "matches" }),
+        mod.getTradeableCount(resolvedEntry, prefs, { keepMode: "matches" }),
         testCase.expect.matches,
         `${testCase.id} matches mode (${name})`,
       );
       assert.equal(
-        mod.isSkuOfferedForTrade(entry, prefs, { keepMode: "matches" }),
+        mod.isSkuOfferedForTrade(resolvedEntry, prefs, { keepMode: "matches" }),
         testCase.expect.offered,
         `${testCase.id} offered (${name})`,
       );

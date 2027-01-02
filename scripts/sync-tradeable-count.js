@@ -34,6 +34,7 @@ module.exports = {
   getTradeableCount,
   isSkuOfferedForTrade,
   shouldAttachUftTag,
+  collectionDocIncludedInSkuAggregation,
   pickExplicitTradeQuantityFromDocs,
   aggregateSkuTradeEntryFromDocs,
   buildExplicitTradeQuantityBySku,

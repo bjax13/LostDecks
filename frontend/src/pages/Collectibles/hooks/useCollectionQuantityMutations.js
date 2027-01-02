@@ -371,21 +371,33 @@ export function useCollectionQuantityMutations() {
         }
 
         const keeper = existingDocs[0];
+        const priorFlag = readGroupTradeFlag(existingDocs);
+        const explicit = readGroupTradeQuantity(existingDocs);
         const updatePayload = {
           updatedAt: serverTimestamp(),
         };
         updatePayload.tradeFlag = nextFlag ?? deleteField();
         if (nextFlag === "iso") {
-          updatePayload.tradeQuantity = 0;
+          if (explicit !== undefined && explicit > 0) {
+            updatePayload.tradeQuantity = 0;
+          }
+        } else if (priorFlag === "iso" && nextFlag !== "iso" && explicit === 0) {
+          updatePayload.tradeQuantity = deleteField();
         }
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
+        let nextTradeQuantity = explicit;
+        if (nextFlag === "iso" && explicit !== undefined && explicit > 0) {
+          nextTradeQuantity = 0;
+        } else if (priorFlag === "iso" && nextFlag !== "iso" && explicit === 0) {
+          nextTradeQuantity = undefined;
+        }
         return {
           ownerUid: user.uid,
           skuId,
           quantity,
           tradeFlag: nextFlag,
-          tradeQuantity: nextFlag === "iso" ? 0 : undefined,
+          tradeQuantity: nextTradeQuantity,
           deleted: false,
           updatedAt: updatePayload.updatedAt,
         };

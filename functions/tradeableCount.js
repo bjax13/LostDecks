@@ -160,6 +160,22 @@ function shouldAttachUftTag(entry, prefs, options = {}) {
 }
 
 /**
+ * Whether a collection document should participate in per-SKU trade aggregation.
+ * @param {{ quantity?: number, tradeFlag?: string, tradeQuantity?: unknown, data?: object }} entry
+ */
+function collectionDocIncludedInSkuAggregation(entry) {
+  const data = entry?.data ?? entry ?? {};
+  if (hasOwn(data, "tradeQuantity")) {
+    return true;
+  }
+  const rawQty = data.quantity ?? entry?.quantity;
+  const quantity =
+    typeof rawQty === "number" && Number.isFinite(rawQty) ? Math.max(0, Math.floor(rawQty)) : 0;
+  const tradeFlag = normalizeTradeFlag(data.tradeFlag ?? entry?.tradeFlag);
+  return quantity > 0 || Boolean(tradeFlag);
+}
+
+/**
  * Pick explicit tradeQuantity when duplicate docs exist: lowest doc id wins.
  * @param {Array<{ id: string, data?: object }>} docs
  */
@@ -262,6 +278,7 @@ module.exports = {
   getTradeableCount,
   isSkuOfferedForTrade,
   shouldAttachUftTag,
+  collectionDocIncludedInSkuAggregation,
   pickExplicitTradeQuantityFromDocs,
   aggregateSkuTradeEntryFromDocs,
   buildExplicitTradeQuantityBySku,

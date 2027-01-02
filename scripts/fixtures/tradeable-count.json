@@ -68,6 +68,14 @@
       "id": "owned-zero-explicit-zero",
       "entry": { "owned": 0, "skuId": "LT24-ELS-01-DUN", "tradeQuantity": 0 },
       "expect": { "matches": 0, "relaxed": 0, "offered": false, "uftTag": false }
+    },
+    {
+      "id": "duplicate-zero-doc-explicit-zero",
+      "aggregateDocs": [
+        { "id": "a", "skuId": "LT24-ELS-01-DUN", "quantity": 0, "tradeQuantity": 0 },
+        { "id": "b", "skuId": "LT24-ELS-01-DUN", "quantity": 4 }
+      ],
+      "expect": { "matches": 0, "relaxed": 0, "offered": false, "uftTag": false }
     }
   ]
 }

@@ -2,6 +2,7 @@
 
 const {
   aggregateSkuTradeEntryFromDocs,
+  collectionDocIncludedInSkuAggregation,
   getTradeableCount,
   isSkuOfferedForTrade,
   shouldAttachUftTag,
@@ -104,12 +105,11 @@ function buildUserSkuOfferState(collectionDocs) {
       continue;
     }
 
-    const quantity = normalizeQuantity(entry.quantity);
-    const tradeFlag = normalizeTradeFlag(entry?.tradeFlag);
-    if (quantity <= 0 && !tradeFlag) {
+    if (!collectionDocIncludedInSkuAggregation(entry)) {
       continue;
     }
 
+    const quantity = normalizeQuantity(entry.quantity);
     const bySku = ensureSkuMap(docsByUserSku, ownerUid);
     if (!bySku.has(skuId)) {
       bySku.set(skuId, []);

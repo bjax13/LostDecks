@@ -518,7 +518,7 @@ describe("useCollectionQuantityMutations", () => {
       expect(payload.tradeQuantityClamped).toBe(true);
     });
 
-    it("stores tradeQuantity zero when marking ISO", async () => {
+    it("stores tradeQuantity zero when marking ISO with a positive explicit count", async () => {
       mockGetDocs.mockResolvedValueOnce(
         makeExistingDocs([{ id: "keeper", data: { quantity: 2, tradeQuantity: 2 } }]),
       );
@@ -533,6 +533,45 @@ describe("useCollectionQuantityMutations", () => {
       expect(mockUpdateDoc).toHaveBeenCalledWith(
         { id: "keeper" },
         expect.objectContaining({ tradeFlag: "iso", tradeQuantity: 0 }),
+      );
+    });
+
+    it("does not write tradeQuantity when marking ISO without an explicit count", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "keeper", data: { quantity: 4, tradeFlag: "uft" } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await act(async () => {
+        await result.current.setCollectionTradeFlag({
+          card,
+          finish: "DUN",
+          tradeFlag: "iso",
+        });
+      });
+      const [, payload] = mockUpdateDoc.mock.calls.at(-1);
+      expect(payload.tradeFlag).toBe("iso");
+      expect(payload).not.toHaveProperty("tradeQuantity");
+    });
+
+    it("clears a synthetic tradeQuantity zero when ISO is removed", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([
+          { id: "keeper", data: { quantity: 4, tradeFlag: "iso", tradeQuantity: 0 } },
+        ]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await act(async () => {
+        await result.current.setCollectionTradeFlag({
+          card,
+          finish: "DUN",
+          tradeFlag: null,
+        });
+      });
+      expect(mockUpdateDoc).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeQuantity: { _type: "deleteField" } }),
       );
     });
 

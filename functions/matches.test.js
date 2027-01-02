@@ -116,6 +116,29 @@ test("buildUserMatchProfile tracks only extras", () => {
   assert.deepEqual(Array.from(profile.extras).sort(), ["SKU-2"]);
 });
 
+test("duplicate docs honor explicit zero on a zero-quantity row", () => {
+  const docs = [
+    {
+      id: "a",
+      ownerUid: "seller",
+      skuId: "LT24-ELS-01-DUN",
+      quantity: 0,
+      tradeQuantity: 0,
+    },
+    {
+      id: "b",
+      ownerUid: "seller",
+      skuId: "LT24-ELS-01-DUN",
+      quantity: 4,
+    },
+  ];
+  const keepByUserId = new Map([["seller", { dun: 1, foil: 1, pins: 1 }]]);
+  const offerState = buildUserSkuOfferState(docs).get("seller");
+  const profile = buildUserMatchProfile(offerState, keepByUserId.get("seller"), new Map());
+
+  assert.equal(profile.extras.has("LT24-ELS-01-DUN"), false);
+});
+
 test("explicit tradeQuantity zero omits SKU from match extras even with spares", () => {
   const docs = [
     {

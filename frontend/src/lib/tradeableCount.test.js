@@ -4,6 +4,7 @@ import {
   aggregateSkuTradeEntryFromDocs,
   buildExplicitTradeQuantityBySku,
   clampTradeQuantityForWrite,
+  collectionDocIncludedInSkuAggregation,
   getTradeableCount,
   isSkuOfferedForTrade,
   laneForSkuId,
@@ -52,6 +53,28 @@ describe("aggregateSkuTradeEntryFromDocs", () => {
       { id: "a", skuId: "LT24-ELS-01-DUN", quantity: 2 },
     ]);
     expect(entry.tradeQuantity).toBeUndefined();
+  });
+
+  it("keeps explicit zero from a zero-quantity duplicate doc", () => {
+    const entry = aggregateSkuTradeEntryFromDocs([
+      { id: "a", skuId: "LT24-ELS-01-DUN", quantity: 0, tradeQuantity: 0 },
+      { id: "b", skuId: "LT24-ELS-01-DUN", quantity: 4 },
+    ]);
+    expect(entry.owned).toBe(4);
+    expect(entry.tradeQuantity).toBe(0);
+  });
+});
+
+describe("collectionDocIncludedInSkuAggregation", () => {
+  it("includes zero-quantity docs with an explicit tradeQuantity", () => {
+    expect(
+      collectionDocIncludedInSkuAggregation({
+        quantity: 0,
+        tradeQuantity: 0,
+      }),
+    ).toBe(true);
+    expect(collectionDocIncludedInSkuAggregation({ quantity: 0 })).toBe(false);
+    expect(collectionDocIncludedInSkuAggregation({ quantity: 0, tradeFlag: "iso" })).toBe(true);
   });
 });
 

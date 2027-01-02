@@ -1,5 +1,9 @@
 import { isValidSkuId } from "./catalog.js";
-import { clampTradeQuantityForWrite, pickExplicitTradeQuantityFromDocs } from "./tradeableCount.js";
+import {
+  clampTradeQuantityForWrite,
+  collectionDocIncludedInSkuAggregation,
+  pickExplicitTradeQuantityFromDocs,
+} from "./tradeableCount.js";
 
 const mode = (process.env.SHARDSTASH_MCP_MODE || "stub").toLowerCase();
 const defaultUid = process.env.SHARDSTASH_MCP_UID || "poc-collector-one";
@@ -136,8 +140,12 @@ async function emulatorGetCollection(uid) {
     const data = doc.data();
     const skuId = data.skuId;
     const quantity = Number(data.quantity) || 0;
-    if (!skuId || quantity <= 0) continue;
-    bySkuId[skuId] = (bySkuId[skuId] || 0) + quantity;
+    if (!skuId || !collectionDocIncludedInSkuAggregation({ ...data, quantity })) {
+      continue;
+    }
+    if (quantity > 0) {
+      bySkuId[skuId] = (bySkuId[skuId] || 0) + quantity;
+    }
     if (!docsBySku.has(skuId)) {
       docsBySku.set(skuId, []);
     }
