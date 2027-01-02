@@ -94,12 +94,27 @@
       "expect": { "matches": 1, "relaxed": 1, "offered": true, "uftTag": false }
     },
     {
-      "id": "duplicate-placeholder-tq-ignored",
+      "id": "duplicate-null-tq-lowest-id",
       "aggregateDocs": [
         { "id": "a", "skuId": "LT24-ELS-01-DUN", "quantity": 2, "tradeQuantity": null },
         { "id": "b", "skuId": "LT24-ELS-01-DUN", "quantity": 1, "tradeQuantity": 1 }
       ],
-      "expect": { "matches": 1, "relaxed": 1, "offered": true, "uftTag": false }
+      "expect": { "matches": 0, "relaxed": 0, "offered": false, "uftTag": false }
+    },
+    {
+      "id": "malformed-null",
+      "entry": { "owned": 3, "skuId": "LT24-ELS-01-DUN", "tradeQuantity": null },
+      "expect": { "matches": 0, "relaxed": 0, "offered": false, "uftTag": false }
+    },
+    {
+      "id": "malformed-float",
+      "entry": { "owned": 3, "skuId": "LT24-ELS-01-DUN", "tradeQuantity": 1.5 },
+      "expect": { "matches": 0, "relaxed": 0, "offered": false, "uftTag": false }
+    },
+    {
+      "id": "malformed-boolean",
+      "entry": { "owned": 3, "skuId": "LT24-ELS-01-DUN", "tradeQuantity": true },
+      "expect": { "matches": 0, "relaxed": 0, "offered": false, "uftTag": false }
     }
   ]
 }

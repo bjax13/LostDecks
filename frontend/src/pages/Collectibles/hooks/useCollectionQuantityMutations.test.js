@@ -12,9 +12,18 @@ const mockWhere = vi.fn();
 const mockServerTimestamp = vi.fn(() => ({ _type: "serverTimestamp" }));
 const mockTransactionUpdate = vi.fn();
 const mockTransactionDelete = vi.fn();
+/** @type {Array<{ id: string, ref: { id: string }, data: () => object, exists: () => boolean }>} */
+let transactionDocSnaps = [];
+
 const mockRunTransaction = vi.fn(async (_db, fn) => {
   const transaction = {
-    get: (queryRef) => mockGetDocs(queryRef),
+    get: async (docRef) => {
+      const snap = transactionDocSnaps.find((row) => row.ref.id === docRef?.id);
+      if (!snap) {
+        return { exists: () => false };
+      }
+      return snap;
+    },
     update: (...args) => mockTransactionUpdate(...args),
     delete: (...args) => mockTransactionDelete(...args),
   };
@@ -63,13 +72,13 @@ vi.mock("../../../data/collectibles", () => ({
 const { useCollectionQuantityMutations } = await import("./useCollectionQuantityMutations.js");
 
 function makeExistingDocs(docs) {
-  return {
-    docs: docs.map((docSnap) => ({
-      id: docSnap.id,
-      ref: { id: docSnap.id },
-      data: () => docSnap.data,
-    })),
-  };
+  transactionDocSnaps = docs.map((docSnap) => ({
+    id: docSnap.id,
+    ref: { id: docSnap.id },
+    data: () => docSnap.data,
+    exists: () => true,
+  }));
+  return { docs: transactionDocSnaps };
 }
 
 describe("useCollectionQuantityMutations", () => {
@@ -89,6 +98,7 @@ describe("useCollectionQuantityMutations", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    transactionDocSnaps = [];
   });
 
   it("exposes add, decrement, and remove helpers", () => {

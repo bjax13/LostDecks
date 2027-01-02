@@ -62,7 +62,10 @@ export function hasStoredTradeQuantity(entry) {
     return false;
   }
   const raw = data.tradeQuantity;
-  return typeof raw === "number" && Number.isFinite(raw) && raw === Math.floor(raw);
+  if (raw === undefined) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -92,11 +95,8 @@ export function readEffectiveTradeQuantity(entry, owned) {
   /** @type {{ tradeQuantity?: unknown, data?: { tradeQuantity?: unknown } }} */
   const source = entry ?? {};
   const data = source.data ?? source;
-  if (!hasOwn(data, "tradeQuantity")) {
-    return undefined;
-  }
   if (!hasStoredTradeQuantity(entry)) {
-    return 0;
+    return undefined;
   }
   return resolveExplicitTradeQuantity(data.tradeQuantity, owned);
 }

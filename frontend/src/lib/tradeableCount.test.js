@@ -50,6 +50,8 @@ describe("aggregateSkuTradeEntryFromDocs", () => {
     expect(entry.owned).toBe(3);
     expect(entry.tradeQuantity).toBe(1);
     expect(hasStoredTradeQuantity({ tradeQuantity: undefined })).toBe(false);
+    expect(hasStoredTradeQuantity({ tradeQuantity: null })).toBe(true);
+    expect(readEffectiveTradeQuantity({ tradeQuantity: "2" }, 3)).toBe(0);
   });
 
   it("sums quantities and picks lowest doc id tradeQuantity", () => {

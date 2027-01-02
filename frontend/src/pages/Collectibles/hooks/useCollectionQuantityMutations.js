@@ -6,7 +6,6 @@ import {
   doc,
   getDocs,
   query,
-  runTransaction,
   serverTimestamp,
   updateDoc,
   where,
@@ -18,6 +17,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { isRetiredPinId, resolveSkuId } from "../../../data/collectibles";
 import { MAX_COLLECTION_QUANTITY } from "../../../lib/collectionLimits";
 import { db } from "../../../lib/firebase";
+import { setCollectionTradeQuantityWrite } from "../../../lib/setCollectionTradeQuantity.js";
 import {
   clampTradeQuantityForWrite,
   pickExplicitTradeQuantityFromDocs,
@@ -433,67 +433,13 @@ export function useCollectionQuantityMutations() {
       }
 
       return runMutation("set trade quantity", async () => {
-        const collectionRef = collection(db, COLLECTIONS_PATH);
-        const existingQuery = query(
-          collectionRef,
-          where("ownerUid", "==", user.uid),
-          where("skuId", "==", skuId),
-        );
-
-        let result;
-        await runTransaction(db, async (transaction) => {
-          // Firestore supports query reads inside transactions; JS SDK types lag the runtime API.
-          const snapshot = await /** @type {any} */ (transaction).get(existingQuery);
-          const existingDocs = snapshot.docs;
-          const keeper =
-            existingDocs.find((existingDoc) => existingDoc.id === documentId) ?? existingDocs[0];
-          if (!keeper) {
-            throw new Error("This item is not in your collection.");
-          }
-
-          const quantity = sumQuantities(existingDocs);
-          if (quantity <= 0) {
-            throw new Error("Own at least one copy before setting a for-trade count.");
-          }
-
-          const tradeFlag = readGroupTradeFlag(existingDocs);
-          if (
-            tradeFlag === "iso" &&
-            !reset &&
-            typeof tradeQuantity === "number" &&
-            tradeQuantity > 0
-          ) {
-            throw new Error("Remove ISO before offering copies for trade.");
-          }
-
-          const updatePayload = { updatedAt: serverTimestamp() };
-          if (reset) {
-            updatePayload.tradeQuantity = deleteField();
-          } else if (typeof tradeQuantity !== "number" || !Number.isFinite(tradeQuantity)) {
-            throw new Error("For-trade count must be a whole number.");
-          } else {
-            const nextCount = Math.floor(tradeQuantity);
-            if (nextCount < 0 || nextCount > 999) {
-              throw new Error("For-trade count must be between 0 and 999.");
-            }
-            if (nextCount > quantity) {
-              throw new Error(`You only own ${quantity}. Lower the for-trade count.`);
-            }
-            updatePayload.tradeQuantity = nextCount;
-          }
-
-          transaction.update(keeper.ref, updatePayload);
-          deleteExtraDocs(existingDocs, { keepId: keeper.id, transaction });
-
-          result = {
-            ownerUid: user.uid,
-            skuId,
-            quantity,
-            tradeQuantity: reset ? undefined : updatePayload.tradeQuantity,
-            reset,
-          };
+        const result = await setCollectionTradeQuantityWrite(db, {
+          ownerUid: user.uid,
+          documentId,
+          skuId,
+          tradeQuantity,
+          reset,
         });
-
         clearMatchesBrowserCache(user.uid);
         return result;
       });
