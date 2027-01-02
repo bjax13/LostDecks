@@ -67,6 +67,7 @@ export function createSetCollectionTradeQuantityWrite(api) {
     const listSnapshot = await getDocs(existingQuery);
     const docRefs = listSnapshot.docs.map((docSnap) => docSnap.ref);
 
+    /** @type {{ ownerUid: string, skuId: string, quantity: number, tradeQuantity?: number, reset?: boolean, keeperId: string } | undefined} */
     let result;
     await runTransaction(firestore, async (transaction) => {
       const existingDocs = [];
