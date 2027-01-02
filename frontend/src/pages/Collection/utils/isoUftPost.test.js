@@ -711,6 +711,45 @@ describe("isoUftPost", () => {
     expect(isoCandidates.map((row) => row.skuId)).toContain("ISO-STORY-FOIL");
   });
 
+  it("buildMatchesEmptyActionCandidates matches main spare math when tradeQuantity is unset", () => {
+    collectiblesState.skus = [
+      { skuId: "LT24-NS-ELS-24-DUN-DANCE", cardId: "dance-card", finish: "DUN" },
+      { skuId: "uft-single", cardId: "uft-single-card", finish: "DUN" },
+    ];
+    collectiblesState.cardById = {
+      "dance-card": { category: "story", number: 1, storyTitle: "Dance" },
+      "uft-single-card": { category: "story", number: 2, storyTitle: "Spare" },
+    };
+
+    const danceOnly = buildMatchesEmptyActionCandidates(
+      [
+        {
+          id: "a",
+          skuId: "LT24-NS-ELS-24-DUN-DANCE",
+          quantity: 1,
+          tradeFlag: "uft",
+        },
+      ],
+      { matchKeep: { dun: 1, foil: 1, pins: 1 } },
+    );
+    expect(danceOnly.uftCandidates).toEqual([]);
+
+    const spareRow = buildMatchesEmptyActionCandidates(
+      [
+        {
+          id: "b",
+          skuId: "uft-single",
+          quantity: 2,
+          tradeFlag: "uft",
+        },
+      ],
+      { matchKeep: { dun: 1.5, foil: 1, pins: 1 } },
+    );
+    expect(spareRow.uftCandidates).toEqual([
+      expect.objectContaining({ skuId: "UFT-SINGLE", owned: 2, extras: 0.5 }),
+    ]);
+  });
+
   it("buildMatchesEmptyActionCandidates keeps flagged rows visible for toggling off", () => {
     const { uftCandidates, isoCandidates } = buildMatchesEmptyActionCandidates(
       [

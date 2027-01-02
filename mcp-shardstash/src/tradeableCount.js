@@ -53,6 +53,19 @@ function hasOwn(obj, key) {
 }
 
 /**
+ * Whether Firestore (or an in-memory row) carries a real stored tradeQuantity integer.
+ * @param {{ tradeQuantity?: unknown, data?: object }} entry
+ */
+export function hasStoredTradeQuantity(entry) {
+  const data = entry?.data ?? entry ?? {};
+  if (!hasOwn(data, "tradeQuantity")) {
+    return false;
+  }
+  const raw = data.tradeQuantity;
+  return typeof raw === "number" && Number.isFinite(raw) && raw === Math.floor(raw);
+}
+
+/**
  * @param {unknown} raw
  * @param {number} owned
  * @returns {number | undefined} undefined = use automatic behavior
@@ -76,10 +89,14 @@ export function resolveExplicitTradeQuantity(raw, owned) {
  * @param {number} owned
  */
 export function readEffectiveTradeQuantity(entry, owned) {
-  if (!entry || !hasOwn(entry, "tradeQuantity")) {
+  const data = entry?.data ?? entry ?? {};
+  if (!hasOwn(data, "tradeQuantity")) {
     return undefined;
   }
-  return resolveExplicitTradeQuantity(entry.tradeQuantity, owned);
+  if (!hasStoredTradeQuantity(entry)) {
+    return 0;
+  }
+  return resolveExplicitTradeQuantity(data.tradeQuantity, owned);
 }
 
 function normalizeTradeFlag(value) {
@@ -179,7 +196,7 @@ export function collectionDocIncludedInSkuAggregation(entry) {
  */
 export function pickExplicitTradeQuantityFromDocs(docs) {
   const withExplicit = (docs ?? [])
-    .filter((docRow) => docRow?.id && hasOwn(docRow.data ?? docRow, "tradeQuantity"))
+    .filter((docRow) => docRow?.id && hasStoredTradeQuantity(docRow.data ?? docRow))
     .sort((a, b) => String(a.id).localeCompare(String(b.id)));
   if (withExplicit.length === 0) {
     return undefined;
@@ -240,10 +257,14 @@ export function buildExplicitTradeQuantityBySku(entries, resolveSkuId) {
     if (!docsBySku.has(key)) {
       docsBySku.set(key, []);
     }
-    docsBySku.get(key).push({
+    const docRow = {
       id: typeof entry?.id === "string" ? entry.id : "",
-      tradeQuantity: entry.tradeQuantity,
-    });
+    };
+    if (hasStoredTradeQuantity(entry)) {
+      const data = entry?.data ?? entry;
+      docRow.tradeQuantity = data.tradeQuantity;
+    }
+    docsBySku.get(key).push(docRow);
   }
 
   const explicitBySku = new Map();

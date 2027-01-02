@@ -6,6 +6,7 @@ import {
   clampTradeQuantityForWrite,
   collectionDocIncludedInSkuAggregation,
   getTradeableCount,
+  hasStoredTradeQuantity,
   isSkuOfferedForTrade,
   laneForSkuId,
   normalizeMatchKeepMatches,
@@ -18,6 +19,9 @@ import {
 
 describe("getTradeableCount fixtures", () => {
   for (const testCase of fixtures.cases) {
+    if (!testCase.entry) {
+      continue;
+    }
     it(testCase.id, () => {
       const prefs = testCase.prefs ?? fixtures.defaults.prefs;
       const entry = { ...testCase.entry };
@@ -38,6 +42,16 @@ describe("getTradeableCount fixtures", () => {
 });
 
 describe("aggregateSkuTradeEntryFromDocs", () => {
+  it("ignores placeholder tradeQuantity keys when picking the lowest doc", () => {
+    const entry = aggregateSkuTradeEntryFromDocs([
+      { id: "a", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: undefined },
+      { id: "b", skuId: "LT24-ELS-01-DUN", quantity: 1, tradeQuantity: 1 },
+    ]);
+    expect(entry.owned).toBe(3);
+    expect(entry.tradeQuantity).toBe(1);
+    expect(hasStoredTradeQuantity({ tradeQuantity: undefined })).toBe(false);
+  });
+
   it("sums quantities and picks lowest doc id tradeQuantity", () => {
     const entry = aggregateSkuTradeEntryFromDocs([
       { id: "b", skuId: "LT24-ELS-01-DUN", quantity: 1 },

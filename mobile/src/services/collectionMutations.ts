@@ -268,16 +268,11 @@ export async function setCollectionTradeFlag(
   }
 
   const keeper = existingDocs[0];
-  const priorFlag = readGroupTradeFlag(existingDocs);
   const explicit = readGroupTradeQuantity(existingDocs);
   const updatePayload: Record<string, unknown> = { updatedAt: serverTimestamp() };
   updatePayload.tradeFlag = nextFlag ?? deleteField();
-  if (nextFlag === "iso") {
-    if (explicit !== undefined && explicit > 0) {
-      updatePayload.tradeQuantity = 0;
-    }
-  } else if (priorFlag === "iso" && nextFlag !== "iso" && explicit === 0) {
-    updatePayload.tradeQuantity = deleteField();
+  if (nextFlag === "iso" && explicit !== undefined && explicit > 0) {
+    updatePayload.tradeQuantity = 0;
   }
   await updateDoc(keeper.ref, updatePayload);
   await deleteExtraDocs(existingDocs);

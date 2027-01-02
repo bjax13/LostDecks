@@ -11,6 +11,7 @@ import { MAX_COLLECTION_NOTES_LENGTH, MAX_COLLECTION_QUANTITY } from "../lib/col
 import { db } from "../lib/firebase";
 import {
   clampTradeQuantityForWrite,
+  hasStoredTradeQuantity,
   pickExplicitTradeQuantityFromDocs,
 } from "../lib/tradeableCount";
 
@@ -60,7 +61,7 @@ export function groupCollectionEntriesBySku(entries) {
             id: entry.id,
             notes: entry.notes,
             tradeFlag: entry.tradeFlag,
-            tradeQuantity: entry.tradeQuantity,
+            ...(hasStoredTradeQuantity(entry) ? { tradeQuantity: entry.tradeQuantity } : {}),
           },
         ],
       });
@@ -71,7 +72,7 @@ export function groupCollectionEntriesBySku(entries) {
       id: entry.id,
       notes: entry.notes,
       tradeFlag: entry.tradeFlag,
-      tradeQuantity: entry.tradeQuantity,
+      ...(hasStoredTradeQuantity(entry) ? { tradeQuantity: entry.tradeQuantity } : {}),
     });
   }
 

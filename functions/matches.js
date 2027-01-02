@@ -4,6 +4,7 @@ const {
   aggregateSkuTradeEntryFromDocs,
   collectionDocIncludedInSkuAggregation,
   getTradeableCount,
+  hasStoredTradeQuantity,
   isSkuOfferedForTrade,
   shouldAttachUftTag,
 } = require("./tradeableCount");
@@ -114,14 +115,17 @@ function buildUserSkuOfferState(collectionDocs) {
     if (!bySku.has(skuId)) {
       bySku.set(skuId, []);
     }
-    bySku.get(skuId).push({
+    const docRow = {
       id: typeof entry?.id === "string" ? entry.id : "",
       ownerUid,
       skuId,
       quantity,
       tradeFlag: entry?.tradeFlag,
-      tradeQuantity: entry?.tradeQuantity,
-    });
+    };
+    if (hasStoredTradeQuantity(entry)) {
+      docRow.tradeQuantity = entry.tradeQuantity;
+    }
+    bySku.get(skuId).push(docRow);
   }
 
   const userSkuOfferState = new Map();
@@ -174,13 +178,11 @@ function buildUserMatchProfile(skuOfferState, keepByLane, skuFlags = new Map()) 
   for (const [skuId, entry] of skuOfferState.entries()) {
     const owned = normalizeQuantity(entry?.owned);
     const tradeFlag = skuFlags.get(skuId) || normalizeTradeFlag(entry?.tradeFlag) || null;
-    if (
-      isSkuOfferedForTrade(
-        { owned, tradeFlag, tradeQuantity: entry?.tradeQuantity, skuId },
-        prefs,
-        { keepMode: "matches" },
-      )
-    ) {
+    const tradeEntry = { owned, tradeFlag, skuId };
+    if (hasStoredTradeQuantity(entry)) {
+      tradeEntry.tradeQuantity = entry.tradeQuantity;
+    }
+    if (isSkuOfferedForTrade(tradeEntry, prefs, { keepMode: "matches" })) {
       extras.add(skuId);
     }
   }
@@ -235,16 +237,11 @@ function buildPileItems(
     const offerEntry = ownerOfferState.get(skuId) || { owned: 0 };
     const owned = normalizeQuantity(offerEntry.owned);
     const senderFlag = senderFlags.get(skuId) || normalizeTradeFlag(offerEntry?.tradeFlag) || null;
-    const extraCount = getTradeableCount(
-      {
-        owned,
-        tradeFlag: senderFlag,
-        tradeQuantity: offerEntry?.tradeQuantity,
-        skuId,
-      },
-      senderPrefs,
-      { keepMode: "matches" },
-    );
+    const tradeEntry = { owned, tradeFlag: senderFlag, skuId };
+    if (hasStoredTradeQuantity(offerEntry)) {
+      tradeEntry.tradeQuantity = offerEntry.tradeQuantity;
+    }
+    const extraCount = getTradeableCount(tradeEntry, senderPrefs, { keepMode: "matches" });
     if (extraCount <= 0) {
       continue;
     }
@@ -258,18 +255,7 @@ function buildPileItems(
     }
 
     const tradeFlags = [];
-    if (
-      shouldAttachUftTag(
-        {
-          owned,
-          tradeFlag: senderFlag,
-          tradeQuantity: offerEntry?.tradeQuantity,
-          skuId,
-        },
-        senderPrefs,
-        { keepMode: "matches" },
-      )
-    ) {
+    if (shouldAttachUftTag(tradeEntry, senderPrefs, { keepMode: "matches" })) {
       tradeFlags.push("uft");
     }
     if (isoNeed && !belowKeep) {

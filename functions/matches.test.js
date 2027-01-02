@@ -116,6 +116,31 @@ test("buildUserMatchProfile tracks only extras", () => {
   assert.deepEqual(Array.from(profile.extras).sort(), ["SKU-2"]);
 });
 
+test("duplicate docs pick lowest-id stored tradeQuantity", () => {
+  const docs = [
+    {
+      id: "a",
+      ownerUid: "seller",
+      skuId: "LT24-ELS-01-DUN",
+      quantity: 2,
+    },
+    {
+      id: "b",
+      ownerUid: "seller",
+      skuId: "LT24-ELS-01-DUN",
+      quantity: 1,
+      tradeQuantity: 1,
+    },
+  ];
+  const keepByUserId = new Map([["seller", { dun: 1, foil: 1, pins: 1 }]]);
+  const offerState = buildUserSkuOfferState(docs).get("seller");
+  const profile = buildUserMatchProfile(offerState, keepByUserId.get("seller"), new Map());
+  const entry = offerState.get("LT24-ELS-01-DUN");
+  assert.equal(entry.owned, 3);
+  assert.equal(entry.tradeQuantity, 1);
+  assert.equal(profile.extras.has("LT24-ELS-01-DUN"), true);
+});
+
 test("duplicate docs honor explicit zero on a zero-quantity row", () => {
   const docs = [
     {

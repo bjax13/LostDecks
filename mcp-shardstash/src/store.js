@@ -26,6 +26,16 @@ const stubCollections = new Map([
   ],
 ]);
 
+/** Stub explicit for-trade counts keyed by ownerUid then skuId. */
+const stubTradeQuantities = new Map();
+
+function stubTradeQuantityBag(owner) {
+  if (!stubTradeQuantities.has(owner)) {
+    stubTradeQuantities.set(owner, new Map());
+  }
+  return stubTradeQuantities.get(owner);
+}
+
 function actingUid(uid) {
   return typeof uid === "string" && uid.trim() ? uid.trim() : defaultUid;
 }
@@ -33,19 +43,26 @@ function actingUid(uid) {
 function stubGetCollection(uid) {
   const owner = actingUid(uid);
   const bag = stubCollections.get(owner) || new Map();
+  const tqBag = stubTradeQuantityBag(owner);
   const bySkuId = Object.fromEntries(bag);
+  const tradeQuantityBySkuId = {};
+  for (const [skuId, quantity] of bag.entries()) {
+    if (tqBag.has(skuId)) {
+      tradeQuantityBySkuId[skuId] = clampTradeQuantityForWrite(quantity, tqBag.get(skuId));
+    }
+  }
   const entries = Object.entries(bySkuId).map(([skuId, quantity]) => ({ skuId, quantity }));
   return {
     mode: "stub",
     ownerUid: owner,
     entries,
     bySkuId,
-    tradeQuantityBySkuId: {},
+    tradeQuantityBySkuId,
     totalSkus: entries.length,
   };
 }
 
-function stubSetQuantity({ uid, skuId, quantity }) {
+function stubSetQuantity({ uid, skuId, quantity, tradeQuantity }) {
   const owner = actingUid(uid);
   if (!isValidSkuId(skuId)) {
     throw new Error(`Unknown skuId: ${skuId}`);
@@ -59,14 +76,30 @@ function stubSetQuantity({ uid, skuId, quantity }) {
     stubCollections.set(owner, new Map());
   }
   const bag = stubCollections.get(owner);
+  const tqBag = stubTradeQuantityBag(owner);
+  const previousExplicit = tqBag.has(skuId) ? tqBag.get(skuId) : undefined;
 
   if (qty === 0) {
     bag.delete(skuId);
+    tqBag.delete(skuId);
     return { mode: "stub", ownerUid: owner, skuId, quantity: 0, deleted: true };
   }
 
   bag.set(skuId, qty);
-  return { mode: "stub", ownerUid: owner, skuId, quantity: qty, deleted: false };
+  if (tradeQuantity !== undefined && tradeQuantity !== null) {
+    if (typeof tradeQuantity !== "number" || !Number.isFinite(tradeQuantity)) {
+      throw new Error("tradeQuantity must be a whole number when provided");
+    }
+    tqBag.set(skuId, clampTradeQuantityForWrite(qty, Math.floor(tradeQuantity)));
+  } else if (previousExplicit !== undefined) {
+    tqBag.set(skuId, clampTradeQuantityForWrite(qty, previousExplicit));
+  }
+
+  const result = { mode: "stub", ownerUid: owner, skuId, quantity: qty, deleted: false };
+  if (tqBag.has(skuId)) {
+    result.tradeQuantity = tqBag.get(skuId);
+  }
+  return result;
 }
 
 function stubGetMatches({ uid, pageSize = 20 }) {

@@ -7,6 +7,7 @@ import {
 import { db } from "../../../lib/firebase";
 import {
   clampTradeQuantityForWrite,
+  hasStoredTradeQuantity,
   pickExplicitTradeQuantityFromDocs,
 } from "../../../lib/tradeableCount.js";
 import {
@@ -61,7 +62,7 @@ export function groupCollectionEntriesBySku(entries) {
             id: entry.id,
             notes: entry.notes,
             tradeFlag: entry.tradeFlag,
-            tradeQuantity: entry.tradeQuantity,
+            ...(hasStoredTradeQuantity(entry) ? { tradeQuantity: entry.tradeQuantity } : {}),
           },
         ],
       });
@@ -72,7 +73,7 @@ export function groupCollectionEntriesBySku(entries) {
       id: entry.id,
       notes: entry.notes,
       tradeFlag: entry.tradeFlag,
-      tradeQuantity: entry.tradeQuantity,
+      ...(hasStoredTradeQuantity(entry) ? { tradeQuantity: entry.tradeQuantity } : {}),
     });
   }
 

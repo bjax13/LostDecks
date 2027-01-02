@@ -2,8 +2,6 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
-const { spawnSync } = require("node:child_process");
-
 const root = path.join(__dirname, "..");
 const sourcePath = path.join(root, "frontend/src/lib/tradeableCount.js");
 const BEGIN = "// tradeable-count-sync-begin";
@@ -23,12 +21,6 @@ function normalizedGeneratedFunctions(block) {
 }
 
 test("sync-tradeable-count keeps generated copies aligned", () => {
-  const result = spawnSync(process.execPath, [path.join(__dirname, "sync-tradeable-count.js")], {
-    cwd: root,
-    encoding: "utf8",
-  });
-  assert.equal(result.status, 0, result.stderr || result.stdout);
-
   const canonical = extractBlock(readFileSync(sourcePath, "utf8"));
   const functionsBody = readFileSync(path.join(root, "functions/tradeableCount.js"), "utf8");
   const mcpBody = readFileSync(path.join(root, "mcp-shardstash/src/tradeableCount.js"), "utf8");

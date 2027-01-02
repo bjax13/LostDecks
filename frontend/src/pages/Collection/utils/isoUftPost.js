@@ -532,16 +532,20 @@ export function buildMatchesEmptyActionCandidates(
     const sortTuple = [storyRank(storyTitle), storyTitle, card.number ?? 0, skuId];
 
     const hasExplicit = explicitTradeQuantityBySku.has(skuId);
-    const tradeEntry = {
-      owned: ownedCount,
-      tradeFlag: flag,
-      skuId,
-      ...(hasExplicit ? { tradeQuantity: explicitTradeQuantityBySku.get(skuId) } : {}),
-    };
-    const extras = getTradeableCount(tradeEntry, prefs, {
-      keepMode: "relaxed",
-      keepDefaults: keepByLane,
-    });
+    const extras = hasExplicit
+      ? getTradeableCount(
+          {
+            owned: ownedCount,
+            tradeFlag: flag,
+            skuId,
+            tradeQuantity: explicitTradeQuantityBySku.get(skuId),
+          },
+          prefs,
+          { keepMode: "relaxed", keepDefaults: keepByLane },
+        )
+      : ownedCount > keepThreshold
+        ? ownedCount - keepThreshold
+        : 0;
     if (extras > 0 && !seenUft.has(skuId)) {
       seenUft.add(skuId);
       uftRows.push({

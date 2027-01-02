@@ -25,6 +25,9 @@ test("tradeable-count fixtures match across copies", async () => {
   const mcp = await loadMcpCopy();
 
   for (const testCase of fixtures.cases) {
+    if (!testCase.entry && !testCase.aggregateDocs) {
+      continue;
+    }
     const prefs = testCase.prefs ?? fixtures.defaults.prefs;
     for (const [name, mod] of [
       ["frontend", frontend],

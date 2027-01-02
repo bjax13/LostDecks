@@ -30,6 +30,7 @@ module.exports = {
   normalizeMatchKeepMatches,
   normalizeMatchKeepRelaxed,
   resolveExplicitTradeQuantity,
+  hasStoredTradeQuantity,
   readEffectiveTradeQuantity,
   getTradeableCount,
   isSkuOfferedForTrade,

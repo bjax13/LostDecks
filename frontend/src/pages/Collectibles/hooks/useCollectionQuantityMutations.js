@@ -6,6 +6,7 @@ import {
   doc,
   getDocs,
   query,
+  runTransaction,
   serverTimestamp,
   updateDoc,
   where,
@@ -112,9 +113,17 @@ function entryKeepsZeroQuantity(entry) {
   return Boolean(normalizeTradeFlag(entry?.tradeFlag));
 }
 
-async function deleteExtraDocs(existingDocs) {
-  for (let index = 1; index < existingDocs.length; index += 1) {
-    await deleteDoc(existingDocs[index].ref);
+async function deleteExtraDocs(existingDocs, { keepId, transaction } = {}) {
+  const keeperId = keepId ?? existingDocs[0]?.id;
+  for (const docSnap of existingDocs) {
+    if (!docSnap?.ref || docSnap.id === keeperId) {
+      continue;
+    }
+    if (transaction) {
+      transaction.delete(docSnap.ref);
+    } else {
+      await deleteDoc(docSnap.ref);
+    }
   }
 }
 
@@ -197,9 +206,16 @@ export function useCollectionQuantityMutations() {
           updatePayload.notes = notes.trim();
         }
 
-        applyExplicitTradeQuantityClamp(updatePayload, nextQuantity, existingDocs);
+        const clampMeta = applyExplicitTradeQuantityClamp(
+          updatePayload,
+          nextQuantity,
+          existingDocs,
+        );
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
+        if (clampMeta.clamped || updatePayload.tradeQuantity !== undefined) {
+          clearMatchesBrowserCache(user.uid);
+        }
 
         const payload = {
           ownerUid: user.uid,
@@ -282,6 +298,9 @@ export function useCollectionQuantityMutations() {
         }
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
+        if (clampMeta.clamped || updatePayload.tradeQuantity !== undefined) {
+          clearMatchesBrowserCache(user.uid);
+        }
 
         return {
           ownerUid: user.uid,
@@ -377,20 +396,17 @@ export function useCollectionQuantityMutations() {
           updatedAt: serverTimestamp(),
         };
         updatePayload.tradeFlag = nextFlag ?? deleteField();
-        if (nextFlag === "iso") {
-          if (explicit !== undefined && explicit > 0) {
-            updatePayload.tradeQuantity = 0;
-          }
-        } else if (priorFlag === "iso" && nextFlag !== "iso" && explicit === 0) {
-          updatePayload.tradeQuantity = deleteField();
+        if (nextFlag === "iso" && explicit !== undefined && explicit > 0) {
+          updatePayload.tradeQuantity = 0;
         }
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
+        if (updatePayload.tradeQuantity !== undefined) {
+          clearMatchesBrowserCache(user.uid);
+        }
         let nextTradeQuantity = explicit;
         if (nextFlag === "iso" && explicit !== undefined && explicit > 0) {
           nextTradeQuantity = 0;
-        } else if (priorFlag === "iso" && nextFlag !== "iso" && explicit === 0) {
-          nextTradeQuantity = undefined;
         }
         return {
           ownerUid: user.uid,
@@ -414,55 +430,68 @@ export function useCollectionQuantityMutations() {
       }
 
       return runMutation("set trade quantity", async () => {
-        const { existingDocs } = await loadExistingDocs(user.uid, skuId);
-        const keeper =
-          existingDocs.find((existingDoc) => existingDoc.id === documentId) ?? existingDocs[0];
-        if (!keeper) {
-          throw new Error("This item is not in your collection.");
-        }
+        const collectionRef = collection(db, COLLECTIONS_PATH);
+        const existingQuery = query(
+          collectionRef,
+          where("ownerUid", "==", user.uid),
+          where("skuId", "==", skuId),
+        );
 
-        const quantity = sumQuantities(existingDocs);
-        if (quantity <= 0) {
-          throw new Error("Own at least one copy before setting a for-trade count.");
-        }
-
-        const tradeFlag = readGroupTradeFlag(existingDocs);
-        if (
-          tradeFlag === "iso" &&
-          !reset &&
-          typeof tradeQuantity === "number" &&
-          tradeQuantity > 0
-        ) {
-          throw new Error("Remove ISO before offering copies for trade.");
-        }
-
-        const updatePayload = { updatedAt: serverTimestamp() };
-        if (reset) {
-          updatePayload.tradeQuantity = deleteField();
-        } else if (typeof tradeQuantity !== "number" || !Number.isFinite(tradeQuantity)) {
-          throw new Error("For-trade count must be a whole number.");
-        } else {
-          const nextCount = Math.floor(tradeQuantity);
-          if (nextCount < 0 || nextCount > 999) {
-            throw new Error("For-trade count must be between 0 and 999.");
+        let result;
+        await runTransaction(db, async (transaction) => {
+          const snapshot = await transaction.get(existingQuery);
+          const existingDocs = snapshot.docs;
+          const keeper =
+            existingDocs.find((existingDoc) => existingDoc.id === documentId) ?? existingDocs[0];
+          if (!keeper) {
+            throw new Error("This item is not in your collection.");
           }
-          if (nextCount > quantity) {
-            throw new Error(`You only own ${quantity}. Lower the for-trade count.`);
-          }
-          updatePayload.tradeQuantity = nextCount;
-        }
 
-        await updateDoc(keeper.ref, updatePayload);
-        await deleteExtraDocs(existingDocs);
+          const quantity = sumQuantities(existingDocs);
+          if (quantity <= 0) {
+            throw new Error("Own at least one copy before setting a for-trade count.");
+          }
+
+          const tradeFlag = readGroupTradeFlag(existingDocs);
+          if (
+            tradeFlag === "iso" &&
+            !reset &&
+            typeof tradeQuantity === "number" &&
+            tradeQuantity > 0
+          ) {
+            throw new Error("Remove ISO before offering copies for trade.");
+          }
+
+          const updatePayload = { updatedAt: serverTimestamp() };
+          if (reset) {
+            updatePayload.tradeQuantity = deleteField();
+          } else if (typeof tradeQuantity !== "number" || !Number.isFinite(tradeQuantity)) {
+            throw new Error("For-trade count must be a whole number.");
+          } else {
+            const nextCount = Math.floor(tradeQuantity);
+            if (nextCount < 0 || nextCount > 999) {
+              throw new Error("For-trade count must be between 0 and 999.");
+            }
+            if (nextCount > quantity) {
+              throw new Error(`You only own ${quantity}. Lower the for-trade count.`);
+            }
+            updatePayload.tradeQuantity = nextCount;
+          }
+
+          transaction.update(keeper.ref, updatePayload);
+          deleteExtraDocs(existingDocs, { keepId: keeper.id, transaction });
+
+          result = {
+            ownerUid: user.uid,
+            skuId,
+            quantity,
+            tradeQuantity: reset ? undefined : updatePayload.tradeQuantity,
+            reset,
+          };
+        });
+
         clearMatchesBrowserCache(user.uid);
-
-        return {
-          ownerUid: user.uid,
-          skuId,
-          quantity,
-          tradeQuantity: reset ? undefined : updatePayload.tradeQuantity,
-          reset,
-        };
+        return result;
       });
     },
     [runMutation, user],
