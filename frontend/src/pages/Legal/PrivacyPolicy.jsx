@@ -56,11 +56,14 @@ export default function PrivacyPolicy() {
             enabled.
           </li>
           <li>
-            PostHog (US cloud by default): page views, product events, surveys, and person identify
-            with your Firebase uid when signed in (we do not send your email or display name to
-            PostHog). Session data may be collected if enabled in PostHog. Deleting your {SITE_NAME}{" "}
-            account does not automatically delete your PostHog person profile; contact us if you
-            want that removed as well.
+            PostHog (US cloud by default): page views, product events, and surveys. When signed in,
+            we identify you by your Firebase uid only; your email and display name are not attached
+            to your PostHog profile. Automatic click and page-view tracking can still record link
+            text, link addresses, and page titles on pages you visit, and those can include names or
+            email addresses (for example another collector's email link on Matches or a shared trade
+            list title). Session data may be collected if enabled in PostHog. Deleting your{" "}
+            {SITE_NAME} account does not automatically delete your PostHog person profile; contact
+            us if you want that removed as well.
           </li>
         </ul>
 
