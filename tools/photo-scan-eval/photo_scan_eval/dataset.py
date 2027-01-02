@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from photo_scan_eval.naming import PhotoName, parse_photo_filename
+
+logger = logging.getLogger(__name__)
+
+_PHOTO_SUFFIXES = {".jpg", ".jpeg", ".heic", ".heif"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -18,14 +23,16 @@ def iter_photo_files(root: Path) -> list[PhotoRecord]:
     root = root.resolve()
     if not root.is_dir():
         return []
-    exts = {".jpg", ".jpeg", ".heic", ".JPG", ".JPEG", ".HEIC"}
     records: list[PhotoRecord] = []
     for path in sorted(root.rglob("*")):
-        if path.suffix not in exts:
+        if not path.is_file():
+            continue
+        if path.suffix.lower() not in _PHOTO_SUFFIXES:
             continue
         try:
             meta = parse_photo_filename(path.name)
-        except ValueError:
+        except ValueError as exc:
+            logger.warning("Skipping %s: %s", path, exc)
             continue
         records.append(PhotoRecord(path=path, meta=meta))
     return records

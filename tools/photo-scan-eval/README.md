@@ -30,15 +30,22 @@ Drop Bryan’s Phase 0 shots under `data/photos/` (gitignored), mirroring Drive 
 
 Examples: `PIN-KROG-05__ref__01.jpg`, `LT24-ELS-01-FOIL__test__02__sleeve.jpg`, `PAGE-01__test__01__binder.jpg`.
 
-**Binder CSV** (same directory as page photos):
+**Binder CSV** (same directory as page photos; exactly nine pockets):
 
 ```csv
 pocket,sku
 1,LT24-ELS-01-FOIL
 2,EMPTY
+3,LT24-LOP-01-DUN
+4,LT24-LOP-01-DUN
+5,LT24-LOP-01-DUN
+6,LT24-LOP-01-DUN
+7,LT24-LOP-01-DUN
+8,LT24-LOP-01-DUN
+9,LT24-LOP-01-DUN
 ```
 
-Use `EMPTY`, `UNKNOWN`, or a catalog SKU in the second column.
+Use `EMPTY`, `UNKNOWN`, or a catalog SKU in the second column. Header names are case-insensitive.
 
 ## Re-crop existing catalog pin images
 
@@ -63,7 +70,11 @@ With mock embeddings (no torch, quick pipeline check):
 photo-scan-eval --photos-dir data/photos --models mock
 ```
 
-Reports top-1 and top-3 SKU retrieval accuracy on `test` shots (references index the gallery). Results print to stdout and optionally `--report-json data/eval-output/report.json`.
+The committed `data/demo-photos/` set is a **smoke test only** (some test shots are byte-identical copies of refs, so metrics are not meaningful). Real Phase 0 numbers need Bryan’s shots under `data/photos/`.
+
+Reports top-1 and top-3 SKU retrieval accuracy on `test` shots (references index the gallery). Per-tag glare/sleeve breakdowns and binder-page crops are not scored yet. Results print to stdout and optionally `--report-json data/eval-output/report.json`.
+
+`photo-scan-recrop-pins` refuses `--out-dir` paths that resolve inside `frontend/`, `functions/`, or `mobile/` under the repo (including via `../` or symlinks).
 
 ## Tests (CI-safe, no model download)
 

@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 from PIL import Image
@@ -24,3 +25,14 @@ def test_run_eval_mock_embeddings(tmp_path: Path):
     payload = run_eval(MockEmbeddingModel(), tmp_path)
     assert payload["query_count"] == 2
     assert payload["top1_accuracy"] == 1.0
+
+
+def test_run_eval_warns_identical_test_ref(caplog, tmp_path: Path):
+    caplog.set_level(logging.WARNING)
+    ref = tmp_path / "PIN-TEST-01__ref__01.jpg"
+    test = tmp_path / "PIN-TEST-01__test__01.jpg"
+    _write_rgb(ref, (1, 2, 3))
+    ref_bytes = ref.read_bytes()
+    test.write_bytes(ref_bytes)
+    run_eval(MockEmbeddingModel(), tmp_path)
+    assert any("byte-identical" in r.message for r in caplog.records)

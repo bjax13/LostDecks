@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from photo_scan_eval.embeddings.base import EmbeddingModel
+from photo_scan_eval.embeddings.hf_features import dinov2_cls_vector
 from photo_scan_eval.image_io import open_rgb
 
 _MODEL_ID = "facebook/dinov2-small"
@@ -32,6 +33,5 @@ class Dinov2SmallModel(EmbeddingModel):
         inputs = self._processor(images=im, return_tensors="pt")
         with self._torch.no_grad():
             outputs = self._model(**inputs)
-        # CLS token
-        vec = outputs.last_hidden_state[:, 0, :].squeeze(0)
+        vec = dinov2_cls_vector(outputs)
         return vec.tolist()

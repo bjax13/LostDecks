@@ -23,6 +23,17 @@ class BinderPageLabels:
     pockets: tuple[BinderPocket, ...]
 
 
+def _row_lookup(row: dict[str, str | None], key: str) -> str:
+    """Case-insensitive column lookup with trimmed values."""
+    target = key.lower()
+    for k, v in row.items():
+        if k is None:
+            continue
+        if k.strip().lower() == target:
+            return (v or "").strip()
+    return ""
+
+
 def parse_binder_csv(path: Path | str, *, page_id: str | None = None) -> BinderPageLabels:
     """Parse a PAGE-XX.csv file. Pockets must be 1–9, each once."""
     csv_path = Path(path)
@@ -34,15 +45,19 @@ def parse_binder_csv(path: Path | str, *, page_id: str | None = None) -> BinderP
         reader = csv.DictReader(f)
         if reader.fieldnames is None:
             raise ValueError(f"Missing header in {csv_path}")
-        fields = {h.strip().lower() for h in reader.fieldnames if h}
+        fields = {h.strip().lower() for h in reader.fieldnames if h and h.strip()}
         if fields != {"pocket", "sku"}:
             raise ValueError(f"Expected header pocket,sku — got {reader.fieldnames}")
 
         for row in reader:
-            pocket_raw = (row.get("pocket") or "").strip()
-            sku_raw = (row.get("sku") or "").strip()
-            if not pocket_raw:
+            pocket_raw = _row_lookup(row, "pocket")
+            sku_raw = _row_lookup(row, "sku")
+            if not pocket_raw and not sku_raw:
                 continue
+            if not pocket_raw:
+                raise ValueError(f"Row with SKU {sku_raw!r} missing pocket in {csv_path}")
+            if not sku_raw:
+                raise ValueError(f"Pocket {pocket_raw} has blank SKU in {csv_path}")
             try:
                 pocket = int(pocket_raw, 10)
             except ValueError as e:
@@ -51,7 +66,11 @@ def parse_binder_csv(path: Path | str, *, page_id: str | None = None) -> BinderP
                 raise ValueError(f"Pocket must be 1–9, got {pocket} in {csv_path}")
             if pocket in pockets:
                 raise ValueError(f"Duplicate pocket {pocket} in {csv_path}")
-            sku = sku_raw.upper() if sku_raw and sku_raw != EMPTY and sku_raw != UNKNOWN else sku_raw
+            upper = sku_raw.upper()
+            if upper in (EMPTY, UNKNOWN):
+                sku = upper
+            else:
+                sku = upper
             pockets[pocket] = sku
 
     missing = [p for p in range(1, POCKET_COUNT + 1) if p not in pockets]

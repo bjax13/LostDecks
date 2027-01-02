@@ -32,3 +32,20 @@ def test_parse_binder_csv_missing_pocket(tmp_path: Path):
     csv_path.write_text("pocket,sku\n1,LT24-ELS-01-FOIL\n", encoding="utf-8")
     with pytest.raises(ValueError, match="Missing pockets"):
         parse_binder_csv(csv_path)
+
+
+def test_parse_binder_csv_case_insensitive_headers(tmp_path: Path):
+    csv_path = tmp_path / "PAGE-03.csv"
+    rows = "Pocket , SKU\n" + "\n".join(
+        f"{i},LT24-ELS-01-FOIL" if i == 1 else f"{i},EMPTY" for i in range(1, 10)
+    )
+    csv_path.write_text(rows + "\n", encoding="utf-8")
+    labels = parse_binder_csv(csv_path)
+    assert labels.page_id == "PAGE-03"
+
+
+def test_parse_binder_csv_rejects_blank_sku(tmp_path: Path):
+    csv_path = tmp_path / "PAGE-04.csv"
+    csv_path.write_text("pocket,sku\n1,\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="blank SKU"):
+        parse_binder_csv(csv_path)

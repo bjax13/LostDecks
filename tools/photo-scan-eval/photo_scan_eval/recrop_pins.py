@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from photo_scan_eval.crop import tight_square_crop_file
+from photo_scan_eval.safe_paths import resolve_safe_output_dir
 
 DEFAULT_PIN_JSON = Path("scripts/data/pin-images.json")
 
@@ -23,6 +24,8 @@ def recrop_catalog_pins(
     out_dir: Path,
     size: int = 512,
 ) -> list[Path]:
+    repo_root = repo_root.expanduser().resolve()
+    out_dir = resolve_safe_output_dir(out_dir, repo_root)
     pin_dir = repo_root / "frontend/public/pin-images"
     written: list[Path] = []
     for pin_id in load_catalog_pin_ids(repo_root):
