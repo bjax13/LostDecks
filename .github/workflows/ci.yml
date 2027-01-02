@@ -39,6 +39,17 @@ jobs:
       - name: firebase-tools@15 pin
         run: npm run check:firebase-tools-pin
 
+  photo-scan-eval-test:
+    name: Photo scan eval (Phase 0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests (no ML model download)
+        run: npm run test:photo-scan-eval
+
   scripts-test:
     name: Deploy helper tests
     runs-on: ubuntu-latest
@@ -191,6 +202,7 @@ jobs:
         biome,
         secrets-hygiene,
         scripts-test,
+        photo-scan-eval-test,
         frontend-typecheck,
         frontend-test,
         mobile,
@@ -205,6 +217,7 @@ jobs:
           BIOME: ${{ needs.biome.result }}
           SECRETS_HYGIENE: ${{ needs.secrets-hygiene.result }}
           SCRIPTS_TEST: ${{ needs.scripts-test.result }}
+          PHOTO_SCAN_EVAL: ${{ needs.photo-scan-eval-test.result }}
           FRONTEND_TYPECHECK: ${{ needs.frontend-typecheck.result }}
           FRONTEND_TEST: ${{ needs.frontend-test.result }}
           MOBILE: ${{ needs.mobile.result }}
@@ -212,10 +225,10 @@ jobs:
           RULES_TEST: ${{ needs.rules-test.result }}
           E2E: ${{ needs.frontend-e2e.result }}
         run: |
-          for name_result in "biome=$BIOME" "secrets-hygiene=$SECRETS_HYGIENE" "scripts-test=$SCRIPTS_TEST" "frontend-typecheck=$FRONTEND_TYPECHECK" "frontend-test=$FRONTEND_TEST" "mobile=$MOBILE" "functions-test=$FUNCTIONS_TEST" "rules-test=$RULES_TEST" "frontend-e2e=$E2E"; do
+          for name_result in "biome=$BIOME" "secrets-hygiene=$SECRETS_HYGIENE" "scripts-test=$SCRIPTS_TEST" "photo-scan-eval=$PHOTO_SCAN_EVAL" "frontend-typecheck=$FRONTEND_TYPECHECK" "frontend-test=$FRONTEND_TEST" "mobile=$MOBILE" "functions-test=$FUNCTIONS_TEST" "rules-test=$RULES_TEST" "frontend-e2e=$E2E"; do
             r="${name_result#*=}"
             if [ "$r" != "success" ]; then
-              echo "Not all jobs succeeded: biome=$BIOME secrets-hygiene=$SECRETS_HYGIENE scripts-test=$SCRIPTS_TEST frontend-typecheck=$FRONTEND_TYPECHECK frontend-test=$FRONTEND_TEST mobile=$MOBILE functions-test=$FUNCTIONS_TEST rules-test=$RULES_TEST frontend-e2e=$E2E"
+              echo "Not all jobs succeeded: biome=$BIOME secrets-hygiene=$SECRETS_HYGIENE scripts-test=$SCRIPTS_TEST photo-scan-eval=$PHOTO_SCAN_EVAL frontend-typecheck=$FRONTEND_TYPECHECK frontend-test=$FRONTEND_TEST mobile=$MOBILE functions-test=$FUNCTIONS_TEST rules-test=$RULES_TEST frontend-e2e=$E2E"
               exit 1
             fi
           done

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photo-scan-eval"
+version = "0.1.0"
+description = "Plan 11 Phase 0 offline photo-scan embedding evaluation harness"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "numpy>=1.26",
+  "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+ml = [
+  "torch>=2.2",
+  "transformers>=4.40",
+]
+dev = [
+  "pytest>=8.0",
+]
+
+[project.scripts]
+photo-scan-recrop-pins = "photo_scan_eval.cli:recrop_catalog_pins_main"
+photo-scan-eval = "photo_scan_eval.cli:run_eval_main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["photo_scan_eval*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
