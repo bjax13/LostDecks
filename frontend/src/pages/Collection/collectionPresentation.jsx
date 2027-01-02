@@ -236,12 +236,14 @@ export function CollectionSummary({ summary }) {
  *   onDecrement?: (entry: object) => void,
  *   busySkuId?: string | null,
  *   readOnly?: boolean,
+ *   skuEntriesById?: Map<string, object[]>,
  *   matchKeep?: object,
  *   onPersistTradeQuantity?: (args: object) => Promise<void>,
  * }} props
  */
 export function CollectionTable({
   entries,
+  skuEntriesById,
   onIncrement,
   onDecrement,
   busySkuId = null,
@@ -365,6 +367,11 @@ export function CollectionTable({
                     {onPersistTradeQuantity ? (
                       <TradeQuantityStepper
                         entry={entry}
+                        skuEntries={
+                          entry.skuId
+                            ? skuEntriesById?.get(String(entry.skuId).trim().toUpperCase())
+                            : undefined
+                        }
                         matchKeep={matchKeep}
                         disabled={actionsLocked || isBusy(entry) || !canMutate(entry)}
                         skuLabel={entry.displayName}

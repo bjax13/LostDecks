@@ -72,6 +72,21 @@ function CollectionContent() {
     [decoratedEntries, tradeStatusFilter, matchKeep],
   );
 
+  const skuEntriesById = useMemo(() => {
+    const map = new Map();
+    for (const entry of decoratedEntries) {
+      if (!entry?.skuId) {
+        continue;
+      }
+      const key = String(entry.skuId).trim().toUpperCase();
+      if (!map.has(key)) {
+        map.set(key, []);
+      }
+      map.get(key).push(entry);
+    }
+    return map;
+  }, [decoratedEntries]);
+
   const handlePersistTradeQuantity = useCallback(
     (args) => setCollectionTradeQuantity(args),
     [setCollectionTradeQuantity],
@@ -186,6 +201,7 @@ function CollectionContent() {
             ) : (
               <CollectionTable
                 entries={visibleEntries}
+                skuEntriesById={skuEntriesById}
                 onIncrement={handleIncrement}
                 onDecrement={handleDecrement}
                 busySkuId={busySkuId}

@@ -9,6 +9,7 @@ import {
   isPinSkuId,
   parseBulkCollectionCsv,
   parseTradeQuantityCsvCell,
+  resolveBulkCollectionRowSkuId,
 } from "./bulkImport.js";
 
 const mockBatchDelete = vi.fn();
@@ -79,6 +80,13 @@ describe("bulkImport (unit)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockBatchCommit.mockResolvedValue(undefined);
+  });
+
+  describe("resolveBulkCollectionRowSkuId", () => {
+    it("returns null when the row has no sku or card pair", () => {
+      expect(resolveBulkCollectionRowSkuId({ quantity: "1" })).toBeNull();
+      expect(resolveBulkCollectionRowSkuId({ cardId: "LT24-ELS-01", quantity: "1" })).toBeNull();
+    });
   });
 
   describe("parseBulkCollectionCsv", () => {
@@ -564,6 +572,30 @@ describe("bulkImport (unit)", () => {
       );
     });
 
+    it("applies cardId+finish rows through the same resolver as ISO preflight", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [
+          {
+            __lineNumber: 2,
+            cardId: "LT24-ELS-01",
+            finish: "DUN",
+            quantity: "2",
+            tradeQuantity: "1",
+          },
+        ],
+        existingEntries: [
+          { id: "keeper", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeFlag: "iso" },
+        ],
+      });
+      expect(result.updated).toBe(1);
+      expect(mockBatchSet).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ tradeQuantity: 1 }),
+        expect.anything(),
+      );
+    });
+
     it("removes ISO when importing positive tradeQuantity and resolve mode is remove", async () => {
       const result = await applyBulkCollectionUpdate({
         ownerUid: "u1",
@@ -623,6 +655,86 @@ describe("bulkImport (unit)", () => {
     it("detects ISO rows targeted for positive trade import", () => {
       const conflicts = findCsvTradeQuantityIsoConflicts(
         [{ skuId: "LT24-ELS-01-DUN", quantity: "2", tradeQuantity: "1", __lineNumber: 2 }],
+        [{ id: "a", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeFlag: "iso" }],
+      );
+      expect(conflicts).toHaveLength(1);
+    });
+
+    it("reports the row when the first import batch fails", async () => {
+      mockBatchCommit.mockRejectedValueOnce(new Error("offline"));
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "1" }],
+        existingEntries: [],
+      });
+      expect(result.issues.some((issue) => issue.line === 2)).toBe(true);
+      expect(result.created).toBe(0);
+    });
+
+    it("rolls back consolidation deletes when a batch fails", async () => {
+      mockBatchCommit.mockRejectedValueOnce(new Error("offline"));
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "2" }],
+        existingEntries: [
+          { id: "keeper", skuId: "LT24-ELS-01-DUN", quantity: 1 },
+          { id: "dupe", skuId: "LT24-ELS-01-DUN", quantity: 1 },
+        ],
+      });
+      expect(result.deleted).toBe(0);
+      expect(result.updated).toBe(0);
+      expect(result.issues.some((issue) => issue.line === 2)).toBe(true);
+    });
+
+    it("reports row line issues when a later import batch fails", async () => {
+      const extraSkus = [];
+      for (let i = 0; i < 401; i += 1) {
+        const skuId = `LT24-ELS-01-FOIL-${String(i).padStart(3, "0")}`;
+        extraSkus.push(skuId);
+        collectiblesState.skus.push({ skuId, cardId: "LT24-ELS-01", finish: "FOIL" });
+        collectiblesState.records[skuId] = {
+          skuId,
+          cardId: "LT24-ELS-01",
+          finish: "FOIL",
+          card: { collectibleType: "card", category: "story" },
+        };
+      }
+      const rows = extraSkus.map((skuId, index) => ({
+        __lineNumber: index + 2,
+        skuId,
+        quantity: "1",
+      }));
+      mockBatchCommit
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error("quota exceeded"));
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows,
+        existingEntries: [],
+      });
+      expect(result.issues.some((issue) => issue.line === 402)).toBe(true);
+      expect(mockBatchCommit).toHaveBeenCalledTimes(2);
+    });
+
+    it("detects ISO conflicts for cardId+finish rows", () => {
+      expect(
+        resolveBulkCollectionRowSkuId({
+          cardId: "LT24-ELS-01",
+          finish: "DUN",
+          quantity: "2",
+          tradeQuantity: "1",
+        }),
+      ).toBe("LT24-ELS-01-DUN");
+      const conflicts = findCsvTradeQuantityIsoConflicts(
+        [
+          {
+            cardId: "LT24-ELS-01",
+            finish: "DUN",
+            quantity: "2",
+            tradeQuantity: "1",
+            __lineNumber: 2,
+          },
+        ],
         [{ id: "a", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeFlag: "iso" }],
       );
       expect(conflicts).toHaveLength(1);

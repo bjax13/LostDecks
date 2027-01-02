@@ -344,12 +344,28 @@ export function parseTradeQuantityCsvCell(raw, line) {
   return { kind: "set", value: parsed };
 }
 
+/**
+ * Resolve a bulk CSV / apply row to a catalog skuId (skuId column or cardId+finish).
+ * @returns {string | null}
+ */
+export function resolveBulkCollectionRowSkuId(row) {
+  const rawSku = row.skuId ?? row.skuid ?? null;
+  let skuId = rawSku ? String(rawSku).trim().toUpperCase() : null;
+  if (!skuId) {
+    const rawCard = row.cardId ?? row.card ?? null;
+    const rawFinish = row.finish ?? null;
+    if (rawCard && rawFinish) {
+      skuId = toSkuId(String(rawCard).trim().toUpperCase(), String(rawFinish).trim().toUpperCase());
+    }
+  }
+  return skuId;
+}
+
 export function findCsvTradeQuantityIsoConflicts(rows, existingEntries) {
   const existingBySku = groupCollectionEntriesBySku(existingEntries);
   const conflicts = [];
   for (const row of rows ?? []) {
-    const rawSku = row.skuId ?? row.skuid ?? null;
-    const skuId = rawSku ? String(rawSku).trim().toUpperCase() : null;
+    const skuId = resolveBulkCollectionRowSkuId(row);
     if (!skuId) continue;
     const parsed = parseTradeQuantityCsvCell(row.tradeQuantity, row.__lineNumber ?? "?");
     if (parsed.kind !== "set" || parsed.value <= 0) {
@@ -387,14 +403,7 @@ export async function applyBulkCollectionUpdate({
 
   rows.forEach((row) => {
     const line = row.__lineNumber ?? "?";
-    const rawSku = row.skuId ?? row.skuid ?? null;
-    const rawCard = row.cardId ?? row.card ?? null;
-    const rawFinish = row.finish ?? null;
-
-    let skuId = rawSku ? String(rawSku).trim().toUpperCase() : null;
-    if (!skuId && rawCard && rawFinish) {
-      skuId = toSkuId(String(rawCard).trim().toUpperCase(), String(rawFinish).trim().toUpperCase());
-    }
+    const skuId = resolveBulkCollectionRowSkuId(row);
 
     if (!skuId) {
       issues.push({ line, message: "Missing skuId, or cardId+finish." });
@@ -556,7 +565,8 @@ export async function applyBulkCollectionUpdate({
       payload.tradeFlag = deleteField();
     }
 
-    operations.push({ type: "set", ref: docRef, data: payload, merge: true });
+    const countedAs = keeper?.id ? "updated" : "created";
+    operations.push({ type: "set", ref: docRef, data: payload, merge: true, line, countedAs });
     if (keeper?.id) {
       updated += 1;
     } else {
@@ -569,7 +579,7 @@ export async function applyBulkCollectionUpdate({
       if (!extra?.id) {
         continue;
       }
-      operations.push({ type: "delete", ref: doc(collectionRef, extra.id) });
+      operations.push({ type: "delete", ref: doc(collectionRef, extra.id), line });
       deleted += 1;
     }
   });
@@ -586,7 +596,37 @@ export async function applyBulkCollectionUpdate({
           batch.set(operation.ref, operation.data, { merge: operation.merge });
         }
       });
-      await batch.commit();
+      try {
+        await batch.commit();
+      } catch (batchError) {
+        const reportedLines = new Set();
+        for (const operation of slice) {
+          if (operation.type === "set") {
+            if (operation.countedAs === "created") {
+              created = Math.max(0, created - 1);
+            } else {
+              updated = Math.max(0, updated - 1);
+            }
+            if (operation.line != null && !reportedLines.has(operation.line)) {
+              reportedLines.add(operation.line);
+              issues.push({
+                line: operation.line,
+                message:
+                  "This row was not saved because a later batch failed. Rows before it may have applied; refresh and retry the remaining lines.",
+              });
+            }
+          } else if (operation.type === "delete") {
+            deleted = Math.max(0, deleted - 1);
+          }
+        }
+        if (reportedLines.size === 0) {
+          issues.push({
+            line: "?",
+            message: batchError?.message ?? "Bulk import batch failed.",
+          });
+        }
+        break;
+      }
     }
   }
 

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   automaticTradeCountForEntry,
+  buildSkuGroupedTradeEntry,
   buildTradeQuantityExpectedSnapshot,
+  buildTradeQuantityExpectedSnapshotFromSkuGroup,
   tradeFlagTagLabel,
 } from "./tradeQuantityUi.js";
 
@@ -44,6 +46,30 @@ describe("tradeQuantityUi", () => {
         inOwnCollection: false,
       }),
     ).toBe("");
+  });
+
+  it("aggregates duplicate docs for sku-group trade snapshots", () => {
+    const rows = [
+      { id: "a", skuId: "LT24-ELS-01-DUN", quantity: 1, tradeFlag: null },
+      { id: "b", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 1 },
+    ];
+    expect(buildSkuGroupedTradeEntry(rows[0], rows)).toMatchObject({
+      id: "a",
+      quantity: 3,
+      tradeQuantity: 1,
+    });
+    expect(buildTradeQuantityExpectedSnapshotFromSkuGroup(rows[1], rows)).toEqual({
+      quantity: 3,
+      tradeFlag: null,
+      hasExplicitTradeQuantity: true,
+      explicitTradeQuantity: 1,
+    });
+    const isoRows = [
+      { id: "a", skuId: "LT24-ELS-01-DUN", quantity: 1, tradeFlag: "uft" },
+      { id: "b", skuId: "LT24-ELS-01-DUN", quantity: 1, tradeFlag: "iso" },
+    ];
+    expect(buildSkuGroupedTradeEntry(isoRows[0], isoRows).tradeFlag).toBe("iso");
+    expect(buildSkuGroupedTradeEntry(null, []).quantity).toBe(0);
   });
 
   it("builds expected snapshots for concurrent-edit guards", () => {

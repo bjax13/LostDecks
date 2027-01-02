@@ -1,7 +1,7 @@
 import {
   getTradeableCount,
   hasStoredTradeQuantity,
-  isSkuOfferedForTrade,
+  pickExplicitTradeQuantityFromDocs,
   readEffectiveTradeQuantity,
 } from "./tradeableCount.js";
 import { normalizeTradeFlag, TRADE_FLAG_ISO, TRADE_FLAG_UFT, tradeFlagLabel } from "./tradeFlag.js";
@@ -77,6 +77,40 @@ export function tradeFlagTagLabel(entry, matchKeep, { inOwnCollection = false } 
   return tradeFlagLabel(flag);
 }
 
+function readGroupTradeFlagFromEntries(entries) {
+  let flag = null;
+  for (const entry of entries ?? []) {
+    const next = normalizeTradeFlag(entry?.tradeFlag);
+    if (next === TRADE_FLAG_ISO) {
+      return TRADE_FLAG_ISO;
+    }
+    if (next) {
+      flag = next;
+    }
+  }
+  return flag;
+}
+
+/** Per-SKU view for trade UI when duplicate collection docs exist. */
+export function buildSkuGroupedTradeEntry(rowEntry, skuEntries) {
+  const docs = skuEntries?.length ? skuEntries : rowEntry ? [rowEntry] : [];
+  let quantity = 0;
+  for (const entry of docs) {
+    quantity += entryOwned(entry);
+  }
+  const explicit = pickExplicitTradeQuantityFromDocs(docs);
+  const grouped = {
+    id: rowEntry?.id ?? docs[0]?.id,
+    skuId: rowEntry?.skuId ?? docs[0]?.skuId,
+    quantity,
+    tradeFlag: readGroupTradeFlagFromEntries(docs),
+  };
+  if (explicit !== undefined) {
+    grouped.tradeQuantity = explicit;
+  }
+  return grouped;
+}
+
 export function buildTradeQuantityExpectedSnapshot(entry) {
   const owned = entryOwned(entry);
   const explicit = storedTradeQuantityForEntry(entry);
@@ -86,4 +120,8 @@ export function buildTradeQuantityExpectedSnapshot(entry) {
     hasExplicitTradeQuantity: hasStoredTradeQuantity(entry),
     explicitTradeQuantity: explicit,
   };
+}
+
+export function buildTradeQuantityExpectedSnapshotFromSkuGroup(rowEntry, skuEntries) {
+  return buildTradeQuantityExpectedSnapshot(buildSkuGroupedTradeEntry(rowEntry, skuEntries));
 }

@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CollectionEntryChangedError } from "../lib/collectionEntryChangedError.js";
 import { TRADE_FLAG_ISO } from "../lib/tradeFlag.js";
 import {
   automaticTradeCountForEntry,
+  buildSkuGroupedTradeEntry,
   buildTradeQuantityExpectedSnapshot,
+  buildTradeQuantityExpectedSnapshotFromSkuGroup,
   isCustomTradeQuantity,
   storedTradeQuantityForEntry,
 } from "../lib/tradeQuantityUi.js";
@@ -19,6 +21,7 @@ function clampInt(value, min, max) {
 /**
  * @param {{
  *   entry: object,
+ *   skuEntries?: object[],
  *   matchKeep: object,
  *   disabled?: boolean,
  *   skuLabel?: string,
@@ -28,15 +31,21 @@ function clampInt(value, min, max) {
  */
 export default function TradeQuantityStepper({
   entry,
+  skuEntries,
   matchKeep,
   disabled = false,
   skuLabel,
   onPersist,
 }) {
-  const owned = Math.max(0, Math.floor(entry?.quantity ?? 0));
-  const custom = isCustomTradeQuantity(entry);
-  const explicit = storedTradeQuantityForEntry(entry);
-  const automatic = automaticTradeCountForEntry(entry, matchKeep);
+  const tradeEntry = useMemo(
+    () => buildSkuGroupedTradeEntry(entry, skuEntries?.length ? skuEntries : undefined),
+    [entry, skuEntries],
+  );
+
+  const owned = Math.max(0, Math.floor(tradeEntry?.quantity ?? 0));
+  const custom = isCustomTradeQuantity(tradeEntry);
+  const explicit = storedTradeQuantityForEntry(tradeEntry);
+  const automatic = automaticTradeCountForEntry(tradeEntry, matchKeep);
   const displayed = custom ? (explicit ?? 0) : automatic;
 
   const [draft, setDraft] = useState(String(displayed));
@@ -44,22 +53,41 @@ export default function TradeQuantityStepper({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [isoPrompt, setIsoPrompt] = useState(null);
-  const expectedRef = useRef(buildTradeQuantityExpectedSnapshot(entry));
+  const expectedRef = useRef(
+    skuEntries?.length
+      ? buildTradeQuantityExpectedSnapshotFromSkuGroup(entry, skuEntries)
+      : buildTradeQuantityExpectedSnapshot(tradeEntry),
+  );
   const inputId = useId();
 
   useEffect(() => {
-    expectedRef.current = buildTradeQuantityExpectedSnapshot(entry);
-    const nextCustom = isCustomTradeQuantity(entry);
+    expectedRef.current = skuEntries?.length
+      ? buildTradeQuantityExpectedSnapshotFromSkuGroup(entry, skuEntries)
+      : buildTradeQuantityExpectedSnapshot(tradeEntry);
+    const nextCustom = isCustomTradeQuantity(tradeEntry);
     const nextDisplayed = nextCustom
-      ? (storedTradeQuantityForEntry(entry) ?? 0)
-      : automaticTradeCountForEntry(entry, matchKeep);
+      ? (storedTradeQuantityForEntry(tradeEntry) ?? 0)
+      : automaticTradeCountForEntry(tradeEntry, matchKeep);
     setDraft(String(nextDisplayed));
     setModeLabel(nextCustom ? "Custom" : "Automatic");
-  }, [entry, matchKeep]);
+  }, [entry, skuEntries, tradeEntry, matchKeep]);
 
   if (owned <= 0) {
     return <span className="trade-quantity-stepper__mode">—</span>;
   }
+
+  const refreshExpectedAfterPersist = (payload) => {
+    const nextGrouped = {
+      ...tradeEntry,
+      tradeFlag: payload.removeIso && payload.tradeQuantity > 0 ? null : tradeEntry.tradeFlag,
+    };
+    if (payload.reset) {
+      delete nextGrouped.tradeQuantity;
+    } else if (typeof payload.tradeQuantity === "number") {
+      nextGrouped.tradeQuantity = payload.tradeQuantity;
+    }
+    expectedRef.current = buildTradeQuantityExpectedSnapshot(nextGrouped);
+  };
 
   const runPersist = async (payload) => {
     setSaving(true);
@@ -71,11 +99,7 @@ export default function TradeQuantityStepper({
         documentId: entry.id,
         skuId: entry.skuId,
       });
-      expectedRef.current = buildTradeQuantityExpectedSnapshot({
-        ...entry,
-        tradeQuantity: payload.reset ? undefined : payload.tradeQuantity,
-        tradeFlag: payload.removeIso && payload.tradeQuantity > 0 ? null : entry.tradeFlag,
-      });
+      refreshExpectedAfterPersist(payload);
     } catch (err) {
       if (err instanceof CollectionEntryChangedError || err?.code === "concurrent-edit") {
         setError(err.message);
@@ -89,7 +113,7 @@ export default function TradeQuantityStepper({
   };
 
   const commitCount = async (nextCount, { removeIso = false, reset = false } = {}) => {
-    if (entry.tradeFlag === TRADE_FLAG_ISO && nextCount > 0 && !removeIso) {
+    if (tradeEntry.tradeFlag === TRADE_FLAG_ISO && nextCount > 0 && !removeIso) {
       setIsoPrompt({ tradeQuantity: nextCount, direction: "iso-to-trade" });
       return;
     }
@@ -129,7 +153,7 @@ export default function TradeQuantityStepper({
   };
 
   const handleReset = () => {
-    const preview = automaticTradeCountForEntry(entry, matchKeep);
+    const preview = automaticTradeCountForEntry(tradeEntry, matchKeep);
     void runPersist({ reset: true }).then(() => {
       setModeLabel("Automatic");
       setDraft(String(preview));

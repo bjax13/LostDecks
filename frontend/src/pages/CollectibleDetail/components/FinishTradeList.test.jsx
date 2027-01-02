@@ -97,6 +97,26 @@ describe("FinishTradeList – TradeStatusSwitch draft", () => {
     );
   });
 
+  it("prompts before ISO when an explicit for-trade count exists", async () => {
+    const user = userEvent.setup();
+    setCollectionTradeFlag.mockResolvedValue(undefined);
+    render(
+      <FinishTradeList
+        card={CARD}
+        entries={[
+          { id: "doc-1", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 2, tradeFlag: null },
+        ]}
+        loading={false}
+        ownedBySkuId={{}}
+      />,
+    );
+    await user.click(screen.getByRole("radio", { name: "ISO" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(setCollectionTradeFlag).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /mark iso and save/i }));
+    expect(setCollectionTradeFlag).toHaveBeenCalled();
+  });
+
   it("surfaces save errors from trade status changes", async () => {
     const user = userEvent.setup();
     setCollectionTradeFlag.mockRejectedValueOnce(new Error("nope"));

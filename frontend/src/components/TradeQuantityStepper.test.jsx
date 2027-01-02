@@ -153,6 +153,51 @@ describe("TradeQuantityStepper", () => {
     );
   });
 
+  it("sends sku-group quantity in expected snapshot for duplicate docs", async () => {
+    const user = userEvent.setup();
+    const onPersist = vi.fn().mockResolvedValue(undefined);
+    render(
+      <TradeQuantityStepper
+        entry={{ id: "row-a", skuId: "LT24-ELS-01-DUN", quantity: 1, tradeFlag: null }}
+        skuEntries={[
+          { id: "row-a", skuId: "LT24-ELS-01-DUN", quantity: 1 },
+          { id: "row-b", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 1 },
+        ]}
+        matchKeep={matchKeep}
+        onPersist={onPersist}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /increase for-trade count/i }));
+    expect(onPersist).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expected: expect.objectContaining({ quantity: 3, explicitTradeQuantity: 1 }),
+      }),
+    );
+  });
+
+  it("resets explicit counts using the sku-group expected snapshot", async () => {
+    const user = userEvent.setup();
+    const onPersist = vi.fn().mockResolvedValue(undefined);
+    render(
+      <TradeQuantityStepper
+        entry={{ id: "row-a", skuId: "LT24-ELS-01-DUN", quantity: 1 }}
+        skuEntries={[
+          { id: "row-a", skuId: "LT24-ELS-01-DUN", quantity: 1 },
+          { id: "row-b", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 1 },
+        ]}
+        matchKeep={matchKeep}
+        onPersist={onPersist}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: /reset to automatic/i }));
+    expect(onPersist).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reset: true,
+        expected: expect.objectContaining({ quantity: 3, explicitTradeQuantity: 1 }),
+      }),
+    );
+  });
+
   it("shows generic errors when persist fails unexpectedly", async () => {
     const user = userEvent.setup();
     const onPersist = vi.fn().mockRejectedValue(new Error("Network down"));
