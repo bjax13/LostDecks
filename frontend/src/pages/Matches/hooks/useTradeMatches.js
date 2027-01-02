@@ -143,6 +143,23 @@ function normalizeLocationFilter(value) {
   return value === "country" || value === "state" ? value : "off";
 }
 
+export function clearMatchesBrowserCache(userId) {
+  if (!userId || typeof window === "undefined" || !window.localStorage) {
+    return;
+  }
+  const prefix = `matches-cache:${userId}:`;
+  const keysToRemove = [];
+  for (let index = 0; index < window.localStorage.length; index += 1) {
+    const key = window.localStorage.key(index);
+    if (key?.startsWith(prefix)) {
+      keysToRemove.push(key);
+    }
+  }
+  for (const key of keysToRemove) {
+    window.localStorage.removeItem(key);
+  }
+}
+
 export function getMatchesCacheKey(
   userId,
   { pageSize = DEFAULT_MATCH_PAGE_SIZE, cursor = null, locationFilter = "off" } = {},

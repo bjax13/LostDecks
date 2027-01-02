@@ -8,6 +8,7 @@ const {
   buildLocationsByUserId,
   buildMatchesForCaller,
   buildUserSkuFlags,
+  buildUserSkuOfferState,
   buildUserSkuTotals,
 } = require("./matches");
 
@@ -93,6 +94,7 @@ function buildAdminTradeMatchPairs({
   accountFilter = null,
 }) {
   const userSkuTotals = buildUserSkuTotals(collectionDocs);
+  const userSkuOfferState = buildUserSkuOfferState(collectionDocs);
   const userSkuFlags = buildUserSkuFlags(collectionDocs);
   const lanePrefsByUserId = buildLanePrefsByUserId(preferencesByUserId);
   const keepByUserId = buildKeepByUserId(preferencesByUserId);
@@ -117,6 +119,7 @@ function buildAdminTradeMatchPairs({
     const { matches } = buildMatchesForCaller({
       callerUid,
       userSkuTotals,
+      userSkuOfferState,
       optedOutUserIds: suppressedUserIds,
       lanePrefsByUserId,
       keepByUserId,
@@ -217,7 +220,10 @@ async function getAdminTradeMatchesReportHandler(request) {
     db.doc(ADMIN_REPORTS_CONFIG_PATH.join("/")).get(),
   ]);
 
-  const collectionDocs = collectionsSnapshot.docs.map((snapshot) => snapshot.data());
+  const collectionDocs = collectionsSnapshot.docs.map((snapshot) => ({
+    id: snapshot.id,
+    ...snapshot.data(),
+  }));
   const userSkuTotals = buildUserSkuTotals(collectionDocs);
   const preferenceUserIds = [...userSkuTotals.keys()];
   const preferencesByUserId = await loadPreferencesForUserIds(db, preferenceUserIds);

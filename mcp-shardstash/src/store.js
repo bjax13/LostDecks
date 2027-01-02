@@ -1,4 +1,5 @@
 import { isValidSkuId } from "./catalog.js";
+import { clampTradeQuantityForWrite, pickExplicitTradeQuantityFromDocs } from "./tradeableCount.js";
 
 const mode = (process.env.SHARDSTASH_MCP_MODE || "stub").toLowerCase();
 const defaultUid = process.env.SHARDSTASH_MCP_UID || "poc-collector-one";
@@ -35,6 +36,7 @@ function stubGetCollection(uid) {
     ownerUid: owner,
     entries,
     bySkuId,
+    tradeQuantityBySkuId: {},
     totalSkus: entries.length,
   };
 }
@@ -129,12 +131,24 @@ async function emulatorGetCollection(uid) {
   const owner = actingUid(uid);
   const snapshot = await db.collection("collections").where("ownerUid", "==", owner).get();
   const bySkuId = {};
+  const docsBySku = new Map();
   for (const doc of snapshot.docs) {
     const data = doc.data();
     const skuId = data.skuId;
     const quantity = Number(data.quantity) || 0;
     if (!skuId || quantity <= 0) continue;
     bySkuId[skuId] = (bySkuId[skuId] || 0) + quantity;
+    if (!docsBySku.has(skuId)) {
+      docsBySku.set(skuId, []);
+    }
+    docsBySku.get(skuId).push({ id: doc.id, ...data });
+  }
+  const tradeQuantityBySkuId = {};
+  for (const [skuId, docs] of docsBySku.entries()) {
+    const raw = pickExplicitTradeQuantityFromDocs(docs);
+    if (raw !== undefined) {
+      tradeQuantityBySkuId[skuId] = clampTradeQuantityForWrite(bySkuId[skuId] ?? 0, raw);
+    }
   }
   const entries = Object.entries(bySkuId).map(([skuId, quantity]) => ({ skuId, quantity }));
   return {
@@ -142,6 +156,7 @@ async function emulatorGetCollection(uid) {
     ownerUid: owner,
     entries,
     bySkuId,
+    tradeQuantityBySkuId,
     totalSkus: entries.length,
   };
 }
@@ -179,14 +194,16 @@ async function emulatorSetQuantity({ uid, skuId, quantity }) {
     });
   } else {
     const [keeper, ...dupes] = snapshot.docs;
+    const docs = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const explicit = pickExplicitTradeQuantityFromDocs(docs);
+    const payload = { ownerUid: owner, skuId, quantity: qty, updatedAt: new Date() };
+    if (explicit !== undefined) {
+      payload.tradeQuantity = clampTradeQuantityForWrite(qty, explicit);
+    }
     const batch = db.batch();
-    batch.set(
-      keeper.ref,
-      { ownerUid: owner, skuId, quantity: qty, updatedAt: new Date() },
-      {
-        merge: true,
-      },
-    );
+    batch.set(keeper.ref, payload, {
+      merge: true,
+    });
     for (const doc of dupes) batch.delete(doc.ref);
     await batch.commit();
   }

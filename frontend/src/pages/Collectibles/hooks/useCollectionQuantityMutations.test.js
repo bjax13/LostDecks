@@ -492,6 +492,82 @@ describe("useCollectionQuantityMutations", () => {
     });
   });
 
+  describe("tradeQuantity writes", () => {
+    it("clamps tradeQuantity when decrementing below the saved count", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([
+          { id: "keeper", data: { quantity: 4, tradeQuantity: 3 } },
+          { id: "extra", data: { quantity: 0, tradeQuantity: 99 } },
+        ]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      let payload;
+      await act(async () => {
+        payload = await result.current.decrementFromCollection({
+          card,
+          finish: "DUN",
+          quantity: 2,
+        });
+      });
+
+      expect(mockUpdateDoc).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ quantity: 2, tradeQuantity: 2 }),
+      );
+      expect(payload.tradeQuantityClamped).toBe(true);
+    });
+
+    it("stores tradeQuantity zero when marking ISO", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "keeper", data: { quantity: 2, tradeQuantity: 2 } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+      await act(async () => {
+        await result.current.setCollectionTradeFlag({
+          card,
+          finish: "DUN",
+          tradeFlag: "iso",
+        });
+      });
+      expect(mockUpdateDoc).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeFlag: "iso", tradeQuantity: 0 }),
+      );
+    });
+
+    it("sets and resets tradeQuantity on the keeper document", async () => {
+      mockGetDocs.mockResolvedValue(
+        makeExistingDocs([{ id: "keeper", data: { quantity: 3, tradeFlag: "uft" } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await act(async () => {
+        await result.current.setCollectionTradeQuantity({
+          documentId: "keeper",
+          skuId: "LT24-ELS-01-DUN",
+          tradeQuantity: 2,
+        });
+      });
+      expect(mockUpdateDoc).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeQuantity: 2 }),
+      );
+
+      await act(async () => {
+        await result.current.setCollectionTradeQuantity({
+          documentId: "keeper",
+          skuId: "LT24-ELS-01-DUN",
+          reset: true,
+        });
+      });
+      expect(mockUpdateDoc).toHaveBeenLastCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeQuantity: { _type: "deleteField" } }),
+      );
+    });
+  });
+
   describe("error handling", () => {
     it("sets error status when decrement fails", async () => {
       const firestoreError = new Error("Permission denied");

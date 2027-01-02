@@ -1,5 +1,12 @@
 "use strict";
 
+const {
+  aggregateSkuTradeEntryFromDocs,
+  getTradeableCount,
+  isSkuOfferedForTrade,
+  shouldAttachUftTag,
+} = require("./tradeableCount");
+
 const MATCH_CONTACT_SHARING = Object.freeze({
   NONE: "none",
   TRUE_EMAIL: "trueEmail",
@@ -87,6 +94,56 @@ function buildUserSkuFlags(collectionDocs) {
   return userSkuFlags;
 }
 
+function buildUserSkuOfferState(collectionDocs) {
+  const docsByUserSku = new Map();
+
+  for (const entry of collectionDocs) {
+    const ownerUid = typeof entry?.ownerUid === "string" ? entry.ownerUid.trim() : "";
+    const skuId = typeof entry?.skuId === "string" ? entry.skuId.trim() : "";
+    if (!ownerUid || !skuId) {
+      continue;
+    }
+
+    const quantity = normalizeQuantity(entry.quantity);
+    const tradeFlag = normalizeTradeFlag(entry?.tradeFlag);
+    if (quantity <= 0 && !tradeFlag) {
+      continue;
+    }
+
+    const bySku = ensureSkuMap(docsByUserSku, ownerUid);
+    if (!bySku.has(skuId)) {
+      bySku.set(skuId, []);
+    }
+    bySku.get(skuId).push({
+      id: typeof entry?.id === "string" ? entry.id : "",
+      ownerUid,
+      skuId,
+      quantity,
+      tradeFlag: entry?.tradeFlag,
+      tradeQuantity: entry?.tradeQuantity,
+    });
+  }
+
+  const userSkuOfferState = new Map();
+  for (const [ownerUid, bySku] of docsByUserSku.entries()) {
+    const offerBySku = new Map();
+    for (const [skuId, docs] of bySku.entries()) {
+      offerBySku.set(skuId, aggregateSkuTradeEntryFromDocs(docs));
+    }
+    userSkuOfferState.set(ownerUid, offerBySku);
+  }
+
+  return userSkuOfferState;
+}
+
+function offerStateFromTotals(skuTotals) {
+  const offerBySku = new Map();
+  for (const [skuId, owned] of skuTotals.entries()) {
+    offerBySku.set(skuId, { owned: normalizeQuantity(owned), skuId });
+  }
+  return offerBySku;
+}
+
 function normalizeMatchKeepCount(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return DEFAULT_MATCH_KEEP;
@@ -109,15 +166,21 @@ function normalizeMatchKeep(value) {
   };
 }
 
-function buildUserMatchProfile(skuTotals, keepByLane, skuFlags = new Map()) {
+function buildUserMatchProfile(skuOfferState, keepByLane, skuFlags = new Map()) {
   const extras = new Set();
   const keep = normalizeMatchKeep(keepByLane);
+  const prefs = { matchKeep: keep };
 
-  for (const [skuId, owned] of skuTotals.entries()) {
-    const lane = laneForSkuId(skuId);
-    const threshold = lane ? keep[lane] : DEFAULT_MATCH_KEEP;
-    const tradeFlag = skuFlags.get(skuId) || null;
-    if (owned > threshold || (tradeFlag === "uft" && owned >= 1)) {
+  for (const [skuId, entry] of skuOfferState.entries()) {
+    const owned = normalizeQuantity(entry?.owned);
+    const tradeFlag = skuFlags.get(skuId) || normalizeTradeFlag(entry?.tradeFlag) || null;
+    if (
+      isSkuOfferedForTrade(
+        { owned, tradeFlag, tradeQuantity: entry?.tradeQuantity, skuId },
+        prefs,
+        { keepMode: "matches" },
+      )
+    ) {
       extras.add(skuId);
     }
   }
@@ -145,7 +208,7 @@ function laneForSkuId(skuId) {
 
 function buildPileItems(
   extras,
-  ownerTotals,
+  ownerOfferState,
   recipientTotals,
   lane,
   senderKeep,
@@ -153,6 +216,7 @@ function buildPileItems(
   itemLimit,
   senderFlags = new Map(),
   recipientFlags = new Map(),
+  senderKeepByLane = DEFAULT_MATCH_KEEP_BY_LANE,
 ) {
   const items = [];
   const limit =
@@ -161,17 +225,26 @@ function buildPileItems(
       : DEFAULT_PILE_ITEM_LIMIT;
   const keep = normalizeMatchKeepCount(senderKeep);
   const needBelow = normalizeMatchKeepCount(recipientKeep);
+  const senderPrefs = { matchKeep: normalizeMatchKeep(senderKeepByLane) };
 
   for (const skuId of extras) {
     if (laneForSkuId(skuId) !== lane) {
       continue;
     }
 
-    const owned = ownerTotals.get(skuId) || 0;
-    const normalExtras = owned - keep;
-    const senderFlag = senderFlags.get(skuId) || null;
-    const uftOffer = senderFlag === "uft" && owned >= 1;
-    const extraCount = uftOffer ? Math.max(1, normalExtras) : normalExtras;
+    const offerEntry = ownerOfferState.get(skuId) || { owned: 0 };
+    const owned = normalizeQuantity(offerEntry.owned);
+    const senderFlag = senderFlags.get(skuId) || normalizeTradeFlag(offerEntry?.tradeFlag) || null;
+    const extraCount = getTradeableCount(
+      {
+        owned,
+        tradeFlag: senderFlag,
+        tradeQuantity: offerEntry?.tradeQuantity,
+        skuId,
+      },
+      senderPrefs,
+      { keepMode: "matches" },
+    );
     if (extraCount <= 0) {
       continue;
     }
@@ -185,7 +258,18 @@ function buildPileItems(
     }
 
     const tradeFlags = [];
-    if (uftOffer && normalExtras <= 0) {
+    if (
+      shouldAttachUftTag(
+        {
+          owned,
+          tradeFlag: senderFlag,
+          tradeQuantity: offerEntry?.tradeQuantity,
+          skuId,
+        },
+        senderPrefs,
+        { keepMode: "matches" },
+      )
+    ) {
       tradeFlags.push("uft");
     }
     if (isoNeed && !belowKeep) {
@@ -254,8 +338,10 @@ function buildKeepByUserId(preferencesByUserId) {
 
 function buildLanesForCounterparty({
   callerTotals,
+  callerOfferState,
   callerExtras,
   otherTotals,
+  otherOfferState,
   otherExtras,
   callerLanePrefs,
   otherLanePrefs,
@@ -276,7 +362,7 @@ function buildLanesForCounterparty({
 
     const theyCanSend = buildPileItems(
       otherExtras,
-      otherTotals,
+      otherOfferState,
       callerTotals,
       lane,
       normalizedOtherKeep[lane],
@@ -284,10 +370,11 @@ function buildLanesForCounterparty({
       itemLimit,
       otherFlags,
       callerFlags,
+      normalizedOtherKeep,
     );
     const youCanSend = buildPileItems(
       callerExtras,
-      callerTotals,
+      callerOfferState,
       otherTotals,
       lane,
       normalizedCallerKeep[lane],
@@ -295,6 +382,7 @@ function buildLanesForCounterparty({
       itemLimit,
       callerFlags,
       otherFlags,
+      normalizedCallerKeep,
     );
     if (!theyCanSend.length || !youCanSend.length) {
       continue;
@@ -382,6 +470,7 @@ function buildLocationsByUserId(preferencesByUserId) {
 function buildMatchesForCaller({
   callerUid,
   userSkuTotals,
+  userSkuOfferState = new Map(),
   optedOutUserIds = new Set(),
   lanePrefsByUserId = new Map(),
   keepByUserId = new Map(),
@@ -395,9 +484,10 @@ function buildMatchesForCaller({
   }
 
   const callerTotals = userSkuTotals.get(callerUid) || new Map();
+  const callerOfferState = userSkuOfferState.get(callerUid) || offerStateFromTotals(callerTotals);
   const callerFlags = userSkuFlags.get(callerUid) || new Map();
   const callerKeep = normalizeMatchKeep(keepByUserId.get(callerUid));
-  const callerProfile = buildUserMatchProfile(callerTotals, callerKeep, callerFlags);
+  const callerProfile = buildUserMatchProfile(callerOfferState, callerKeep, callerFlags);
   const callerLanePrefs = lanePrefsByUserId.get(callerUid);
   const callerLocation = locationsByUserId.get(callerUid) || { country: "", region: "" };
   const normalizedLocationFilter = normalizeLocationFilter(locationFilter);
@@ -419,12 +509,15 @@ function buildMatchesForCaller({
     }
 
     const otherFlags = userSkuFlags.get(otherUid) || new Map();
+    const otherOfferState = userSkuOfferState.get(otherUid) || offerStateFromTotals(otherTotals);
     const otherKeep = normalizeMatchKeep(keepByUserId.get(otherUid));
-    const otherProfile = buildUserMatchProfile(otherTotals, otherKeep, otherFlags);
+    const otherProfile = buildUserMatchProfile(otherOfferState, otherKeep, otherFlags);
     const lanes = buildLanesForCounterparty({
       callerTotals,
+      callerOfferState,
       callerExtras: callerProfile.extras,
       otherTotals,
+      otherOfferState,
       otherExtras: otherProfile.extras,
       callerLanePrefs,
       otherLanePrefs: lanePrefsByUserId.get(otherUid),
@@ -585,6 +678,7 @@ module.exports = {
   buildMatchesForCaller,
   buildUserMatchProfile,
   buildUserSkuFlags,
+  buildUserSkuOfferState,
   buildUserSkuTotals,
   isMatchLaneEnabled,
   laneForSkuId,

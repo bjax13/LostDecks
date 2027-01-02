@@ -17,7 +17,12 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { isRetiredPinId, resolveSkuId } from "../../../data/collectibles";
 import { MAX_COLLECTION_QUANTITY } from "../../../lib/collectionLimits";
 import { db } from "../../../lib/firebase";
+import {
+  clampTradeQuantityForWrite,
+  pickExplicitTradeQuantityFromDocs,
+} from "../../../lib/tradeableCount.js";
 import { normalizeTradeFlag } from "../../../lib/tradeFlag.js";
+import { clearMatchesBrowserCache } from "../../Matches/hooks/useTradeMatches.js";
 
 const COLLECTIONS_PATH = "collections";
 
@@ -83,6 +88,24 @@ function readGroupTradeFlag(existingDocs) {
     if (next) flag = next;
   }
   return flag;
+}
+
+function readGroupTradeQuantity(existingDocs) {
+  const docs = existingDocs.map((existingDoc) => ({
+    id: existingDoc.id,
+    ...existingDoc.data(),
+  }));
+  return pickExplicitTradeQuantityFromDocs(docs);
+}
+
+function applyExplicitTradeQuantityClamp(updatePayload, nextQuantity, existingDocs) {
+  const explicit = readGroupTradeQuantity(existingDocs);
+  if (explicit === undefined) {
+    return { clamped: false, previous: undefined, next: undefined };
+  }
+  const clamped = clampTradeQuantityForWrite(nextQuantity, explicit);
+  updatePayload.tradeQuantity = clamped;
+  return { clamped: clamped < explicit, previous: explicit, next: clamped };
 }
 
 function entryKeepsZeroQuantity(entry) {
@@ -174,6 +197,7 @@ export function useCollectionQuantityMutations() {
           updatePayload.notes = notes.trim();
         }
 
+        applyExplicitTradeQuantityClamp(updatePayload, nextQuantity, existingDocs);
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
 
@@ -185,6 +209,9 @@ export function useCollectionQuantityMutations() {
         };
         if (updatePayload.notes) {
           payload.notes = updatePayload.notes;
+        }
+        if (updatePayload.tradeQuantity !== undefined) {
+          payload.tradeQuantity = updatePayload.tradeQuantity;
         }
         captureEvent(ITEM_ADDED, {
           skuId,
@@ -245,6 +272,14 @@ export function useCollectionQuantityMutations() {
         } else if (readGroupTradeFlag(existingDocs)) {
           updatePayload.tradeFlag = deleteField();
         }
+        const clampMeta = applyExplicitTradeQuantityClamp(
+          updatePayload,
+          nextQuantity,
+          existingDocs,
+        );
+        if (nextQuantity <= 0 && clampMeta.previous !== undefined) {
+          updatePayload.tradeQuantity = 0;
+        }
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
 
@@ -253,6 +288,9 @@ export function useCollectionQuantityMutations() {
           skuId,
           quantity: nextQuantity,
           tradeFlag,
+          tradeQuantity:
+            updatePayload.tradeQuantity === deleteField() ? undefined : updatePayload.tradeQuantity,
+          tradeQuantityClamped: clampMeta.clamped,
           deleted: false,
           clearedUft,
           updatedAt: updatePayload.updatedAt,
@@ -337,6 +375,9 @@ export function useCollectionQuantityMutations() {
           updatedAt: serverTimestamp(),
         };
         updatePayload.tradeFlag = nextFlag ?? deleteField();
+        if (nextFlag === "iso") {
+          updatePayload.tradeQuantity = 0;
+        }
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
         return {
@@ -344,8 +385,71 @@ export function useCollectionQuantityMutations() {
           skuId,
           quantity,
           tradeFlag: nextFlag,
+          tradeQuantity: nextFlag === "iso" ? 0 : undefined,
           deleted: false,
           updatedAt: updatePayload.updatedAt,
+        };
+      });
+    },
+    [runMutation, user],
+  );
+
+  const setCollectionTradeQuantity = useCallback(
+    async ({ documentId, skuId, tradeQuantity, reset = false }) => {
+      requireAuth(user);
+      if (!documentId || !skuId) {
+        throw new Error("A collection entry id and skuId are required.");
+      }
+
+      return runMutation("set trade quantity", async () => {
+        const { existingDocs } = await loadExistingDocs(user.uid, skuId);
+        const keeper =
+          existingDocs.find((existingDoc) => existingDoc.id === documentId) ?? existingDocs[0];
+        if (!keeper) {
+          throw new Error("This item is not in your collection.");
+        }
+
+        const quantity = sumQuantities(existingDocs);
+        if (quantity <= 0) {
+          throw new Error("Own at least one copy before setting a for-trade count.");
+        }
+
+        const tradeFlag = readGroupTradeFlag(existingDocs);
+        if (
+          tradeFlag === "iso" &&
+          !reset &&
+          typeof tradeQuantity === "number" &&
+          tradeQuantity > 0
+        ) {
+          throw new Error("Remove ISO before offering copies for trade.");
+        }
+
+        const updatePayload = { updatedAt: serverTimestamp() };
+        if (reset) {
+          updatePayload.tradeQuantity = deleteField();
+        } else if (typeof tradeQuantity !== "number" || !Number.isFinite(tradeQuantity)) {
+          throw new Error("For-trade count must be a whole number.");
+        } else {
+          const nextCount = Math.floor(tradeQuantity);
+          if (nextCount < 0 || nextCount > 999) {
+            throw new Error("For-trade count must be between 0 and 999.");
+          }
+          if (nextCount > quantity) {
+            throw new Error(`You only own ${quantity}. Lower the for-trade count.`);
+          }
+          updatePayload.tradeQuantity = nextCount;
+        }
+
+        await updateDoc(keeper.ref, updatePayload);
+        await deleteExtraDocs(existingDocs);
+        clearMatchesBrowserCache(user.uid);
+
+        return {
+          ownerUid: user.uid,
+          skuId,
+          quantity,
+          tradeQuantity: reset ? undefined : updatePayload.tradeQuantity,
+          reset,
         };
       });
     },
@@ -390,6 +494,7 @@ export function useCollectionQuantityMutations() {
     decrementFromCollection,
     removeFromCollection,
     setCollectionTradeFlag,
+    setCollectionTradeQuantity,
     purgeZeroQuantityEntries,
     status,
     error,

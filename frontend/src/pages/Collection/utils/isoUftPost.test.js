@@ -745,4 +745,34 @@ describe("isoUftPost", () => {
 
     expect(uftCandidates).toHaveLength(1);
   });
+
+  it("buildIsoUftSkuLists and post tree honor explicit tradeQuantity values", () => {
+    collectiblesState.skus = [
+      { skuId: "LT24-ELS-01-DUN", cardId: "c-explicit", finish: "DUN" },
+      { skuId: "LT24-ELS-02-DUN", cardId: "c-zero", finish: "DUN" },
+    ];
+    collectiblesState.cardById = {
+      "c-explicit": { category: "story", number: 1, storyTitle: "Alpha" },
+      "c-zero": { category: "story", number: 2, storyTitle: "Alpha" },
+    };
+
+    const explicitEntries = [
+      { id: "doc-1", skuId: "LT24-ELS-01-DUN", quantity: 4, tradeQuantity: 2 },
+      { id: "doc-2", skuId: "LT24-ELS-02-DUN", quantity: 3, tradeQuantity: 0 },
+    ];
+
+    const { uft } = buildIsoUftSkuLists(explicitEntries);
+    expect(uft).toEqual([{ skuId: "LT24-ELS-01-DUN", quantity: 2 }]);
+
+    const { tree } = buildIsoUftPostTree(explicitEntries, { format: "classic" });
+    const uftStoryDun = tree
+      .find((node) => node.id === "uft")
+      ?.children?.find((child) => child.id === "uft:story-dun");
+    const alphaLine = uftStoryDun?.children?.find((child) => child.label === "Alpha")?.line ?? "";
+    expect(alphaLine).toContain("(×2)");
+
+    const { uftCandidates } = buildMatchesEmptyActionCandidates(explicitEntries);
+    expect(uftCandidates.map((row) => row.skuId)).toEqual(["LT24-ELS-01-DUN"]);
+    expect(uftCandidates[0].extras).toBe(2);
+  });
 });

@@ -59,7 +59,8 @@ function fakeMatchDb({ collections, optedOutIds }) {
           async get() {
             counts.collections += 1;
             return {
-              docs: collections.map((data) => ({
+              docs: collections.map((data, index) => ({
+                id: data.id ?? `doc-${index}`,
                 data: () => data,
               })),
             };
@@ -91,14 +92,14 @@ test("loadMatchScanInputs rereads opted-out uids while collections stay cached",
   });
 
   const first = await loadMatchScanInputs(db, cache);
-  assert.deepEqual(first.collectionDocs, [{ ownerUid: "collector-two" }]);
+  assert.deepEqual(first.collectionDocs, [{ id: "doc-0", ownerUid: "collector-two" }]);
   assert.equal(first.optedOutUserIds.has("collector-two"), false);
   assert.equal(db.counts.collections, 1);
   assert.equal(db.counts.optedOut, 1);
 
   db.setOptedOutIds(["collector-two"]);
   const second = await loadMatchScanInputs(db, cache);
-  assert.deepEqual(second.collectionDocs, [{ ownerUid: "collector-two" }]);
+  assert.deepEqual(second.collectionDocs, [{ id: "doc-0", ownerUid: "collector-two" }]);
   assert.equal(second.optedOutUserIds.has("collector-two"), true);
   assert.equal(db.counts.collections, 1);
   assert.equal(db.counts.optedOut, 2);

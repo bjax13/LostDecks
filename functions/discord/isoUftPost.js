@@ -3,6 +3,11 @@
 const { datasetSkus, datasetStories, getCollectibleRecord } = require("./collectibles");
 const { ownedQuantityFromEntry, resolveCollectionEntrySkuId } = require("./collectionEntrySku");
 const { normalizeMatchKeep } = require("../matches");
+const {
+  buildExplicitTradeQuantityBySku,
+  getTradeableCount,
+  isSkuOfferedForTrade,
+} = require("../tradeableCount");
 
 const SITE_URL = "https://shardstash.web.app";
 const DEFAULT_MATCH_KEEP = normalizeMatchKeep({});
@@ -248,9 +253,12 @@ function collectSectionTradeRows(
   format,
   matchKeep,
   tradeFlags = new Map(),
+  explicitTradeQuantityBySku = new Map(),
 ) {
   const { predicate, groupSuffix, lane } = section;
-  const keepThreshold = normalizeMatchKeep(matchKeep)[lane] ?? 1;
+  const normalizedKeep = normalizeMatchKeep(matchKeep);
+  const keepThreshold = normalizedKeep[lane] ?? 1;
+  const prefs = { matchKeep: normalizedKeep };
   const groups = new Map();
   const skuRows = [];
   const seenSkuIds = new Set();
@@ -263,13 +271,24 @@ function collectSectionTradeRows(
     }
     const ownedCount = ownedCountForSku(ownedSkuCounts, sku);
     const flag = tradeFlags.get(skuId) || null;
+    const hasExplicit = explicitTradeQuantityBySku.has(skuId);
+    const tradeQuantity = hasExplicit ? explicitTradeQuantityBySku.get(skuId) : undefined;
+    const tradeEntry = {
+      owned: ownedCount,
+      tradeFlag: flag,
+      skuId,
+      ...(hasExplicit ? { tradeQuantity } : {}),
+    };
     const flaggedForMode =
       (mode === "iso" && flag === "iso") || (mode === "uft" && flag === "uft" && ownedCount >= 1);
     if (mode === "iso") {
       if (!flaggedForMode && (ownedCount > 0 || ownedCardIds.has(sku.cardId))) {
         return;
       }
-    } else if (!flaggedForMode && ownedCount <= keepThreshold) {
+    } else if (
+      !flaggedForMode &&
+      !isSkuOfferedForTrade(tradeEntry, prefs, { keepMode: "matches" })
+    ) {
       return;
     }
 
@@ -288,16 +307,19 @@ function collectSectionTradeRows(
       return;
     }
 
-    seenSkuIds.add(skuId);
     if (mode === "iso") {
       skuRows.push({ skuId, quantity: 1 });
     } else {
-      const normalExtras = ownedCount - keepThreshold;
-      skuRows.push({
-        skuId,
-        quantity: flag === "uft" ? Math.max(1, normalExtras) : normalExtras,
-      });
+      const quantity = getTradeableCount(tradeEntry, prefs, { keepMode: "matches" });
+      if (quantity <= 0) {
+        return;
+      }
+      skuRows.push({ skuId, quantity });
+      if (hasExplicit && quantity > 1) {
+        item.text = `${item.text} (×${quantity})`;
+      }
     }
+    seenSkuIds.add(skuId);
 
     if (!groups.has(storyTitle)) {
       groups.set(storyTitle, []);
@@ -334,6 +356,10 @@ function collectSectionTradeRows(
 function buildIsoUftPostTree(entries, { matchKeep = DEFAULT_MATCH_KEEP, format = "classic" } = {}) {
   const { ownedSkuCounts, skippedEntries } = buildOwnedSkuCounts(entries);
   const tradeFlags = buildTradeFlagsBySku(entries);
+  const explicitTradeQuantityBySku = buildExplicitTradeQuantityBySku(
+    entries,
+    resolveCollectionEntrySkuId,
+  );
   const ownedCardIds = buildOwnedCardIds(ownedSkuCounts);
 
   const storyOrder = datasetStories.map((story) => story.title);
@@ -358,6 +384,7 @@ function buildIsoUftPostTree(entries, { matchKeep = DEFAULT_MATCH_KEEP, format =
         format,
         matchKeep,
         tradeFlags,
+        explicitTradeQuantityBySku,
       );
       if (stories.length === 0) {
         return null;
@@ -383,6 +410,10 @@ function buildIsoUftPostTree(entries, { matchKeep = DEFAULT_MATCH_KEEP, format =
 function buildIsoUftSkuLists(entries, { matchKeep = DEFAULT_MATCH_KEEP } = {}) {
   const { ownedSkuCounts, skippedEntries } = buildOwnedSkuCounts(entries);
   const tradeFlags = buildTradeFlagsBySku(entries);
+  const explicitTradeQuantityBySku = buildExplicitTradeQuantityBySku(
+    entries,
+    resolveCollectionEntrySkuId,
+  );
   const ownedCardIds = buildOwnedCardIds(ownedSkuCounts);
 
   const storyOrder = datasetStories.map((story) => story.title);
@@ -405,6 +436,7 @@ function buildIsoUftSkuLists(entries, { matchKeep = DEFAULT_MATCH_KEEP } = {}) {
         "classic",
         matchKeep,
         tradeFlags,
+        explicitTradeQuantityBySku,
       );
       if (mode === "iso") {
         for (const row of skuRows) {

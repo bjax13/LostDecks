@@ -9,6 +9,7 @@ const {
   buildMatchesForCaller,
   buildUserMatchProfile,
   buildUserSkuFlags,
+  buildUserSkuOfferState,
   buildUserSkuTotals,
   DEFAULT_DISCORD_CHANNEL,
   DEFAULT_MATCH_KEEP_BY_LANE,
@@ -107,12 +108,36 @@ test("ISO at keep matches a UFT copy held at keep in the same foil lane", () => 
 test("buildUserMatchProfile tracks only extras", () => {
   const profile = buildUserMatchProfile(
     new Map([
-      ["SKU-1", 1],
-      ["SKU-2", 2],
+      ["SKU-1", { owned: 1, skuId: "SKU-1" }],
+      ["SKU-2", { owned: 2, skuId: "SKU-2" }],
     ]),
   );
 
   assert.deepEqual(Array.from(profile.extras).sort(), ["SKU-2"]);
+});
+
+test("explicit tradeQuantity zero omits SKU from match extras even with spares", () => {
+  const docs = [
+    {
+      id: "seller-a",
+      ownerUid: "seller",
+      skuId: "LT24-ELS-01-DUN",
+      quantity: 4,
+      tradeQuantity: 0,
+    },
+    {
+      id: "seller-b",
+      ownerUid: "seller",
+      skuId: "LT24-HLD-01-DUN",
+      quantity: 2,
+    },
+  ];
+  const keepByUserId = new Map([["seller", { dun: 1, foil: 1, pins: 1 }]]);
+  const offerState = buildUserSkuOfferState(docs).get("seller");
+  const profile = buildUserMatchProfile(offerState, keepByUserId.get("seller"), new Map());
+
+  assert.equal(profile.extras.has("LT24-ELS-01-DUN"), false);
+  assert.equal(profile.extras.has("LT24-HLD-01-DUN"), true);
 });
 
 test("laneForSkuId maps pin prefix and card finish tokens", () => {

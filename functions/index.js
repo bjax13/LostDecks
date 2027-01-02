@@ -15,6 +15,7 @@ const {
   buildLocationsByUserId,
   buildMatchesForCaller,
   buildUserSkuFlags,
+  buildUserSkuOfferState,
   buildUserSkuTotals,
   DEFAULT_MATCH_PAGE_SIZE,
   normalizeLocationFilter,
@@ -120,6 +121,7 @@ exports.getTradeMatches = onCall(
       await enforceCallCooldown(db, callerUid);
       const { collectionDocs, optedOutUserIds } = await loadMatchScanInputs(db);
       const userSkuTotals = buildUserSkuTotals(collectionDocs);
+      const userSkuOfferState = buildUserSkuOfferState(collectionDocs);
       const userSkuFlags = buildUserSkuFlags(collectionDocs);
       const preferenceUserIds = [callerUid, ...userSkuTotals.keys()];
       const preferencesByUserId = await loadPreferencesByUserId(db, preferenceUserIds);
@@ -130,6 +132,7 @@ exports.getTradeMatches = onCall(
       const { isCallerOptedOut, matches } = buildMatchesForCaller({
         callerUid,
         userSkuTotals,
+        userSkuOfferState,
         optedOutUserIds,
         lanePrefsByUserId,
         keepByUserId,
