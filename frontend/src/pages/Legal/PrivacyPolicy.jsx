@@ -13,7 +13,7 @@ export default function PrivacyPolicy() {
   return (
     <main className="legal-page">
       <h1>Privacy Policy</h1>
-      <p className="legal-page__updated">Last updated: November 20, 2026</p>
+      <p className="legal-page__updated">Last updated: January 2, 2027</p>
       <div className="legal-page__body">
         <p>
           This template describes how {SITE_NAME} (operated by Bryan Jackson) handles information
@@ -56,13 +56,15 @@ export default function PrivacyPolicy() {
             enabled.
           </li>
           <li>
-            PostHog (US cloud by default): page views, product events, surveys, and person identify
-            with your Firebase uid plus email and display name when signed in. Session data may be
-            collected if enabled in PostHog.{" "}
-            {/* TODO(plan-02): Bryan — decide whether to drop email/name from identify (plan item 7a)
-                or keep them and delete PostHog persons manually on request (7b). */}
-            Deleting your {SITE_NAME} account does not automatically delete your PostHog person
-            profile; contact us if you want that removed as well.
+            PostHog (US cloud by default): page views, product events, and surveys. When signed in,
+            we identify you by your Firebase uid only and no longer send your email or display name
+            to PostHog. If you signed in before late November 2026, your PostHog profile may still
+            contain them; contact us to have them removed. Automatic click and page-view tracking
+            can still record link text, link addresses, and page titles on pages you visit, and
+            those can include names or email addresses (for example another collector's email link
+            on Matches or a shared trade list title). Session data may be collected if enabled in
+            PostHog. Deleting your {SITE_NAME} account does not automatically delete your PostHog
+            person profile; contact us if you want that removed as well.
           </li>
         </ul>
 
@@ -77,8 +79,8 @@ export default function PrivacyPolicy() {
         <p>
           You can delete your account any time under Account → Danger zone. That removes your
           Firestore collection entries and preferences and deletes your Firebase Auth user. Backups
-          (when enabled) may retain copies for up to about 7 days — confirm the live retention
-          window in ops docs after backups are configured.
+          (when enabled) may retain copies for up to 14 days (daily scheduled backups) and up to 13
+          weeks (weekly scheduled backups).
         </p>
 
         <h2>Children</h2>
