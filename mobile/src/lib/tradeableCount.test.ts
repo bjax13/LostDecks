@@ -16,9 +16,7 @@ describe("tradeableCount generated copy", () => {
     const entry = testCase.aggregateDocs
       ? aggregateSkuTradeEntryFromDocs(testCase.aggregateDocs)
       : { ...testCase.entry };
-    expect(getTradeableCount(entry, prefs, { keepMode: "matches" })).toBe(
-      testCase.expect.matches,
-    );
+    expect(getTradeableCount(entry, prefs, { keepMode: "matches" })).toBe(testCase.expect.matches);
     expect(isSkuOfferedForTrade(entry, prefs, { keepMode: "matches" })).toBe(
       testCase.expect.offered,
     );

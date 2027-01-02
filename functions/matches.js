@@ -225,7 +225,6 @@ function buildPileItems(
     typeof itemLimit === "number" && Number.isFinite(itemLimit) && itemLimit > 0
       ? Math.floor(itemLimit)
       : DEFAULT_PILE_ITEM_LIMIT;
-  const keep = normalizeMatchKeepCount(senderKeep);
   const needBelow = normalizeMatchKeepCount(recipientKeep);
   const senderPrefs = { matchKeep: normalizeMatchKeep(senderKeepByLane) };
 
