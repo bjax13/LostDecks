@@ -1,4 +1,5 @@
 import {
+  aggregateSkuTradeEntryFromDocs,
   buildExplicitTradeQuantityBySku,
   getTradeableCount,
   isSkuOfferedForTrade,
@@ -6,19 +7,22 @@ import {
 import fixtures from "./tradeableCount.fixtures.json";
 
 describe("tradeableCount generated copy", () => {
-  it.each(fixtures.cases.map((testCase) => [testCase.id, testCase]))(
-    "matches fixtures for %s",
-    (_id, testCase) => {
-      const prefs = testCase.prefs ?? fixtures.defaults.prefs;
-      const entry = { ...testCase.entry };
-      expect(getTradeableCount(entry, prefs, { keepMode: "matches" })).toBe(
-        testCase.expect.matches,
-      );
-      expect(isSkuOfferedForTrade(entry, prefs, { keepMode: "matches" })).toBe(
-        testCase.expect.offered,
-      );
-    },
-  );
+  it.each(
+    fixtures.cases
+      .filter((testCase) => testCase.entry || testCase.aggregateDocs)
+      .map((testCase) => [testCase.id, testCase]),
+  )("matches fixtures for %s", (_id, testCase) => {
+    const prefs = testCase.prefs ?? fixtures.defaults.prefs;
+    const entry = testCase.aggregateDocs
+      ? aggregateSkuTradeEntryFromDocs(testCase.aggregateDocs)
+      : { ...testCase.entry };
+    expect(getTradeableCount(entry, prefs, { keepMode: "matches" })).toBe(
+      testCase.expect.matches,
+    );
+    expect(isSkuOfferedForTrade(entry, prefs, { keepMode: "matches" })).toBe(
+      testCase.expect.offered,
+    );
+  });
 
   it("buildExplicitTradeQuantityBySku picks lowest doc id", () => {
     const map = buildExplicitTradeQuantityBySku(

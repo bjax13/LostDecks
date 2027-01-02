@@ -113,6 +113,10 @@ function entryKeepsZeroQuantity(entry) {
   return Boolean(normalizeTradeFlag(entry?.tradeFlag));
 }
 
+/**
+ * @param {import("firebase/firestore").QueryDocumentSnapshot[]} existingDocs
+ * @param {{ keepId?: string, transaction?: import("firebase/firestore").Transaction }} [options]
+ */
 async function deleteExtraDocs(existingDocs, { keepId, transaction } = {}) {
   const keeperId = keepId ?? existingDocs[0]?.id;
   for (const docSnap of existingDocs) {
@@ -439,7 +443,8 @@ export function useCollectionQuantityMutations() {
 
         let result;
         await runTransaction(db, async (transaction) => {
-          const snapshot = await transaction.get(existingQuery);
+          // Firestore supports query reads inside transactions; JS SDK types lag the runtime API.
+          const snapshot = await /** @type {any} */ (transaction).get(existingQuery);
           const existingDocs = snapshot.docs;
           const keeper =
             existingDocs.find((existingDoc) => existingDoc.id === documentId) ?? existingDocs[0];

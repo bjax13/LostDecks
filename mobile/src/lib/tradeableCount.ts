@@ -90,7 +90,9 @@ export function resolveExplicitTradeQuantity(raw, owned) {
  * @param {number} owned
  */
 export function readEffectiveTradeQuantity(entry, owned) {
-  const data = entry?.data ?? entry ?? {};
+  /** @type {{ tradeQuantity?: unknown, data?: { tradeQuantity?: unknown } }} */
+  const source = entry ?? {};
+  const data = source.data ?? source;
   if (!hasOwn(data, "tradeQuantity")) {
     return undefined;
   }
@@ -262,8 +264,11 @@ export function buildExplicitTradeQuantityBySku(entries, resolveSkuId) {
       id: typeof entry?.id === "string" ? entry.id : "",
     };
     if (hasStoredTradeQuantity(entry)) {
-      const data = entry?.data ?? entry;
-      docRow.tradeQuantity = data.tradeQuantity;
+      const wrapped = /** @type {{ tradeQuantity?: number, data?: { tradeQuantity?: number } }} */ (
+        entry ?? {}
+      );
+      const source = wrapped.data ?? wrapped;
+      docRow.tradeQuantity = source.tradeQuantity;
     }
     docsBySku.get(key).push(docRow);
   }
