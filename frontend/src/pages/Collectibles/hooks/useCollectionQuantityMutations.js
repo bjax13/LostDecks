@@ -394,7 +394,6 @@ export function useCollectionQuantityMutations() {
         }
 
         const keeper = existingDocs[0];
-        const priorFlag = readGroupTradeFlag(existingDocs);
         const explicit = readGroupTradeQuantity(existingDocs);
         const updatePayload = {
           updatedAt: serverTimestamp(),

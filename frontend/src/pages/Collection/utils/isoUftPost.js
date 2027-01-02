@@ -259,8 +259,7 @@ function collectSectionTradeRows(
   tradeFlags = new Map(),
   explicitTradeQuantityBySku = new Map(),
 ) {
-  const { predicate, groupSuffix, lane } = section;
-  const keepThreshold = normalizeMatchKeep(matchKeep)[lane] ?? 1;
+  const { predicate, groupSuffix } = section;
   const prefs = { matchKeep };
   const groups = new Map();
   const skuRows = [];
