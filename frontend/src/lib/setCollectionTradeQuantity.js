@@ -1,4 +1,3 @@
-import * as firestoreApi from "firebase/firestore";
 import { pickExplicitTradeQuantityFromDocs } from "./tradeableCount.js";
 import { normalizeTradeFlag } from "./tradeFlag.js";
 
@@ -127,7 +126,25 @@ export function createSetCollectionTradeQuantityWrite(api) {
   };
 }
 
-export const setCollectionTradeQuantityWrite = createSetCollectionTradeQuantityWrite(firestoreApi);
+let defaultWriterPromise;
+
+async function getDefaultWriter() {
+  if (!defaultWriterPromise) {
+    defaultWriterPromise = import("firebase/firestore").then((api) =>
+      createSetCollectionTradeQuantityWrite(api),
+    );
+  }
+  return defaultWriterPromise;
+}
+
+/**
+ * @param {import("firebase/firestore").Firestore} firestore
+ * @param {Parameters<ReturnType<typeof createSetCollectionTradeQuantityWrite>>[1]} params
+ */
+export async function setCollectionTradeQuantityWrite(firestore, params) {
+  const write = await getDefaultWriter();
+  return write(firestore, params);
+}
 
 /** @internal exposed for tests */
 export function pickExplicitFromDocSnaps(existingDocs) {

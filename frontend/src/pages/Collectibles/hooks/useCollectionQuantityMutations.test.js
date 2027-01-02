@@ -30,19 +30,23 @@ const mockRunTransaction = vi.fn(async (_db, fn) => {
   return fn(transaction);
 });
 
-vi.mock("firebase/firestore", () => ({
-  addDoc: (...args) => mockAddDoc(...args),
-  collection: (...args) => mockCollection(...args),
-  deleteDoc: (...args) => mockDeleteDoc(...args),
-  doc: (...args) => mockDoc(...args),
-  getDocs: (...args) => mockGetDocs(...args),
-  query: (...args) => mockQuery(...args),
-  runTransaction: (...args) => mockRunTransaction(...args),
-  serverTimestamp: () => mockServerTimestamp(),
-  updateDoc: (...args) => mockUpdateDoc(...args),
-  deleteField: () => ({ _type: "deleteField" }),
-  where: (...args) => mockWhere(...args),
-}));
+vi.mock("firebase/firestore", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    addDoc: (...args) => mockAddDoc(...args),
+    collection: (...args) => mockCollection(...args),
+    deleteDoc: (...args) => mockDeleteDoc(...args),
+    doc: (...args) => mockDoc(...args),
+    getDocs: (...args) => mockGetDocs(...args),
+    query: (...args) => mockQuery(...args),
+    runTransaction: (...args) => mockRunTransaction(...args),
+    serverTimestamp: () => mockServerTimestamp(),
+    updateDoc: (...args) => mockUpdateDoc(...args),
+    deleteField: () => ({ _type: "deleteField" }),
+    where: (...args) => mockWhere(...args),
+  };
+});
 
 vi.mock("../../../lib/firebase", () => ({
   db: { type: "mock-firestore" },
