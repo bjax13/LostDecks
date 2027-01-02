@@ -1,4 +1,10 @@
 import { isValidSkuId } from "./catalog.js";
+import {
+  clampTradeQuantityForWrite,
+  collectionDocIncludedInSkuAggregation,
+  pickExplicitTradeQuantityFromDocs,
+  resolveExplicitTradeQuantity,
+} from "./tradeableCount.js";
 
 const mode = (process.env.SHARDSTASH_MCP_MODE || "stub").toLowerCase();
 const defaultUid = process.env.SHARDSTASH_MCP_UID || "poc-collector-one";
@@ -21,6 +27,16 @@ const stubCollections = new Map([
   ],
 ]);
 
+/** Stub explicit for-trade counts keyed by ownerUid then skuId. */
+const stubTradeQuantities = new Map();
+
+function stubTradeQuantityBag(owner) {
+  if (!stubTradeQuantities.has(owner)) {
+    stubTradeQuantities.set(owner, new Map());
+  }
+  return stubTradeQuantities.get(owner);
+}
+
 function actingUid(uid) {
   return typeof uid === "string" && uid.trim() ? uid.trim() : defaultUid;
 }
@@ -28,18 +44,26 @@ function actingUid(uid) {
 function stubGetCollection(uid) {
   const owner = actingUid(uid);
   const bag = stubCollections.get(owner) || new Map();
+  const tqBag = stubTradeQuantityBag(owner);
   const bySkuId = Object.fromEntries(bag);
+  const tradeQuantityBySkuId = {};
+  for (const [skuId, quantity] of bag.entries()) {
+    if (tqBag.has(skuId)) {
+      tradeQuantityBySkuId[skuId] = resolveExplicitTradeQuantity(tqBag.get(skuId), quantity);
+    }
+  }
   const entries = Object.entries(bySkuId).map(([skuId, quantity]) => ({ skuId, quantity }));
   return {
     mode: "stub",
     ownerUid: owner,
     entries,
     bySkuId,
+    tradeQuantityBySkuId,
     totalSkus: entries.length,
   };
 }
 
-function stubSetQuantity({ uid, skuId, quantity }) {
+function stubSetQuantity({ uid, skuId, quantity, tradeQuantity }) {
   const owner = actingUid(uid);
   if (!isValidSkuId(skuId)) {
     throw new Error(`Unknown skuId: ${skuId}`);
@@ -53,14 +77,30 @@ function stubSetQuantity({ uid, skuId, quantity }) {
     stubCollections.set(owner, new Map());
   }
   const bag = stubCollections.get(owner);
+  const tqBag = stubTradeQuantityBag(owner);
+  const previousExplicit = tqBag.has(skuId) ? tqBag.get(skuId) : undefined;
 
   if (qty === 0) {
     bag.delete(skuId);
+    tqBag.delete(skuId);
     return { mode: "stub", ownerUid: owner, skuId, quantity: 0, deleted: true };
   }
 
   bag.set(skuId, qty);
-  return { mode: "stub", ownerUid: owner, skuId, quantity: qty, deleted: false };
+  if (tradeQuantity !== undefined && tradeQuantity !== null) {
+    if (typeof tradeQuantity !== "number" || !Number.isFinite(tradeQuantity)) {
+      throw new Error("tradeQuantity must be a whole number when provided");
+    }
+    tqBag.set(skuId, clampTradeQuantityForWrite(qty, Math.floor(tradeQuantity)));
+  } else if (previousExplicit !== undefined) {
+    tqBag.set(skuId, clampTradeQuantityForWrite(qty, previousExplicit));
+  }
+
+  const result = { mode: "stub", ownerUid: owner, skuId, quantity: qty, deleted: false };
+  if (tqBag.has(skuId)) {
+    result.tradeQuantity = tqBag.get(skuId);
+  }
+  return result;
 }
 
 function stubGetMatches({ uid, pageSize = 20 }) {
@@ -129,12 +169,28 @@ async function emulatorGetCollection(uid) {
   const owner = actingUid(uid);
   const snapshot = await db.collection("collections").where("ownerUid", "==", owner).get();
   const bySkuId = {};
+  const docsBySku = new Map();
   for (const doc of snapshot.docs) {
     const data = doc.data();
     const skuId = data.skuId;
     const quantity = Number(data.quantity) || 0;
-    if (!skuId || quantity <= 0) continue;
-    bySkuId[skuId] = (bySkuId[skuId] || 0) + quantity;
+    if (!skuId || !collectionDocIncludedInSkuAggregation({ ...data, quantity })) {
+      continue;
+    }
+    if (quantity > 0) {
+      bySkuId[skuId] = (bySkuId[skuId] || 0) + quantity;
+    }
+    if (!docsBySku.has(skuId)) {
+      docsBySku.set(skuId, []);
+    }
+    docsBySku.get(skuId).push({ id: doc.id, ...data });
+  }
+  const tradeQuantityBySkuId = {};
+  for (const [skuId, docs] of docsBySku.entries()) {
+    const raw = pickExplicitTradeQuantityFromDocs(docs);
+    if (raw !== undefined) {
+      tradeQuantityBySkuId[skuId] = resolveExplicitTradeQuantity(raw, bySkuId[skuId] ?? 0);
+    }
   }
   const entries = Object.entries(bySkuId).map(([skuId, quantity]) => ({ skuId, quantity }));
   return {
@@ -142,6 +198,7 @@ async function emulatorGetCollection(uid) {
     ownerUid: owner,
     entries,
     bySkuId,
+    tradeQuantityBySkuId,
     totalSkus: entries.length,
   };
 }
@@ -179,14 +236,16 @@ async function emulatorSetQuantity({ uid, skuId, quantity }) {
     });
   } else {
     const [keeper, ...dupes] = snapshot.docs;
+    const docs = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const explicit = pickExplicitTradeQuantityFromDocs(docs);
+    const payload = { ownerUid: owner, skuId, quantity: qty, updatedAt: new Date() };
+    if (explicit !== undefined) {
+      payload.tradeQuantity = resolveExplicitTradeQuantity(explicit, qty);
+    }
     const batch = db.batch();
-    batch.set(
-      keeper.ref,
-      { ownerUid: owner, skuId, quantity: qty, updatedAt: new Date() },
-      {
-        merge: true,
-      },
-    );
+    batch.set(keeper.ref, payload, {
+      merge: true,
+    });
     for (const doc of dupes) batch.delete(doc.ref);
     await batch.commit();
   }

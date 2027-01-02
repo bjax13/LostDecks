@@ -68,7 +68,10 @@ async function loadMatchScanInputs(db, cache = matchScanCache) {
   const [collectionDocs, optedOutUserIds] = await Promise.all([
     cache.load(async () => {
       const collectionsSnapshot = await db.collection("collections").get();
-      return collectionsSnapshot.docs.map((snapshot) => snapshot.data());
+      return collectionsSnapshot.docs.map((snapshot) => ({
+        id: snapshot.id,
+        ...snapshot.data(),
+      }));
     }),
     loadOptedOutUserIds(db),
   ]);

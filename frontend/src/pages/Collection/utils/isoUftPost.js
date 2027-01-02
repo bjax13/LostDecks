@@ -1,5 +1,10 @@
 import { SITE_URL } from "../../../brand.js";
 import { datasetSkus, datasetStories, getCollectibleRecord } from "../../../data/collectibles";
+import {
+  buildExplicitTradeQuantityBySku,
+  getTradeableCount,
+  isSkuOfferedForTrade,
+} from "../../../lib/tradeableCount.js";
 import { normalizeTradeFlag } from "../../../lib/tradeFlag.js";
 import { DEFAULT_MATCH_KEEP_BY_LANE } from "../../../lib/userPreferences.js";
 import { ownedQuantityFromEntry, resolveCollectionEntrySkuId } from "./collectionEntrySku.js";
@@ -252,9 +257,10 @@ function collectSectionTradeRows(
   format,
   matchKeep,
   tradeFlags = new Map(),
+  explicitTradeQuantityBySku = new Map(),
 ) {
-  const { predicate, groupSuffix, lane } = section;
-  const keepThreshold = normalizeMatchKeep(matchKeep)[lane] ?? 1;
+  const { predicate, groupSuffix } = section;
+  const prefs = { matchKeep };
   const groups = new Map();
   const skuRows = [];
   const seenSkuIds = new Set();
@@ -267,13 +273,27 @@ function collectSectionTradeRows(
     }
     const ownedCount = ownedCountForSku(ownedSkuCounts, sku);
     const flag = tradeFlags.get(skuId) || null;
+    const hasExplicit = explicitTradeQuantityBySku.has(skuId);
+    const tradeQuantity = hasExplicit ? explicitTradeQuantityBySku.get(skuId) : undefined;
+    const tradeEntry = {
+      owned: ownedCount,
+      tradeFlag: flag,
+      skuId,
+      ...(hasExplicit ? { tradeQuantity } : {}),
+    };
     const flaggedForMode =
       (mode === "iso" && flag === "iso") || (mode === "uft" && flag === "uft" && ownedCount >= 1);
     if (mode === "iso") {
       if (!flaggedForMode && (ownedCount > 0 || ownedCardIds.has(sku.cardId))) {
         return;
       }
-    } else if (!flaggedForMode && ownedCount <= keepThreshold) {
+    } else if (
+      !flaggedForMode &&
+      !isSkuOfferedForTrade(tradeEntry, prefs, {
+        keepMode: "relaxed",
+        keepDefaults: normalizeMatchKeep(matchKeep),
+      })
+    ) {
       return;
     }
 
@@ -292,16 +312,25 @@ function collectSectionTradeRows(
       return;
     }
 
-    seenSkuIds.add(skuId);
     if (mode === "iso") {
       skuRows.push({ skuId, quantity: 1 });
     } else {
-      const normalExtras = ownedCount - keepThreshold;
+      const quantity = getTradeableCount(tradeEntry, prefs, {
+        keepMode: "relaxed",
+        keepDefaults: normalizeMatchKeep(matchKeep),
+      });
+      if (quantity <= 0) {
+        return;
+      }
       skuRows.push({
         skuId,
-        quantity: flag === "uft" ? Math.max(1, normalExtras) : normalExtras,
+        quantity,
       });
+      if (hasExplicit && quantity > 1) {
+        item.text = `${item.text} (×${quantity})`;
+      }
     }
+    seenSkuIds.add(skuId);
 
     if (!groups.has(storyTitle)) {
       groups.set(storyTitle, []);
@@ -341,6 +370,10 @@ export function buildIsoUftPostTree(
 ) {
   const { ownedSkuCounts, skippedEntries } = buildOwnedSkuCounts(entries);
   const tradeFlags = buildTradeFlagsBySku(entries);
+  const explicitTradeQuantityBySku = buildExplicitTradeQuantityBySku(
+    entries,
+    resolveCollectionEntrySkuId,
+  );
   const ownedCardIds = buildOwnedCardIds(ownedSkuCounts);
 
   const storyOrder = datasetStories.map((story) => story.title);
@@ -365,6 +398,7 @@ export function buildIsoUftPostTree(
         format,
         matchKeep,
         tradeFlags,
+        explicitTradeQuantityBySku,
       );
       if (stories.length === 0) {
         return null;
@@ -390,6 +424,10 @@ export function buildIsoUftPostTree(
 export function buildIsoUftSkuLists(entries, { matchKeep = DEFAULT_MATCH_KEEP_BY_LANE } = {}) {
   const { ownedSkuCounts, skippedEntries } = buildOwnedSkuCounts(entries);
   const tradeFlags = buildTradeFlagsBySku(entries);
+  const explicitTradeQuantityBySku = buildExplicitTradeQuantityBySku(
+    entries,
+    resolveCollectionEntrySkuId,
+  );
   const ownedCardIds = buildOwnedCardIds(ownedSkuCounts);
 
   const storyOrder = datasetStories.map((story) => story.title);
@@ -412,6 +450,7 @@ export function buildIsoUftSkuLists(entries, { matchKeep = DEFAULT_MATCH_KEEP_BY
         "classic",
         matchKeep,
         tradeFlags,
+        explicitTradeQuantityBySku,
       );
       if (mode === "iso") {
         for (const row of skuRows) {
@@ -454,8 +493,13 @@ export function buildMatchesEmptyActionCandidates(
 ) {
   const { ownedSkuCounts } = buildOwnedSkuCounts(entries);
   const tradeFlags = buildTradeFlagsBySku(entries);
+  const explicitTradeQuantityBySku = buildExplicitTradeQuantityBySku(
+    entries,
+    resolveCollectionEntrySkuId,
+  );
   const ownedCardIds = buildOwnedCardIds(ownedSkuCounts);
   const keepByLane = normalizeMatchKeep(matchKeep);
+  const prefs = { matchKeep };
   const storyOrder = datasetStories.map((story) => story.title);
   const storyRank = (title) => {
     const index = storyOrder.indexOf(title);
@@ -486,12 +530,27 @@ export function buildMatchesEmptyActionCandidates(
     const storyTitle = getStoryTitle(card);
     const sortTuple = [storyRank(storyTitle), storyTitle, card.number ?? 0, skuId];
 
-    if (ownedCount > keepThreshold && !seenUft.has(skuId)) {
+    const hasExplicit = explicitTradeQuantityBySku.has(skuId);
+    const extras = hasExplicit
+      ? getTradeableCount(
+          {
+            owned: ownedCount,
+            tradeFlag: flag,
+            skuId,
+            tradeQuantity: explicitTradeQuantityBySku.get(skuId),
+          },
+          prefs,
+          { keepMode: "relaxed", keepDefaults: keepByLane },
+        )
+      : ownedCount > keepThreshold
+        ? ownedCount - keepThreshold
+        : 0;
+    if (extras > 0 && !seenUft.has(skuId)) {
       seenUft.add(skuId);
       uftRows.push({
         skuId,
         owned: ownedCount,
-        extras: ownedCount - keepThreshold,
+        extras,
         sortTuple,
       });
     }

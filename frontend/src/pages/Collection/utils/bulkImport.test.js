@@ -402,6 +402,22 @@ describe("bulkImport (unit)", () => {
       expect(mockBatchDelete).toHaveBeenCalledTimes(2);
     });
 
+    it("writes explicit tradeQuantity 0 when existing explicit value is malformed", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "3" }],
+        existingEntries: [
+          { id: "keep", skuId: "LT24-ELS-01-DUN", quantity: 3, tradeQuantity: 1.5 },
+        ],
+      });
+      expect(result.updated).toBe(1);
+      expect(mockBatchSet).toHaveBeenCalledWith(
+        { id: "keep" },
+        expect.objectContaining({ quantity: 3, tradeQuantity: 0 }),
+        { merge: true },
+      );
+    });
+
     it("consolidates duplicate docs when setting a positive absolute quantity", async () => {
       const result = await applyBulkCollectionUpdate({
         ownerUid: "u1",

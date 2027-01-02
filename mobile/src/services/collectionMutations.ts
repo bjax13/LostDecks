@@ -14,6 +14,10 @@ import {
 import { isRetiredPinId, resolveSkuId } from "../data/collectibles";
 import { MAX_COLLECTION_QUANTITY } from "../lib/collectionLimits";
 import { db } from "../lib/firebase";
+import {
+  clampTradeQuantityForWrite,
+  pickExplicitTradeQuantityFromDocs,
+} from "../lib/tradeableCount";
 import { normalizeTradeFlag } from "../lib/tradeFlag";
 import type { CollectibleRecord } from "../types/collectible";
 import type { CollectionEntry } from "../types/collection";
@@ -84,6 +88,30 @@ function readGroupTradeFlag(existingDocs: { data: () => Record<string, unknown> 
   return flag;
 }
 
+function readGroupTradeQuantity(
+  existingDocs: { id: string; data: () => Record<string, unknown> }[],
+) {
+  const docs = existingDocs.map((existingDoc) => ({
+    id: existingDoc.id,
+    ...existingDoc.data(),
+  }));
+  return pickExplicitTradeQuantityFromDocs(docs);
+}
+
+function applyExplicitTradeQuantityClamp(
+  updatePayload: Record<string, unknown>,
+  nextQuantity: number,
+  existingDocs: { id: string; data: () => Record<string, unknown> }[],
+) {
+  const explicit = readGroupTradeQuantity(existingDocs);
+  if (explicit === undefined) {
+    return { clamped: false };
+  }
+  const clamped = clampTradeQuantityForWrite(nextQuantity, explicit) ?? 0;
+  updatePayload.tradeQuantity = clamped;
+  return { clamped: clamped < explicit };
+}
+
 function entryKeepsZeroQuantity(entry: CollectionEntry) {
   return Boolean(normalizeTradeFlag(entry?.tradeFlag));
 }
@@ -139,7 +167,12 @@ export async function addToCollection(
       `Quantity cannot exceed ${MAX_COLLECTION_QUANTITY} for a single collection entry.`,
     );
   }
-  await updateDoc(keeper.ref, { quantity: nextQuantity, updatedAt: serverTimestamp() });
+  const updatePayload: Record<string, unknown> = {
+    quantity: nextQuantity,
+    updatedAt: serverTimestamp(),
+  };
+  applyExplicitTradeQuantityClamp(updatePayload, nextQuantity, existingDocs);
+  await updateDoc(keeper.ref, updatePayload);
   await deleteExtraDocs(existingDocs);
   return { ownerUid: user.uid, skuId, quantity: nextQuantity };
 }
@@ -176,6 +209,10 @@ export async function decrementFromCollection(
   } else if (readGroupTradeFlag(existingDocs)) {
     updatePayload.tradeFlag = deleteField();
   }
+  const clampMeta = applyExplicitTradeQuantityClamp(updatePayload, nextQuantity, existingDocs);
+  if (nextQuantity <= 0 && readGroupTradeQuantity(existingDocs) !== undefined) {
+    updatePayload.tradeQuantity = 0;
+  }
   await updateDoc(keeper.ref, updatePayload);
   await deleteExtraDocs(existingDocs);
   return {
@@ -183,6 +220,7 @@ export async function decrementFromCollection(
     skuId,
     quantity: nextQuantity,
     tradeFlag,
+    tradeQuantityClamped: clampMeta.clamped,
     deleted: false,
     clearedUft,
   };
@@ -230,8 +268,12 @@ export async function setCollectionTradeFlag(
   }
 
   const keeper = existingDocs[0];
+  const explicit = readGroupTradeQuantity(existingDocs);
   const updatePayload: Record<string, unknown> = { updatedAt: serverTimestamp() };
   updatePayload.tradeFlag = nextFlag ?? deleteField();
+  if (nextFlag === "iso" && explicit !== undefined && explicit > 0) {
+    updatePayload.tradeQuantity = 0;
+  }
   await updateDoc(keeper.ref, updatePayload);
   await deleteExtraDocs(existingDocs);
   return { ownerUid: user.uid, skuId, quantity, tradeFlag: nextFlag, deleted: false };

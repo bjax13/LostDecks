@@ -3,7 +3,6 @@ import { deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "fi
 import { buildIsoUftSkuLists } from "../collection/isoUftPost";
 import { db } from "./firebase";
 import { encodeIsoSkuList, encodeUftSkuList } from "./shareListEncoding";
-import { formatShareUpdatedAt } from "./shareUpdatedAtFormat";
 import { updateUserPreferences } from "./userPreferences";
 
 export { formatShareUpdatedAt } from "./shareUpdatedAtFormat";

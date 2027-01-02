@@ -17,7 +17,13 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { isRetiredPinId, resolveSkuId } from "../../../data/collectibles";
 import { MAX_COLLECTION_QUANTITY } from "../../../lib/collectionLimits";
 import { db } from "../../../lib/firebase";
+import { setCollectionTradeQuantityWrite } from "../../../lib/setCollectionTradeQuantity.js";
+import {
+  clampTradeQuantityForWrite,
+  pickExplicitTradeQuantityFromDocs,
+} from "../../../lib/tradeableCount.js";
 import { normalizeTradeFlag } from "../../../lib/tradeFlag.js";
+import { clearMatchesBrowserCache } from "../../Matches/hooks/useTradeMatches.js";
 
 const COLLECTIONS_PATH = "collections";
 
@@ -85,13 +91,43 @@ function readGroupTradeFlag(existingDocs) {
   return flag;
 }
 
+function readGroupTradeQuantity(existingDocs) {
+  const docs = existingDocs.map((existingDoc) => ({
+    id: existingDoc.id,
+    ...existingDoc.data(),
+  }));
+  return pickExplicitTradeQuantityFromDocs(docs);
+}
+
+function applyExplicitTradeQuantityClamp(updatePayload, nextQuantity, existingDocs) {
+  const explicit = readGroupTradeQuantity(existingDocs);
+  if (explicit === undefined) {
+    return { clamped: false, previous: undefined, next: undefined };
+  }
+  const clamped = clampTradeQuantityForWrite(nextQuantity, explicit);
+  updatePayload.tradeQuantity = clamped;
+  return { clamped: clamped < explicit, previous: explicit, next: clamped };
+}
+
 function entryKeepsZeroQuantity(entry) {
   return Boolean(normalizeTradeFlag(entry?.tradeFlag));
 }
 
-async function deleteExtraDocs(existingDocs) {
-  for (let index = 1; index < existingDocs.length; index += 1) {
-    await deleteDoc(existingDocs[index].ref);
+/**
+ * @param {import("firebase/firestore").QueryDocumentSnapshot[]} existingDocs
+ * @param {{ keepId?: string, transaction?: import("firebase/firestore").Transaction }} [options]
+ */
+async function deleteExtraDocs(existingDocs, { keepId, transaction } = {}) {
+  const keeperId = keepId ?? existingDocs[0]?.id;
+  for (const docSnap of existingDocs) {
+    if (!docSnap?.ref || docSnap.id === keeperId) {
+      continue;
+    }
+    if (transaction) {
+      transaction.delete(docSnap.ref);
+    } else {
+      await deleteDoc(docSnap.ref);
+    }
   }
 }
 
@@ -174,8 +210,16 @@ export function useCollectionQuantityMutations() {
           updatePayload.notes = notes.trim();
         }
 
+        const clampMeta = applyExplicitTradeQuantityClamp(
+          updatePayload,
+          nextQuantity,
+          existingDocs,
+        );
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
+        if (clampMeta.clamped || updatePayload.tradeQuantity !== undefined) {
+          clearMatchesBrowserCache(user.uid);
+        }
 
         const payload = {
           ownerUid: user.uid,
@@ -185,6 +229,9 @@ export function useCollectionQuantityMutations() {
         };
         if (updatePayload.notes) {
           payload.notes = updatePayload.notes;
+        }
+        if (updatePayload.tradeQuantity !== undefined) {
+          payload.tradeQuantity = updatePayload.tradeQuantity;
         }
         captureEvent(ITEM_ADDED, {
           skuId,
@@ -245,14 +292,28 @@ export function useCollectionQuantityMutations() {
         } else if (readGroupTradeFlag(existingDocs)) {
           updatePayload.tradeFlag = deleteField();
         }
+        const clampMeta = applyExplicitTradeQuantityClamp(
+          updatePayload,
+          nextQuantity,
+          existingDocs,
+        );
+        if (nextQuantity <= 0 && clampMeta.previous !== undefined) {
+          updatePayload.tradeQuantity = 0;
+        }
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
+        if (clampMeta.clamped || updatePayload.tradeQuantity !== undefined) {
+          clearMatchesBrowserCache(user.uid);
+        }
 
         return {
           ownerUid: user.uid,
           skuId,
           quantity: nextQuantity,
           tradeFlag,
+          tradeQuantity:
+            updatePayload.tradeQuantity === deleteField() ? undefined : updatePayload.tradeQuantity,
+          tradeQuantityClamped: clampMeta.clamped,
           deleted: false,
           clearedUft,
           updatedAt: updatePayload.updatedAt,
@@ -333,20 +394,54 @@ export function useCollectionQuantityMutations() {
         }
 
         const keeper = existingDocs[0];
+        const explicit = readGroupTradeQuantity(existingDocs);
         const updatePayload = {
           updatedAt: serverTimestamp(),
         };
         updatePayload.tradeFlag = nextFlag ?? deleteField();
+        if (nextFlag === "iso" && explicit !== undefined && explicit > 0) {
+          updatePayload.tradeQuantity = 0;
+        }
         await updateDoc(keeper.ref, updatePayload);
         await deleteExtraDocs(existingDocs);
+        if (updatePayload.tradeQuantity !== undefined) {
+          clearMatchesBrowserCache(user.uid);
+        }
+        let nextTradeQuantity = explicit;
+        if (nextFlag === "iso" && explicit !== undefined && explicit > 0) {
+          nextTradeQuantity = 0;
+        }
         return {
           ownerUid: user.uid,
           skuId,
           quantity,
           tradeFlag: nextFlag,
+          tradeQuantity: nextTradeQuantity,
           deleted: false,
           updatedAt: updatePayload.updatedAt,
         };
+      });
+    },
+    [runMutation, user],
+  );
+
+  const setCollectionTradeQuantity = useCallback(
+    async ({ documentId, skuId, tradeQuantity, reset = false }) => {
+      requireAuth(user);
+      if (!documentId || !skuId) {
+        throw new Error("A collection entry id and skuId are required.");
+      }
+
+      return runMutation("set trade quantity", async () => {
+        const result = await setCollectionTradeQuantityWrite(db, {
+          ownerUid: user.uid,
+          documentId,
+          skuId,
+          tradeQuantity,
+          reset,
+        });
+        clearMatchesBrowserCache(user.uid);
+        return result;
       });
     },
     [runMutation, user],
@@ -390,6 +485,7 @@ export function useCollectionQuantityMutations() {
     decrementFromCollection,
     removeFromCollection,
     setCollectionTradeFlag,
+    setCollectionTradeQuantity,
     purgeZeroQuantityEntries,
     status,
     error,

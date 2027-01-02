@@ -10,6 +10,7 @@ export type CollectionEntry = {
   count?: number;
   notes?: string;
   tradeFlag?: TradeFlag | string | null;
+  tradeQuantity?: number;
   updatedAt?: unknown;
 };
 

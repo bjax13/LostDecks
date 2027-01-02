@@ -21,15 +21,27 @@ service cloud.firestore {
     function validTradeFlag(d) {
       return !("tradeFlag" in d) || d.tradeFlag == "iso" || d.tradeFlag == "uft";
     }
+    function validTradeQuantity(d) {
+      return !("tradeQuantity" in d)
+        || (d.tradeQuantity is int
+          && d.tradeQuantity >= 0
+          && d.tradeQuantity <= 999
+          && d.tradeQuantity <= d.quantity);
+    }
+    function validIsoTradeQuantity(d) {
+      return !("tradeFlag" in d && d.tradeFlag == "iso" && "tradeQuantity" in d && d.tradeQuantity > 0);
+    }
     function validCollectionEntry(d) {
-      return d.keys().hasOnly(["ownerUid", "skuId", "quantity", "updatedAt", "notes", "tradeFlag"])
+      return d.keys().hasOnly(["ownerUid", "skuId", "quantity", "updatedAt", "notes", "tradeFlag", "tradeQuantity"])
         && d.keys().hasAll(["ownerUid", "skuId", "quantity", "updatedAt"])
         && d.ownerUid is string
         && validSkuId(d.skuId)
         && validQuantity(d.quantity)
         && d.updatedAt is timestamp
         && validNotes(d)
-        && validTradeFlag(d);
+        && validTradeFlag(d)
+        && validTradeQuantity(d)
+        && validIsoTradeQuantity(d);
     }
 
     // Catalog SKUs use hyphens only (validSkuId); auto-ids and legacy sku-only paths have no underscore.
@@ -52,11 +64,13 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.skuId == resource.data.skuId
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(["quantity", "updatedAt", "notes", "skuId", "ownerUid", "tradeFlag"])
+             .hasOnly(["quantity", "updatedAt", "notes", "skuId", "ownerUid", "tradeFlag", "tradeQuantity"])
         && validQuantity(request.resource.data.quantity)
         && request.resource.data.updatedAt is timestamp
         && validNotes(request.resource.data)
-        && validTradeFlag(request.resource.data);
+        && validTradeFlag(request.resource.data)
+        && validTradeQuantity(request.resource.data)
+        && validIsoTradeQuantity(request.resource.data);
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerUid;
     }
 

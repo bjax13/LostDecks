@@ -10,19 +10,43 @@ const mockDoc = vi.fn((...args) => ({ path: args.join("/") }));
 const mockQuery = vi.fn();
 const mockWhere = vi.fn();
 const mockServerTimestamp = vi.fn(() => ({ _type: "serverTimestamp" }));
+const mockTransactionUpdate = vi.fn();
+const mockTransactionDelete = vi.fn();
+/** @type {Array<{ id: string, ref: { id: string }, data: () => object, exists: () => boolean }>} */
+let transactionDocSnaps = [];
 
-vi.mock("firebase/firestore", () => ({
-  addDoc: (...args) => mockAddDoc(...args),
-  collection: (...args) => mockCollection(...args),
-  deleteDoc: (...args) => mockDeleteDoc(...args),
-  doc: (...args) => mockDoc(...args),
-  getDocs: (...args) => mockGetDocs(...args),
-  query: (...args) => mockQuery(...args),
-  serverTimestamp: () => mockServerTimestamp(),
-  updateDoc: (...args) => mockUpdateDoc(...args),
-  deleteField: () => ({ _type: "deleteField" }),
-  where: (...args) => mockWhere(...args),
-}));
+const mockRunTransaction = vi.fn(async (_db, fn) => {
+  const transaction = {
+    get: async (docRef) => {
+      const snap = transactionDocSnaps.find((row) => row.ref.id === docRef?.id);
+      if (!snap) {
+        return { exists: () => false };
+      }
+      return snap;
+    },
+    update: (...args) => mockTransactionUpdate(...args),
+    delete: (...args) => mockTransactionDelete(...args),
+  };
+  return fn(transaction);
+});
+
+vi.mock("firebase/firestore", async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    addDoc: (...args) => mockAddDoc(...args),
+    collection: (...args) => mockCollection(...args),
+    deleteDoc: (...args) => mockDeleteDoc(...args),
+    doc: (...args) => mockDoc(...args),
+    getDocs: (...args) => mockGetDocs(...args),
+    query: (...args) => mockQuery(...args),
+    runTransaction: (...args) => mockRunTransaction(...args),
+    serverTimestamp: () => mockServerTimestamp(),
+    updateDoc: (...args) => mockUpdateDoc(...args),
+    deleteField: () => ({ _type: "deleteField" }),
+    where: (...args) => mockWhere(...args),
+  };
+});
 
 vi.mock("../../../lib/firebase", () => ({
   db: { type: "mock-firestore" },
@@ -52,13 +76,13 @@ vi.mock("../../../data/collectibles", () => ({
 const { useCollectionQuantityMutations } = await import("./useCollectionQuantityMutations.js");
 
 function makeExistingDocs(docs) {
-  return {
-    docs: docs.map((docSnap) => ({
-      id: docSnap.id,
-      ref: { id: docSnap.id },
-      data: () => docSnap.data,
-    })),
-  };
+  transactionDocSnaps = docs.map((docSnap) => ({
+    id: docSnap.id,
+    ref: { id: docSnap.id },
+    data: () => docSnap.data,
+    exists: () => true,
+  }));
+  return { docs: transactionDocSnaps };
 }
 
 describe("useCollectionQuantityMutations", () => {
@@ -78,6 +102,7 @@ describe("useCollectionQuantityMutations", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    transactionDocSnaps = [];
   });
 
   it("exposes add, decrement, and remove helpers", () => {
@@ -489,6 +514,145 @@ describe("useCollectionQuantityMutations", () => {
 
       expect(mockDeleteDoc).toHaveBeenCalledWith({ id: "iso-zero" });
       expect(payload.deleted).toBe(true);
+    });
+  });
+
+  describe("tradeQuantity writes", () => {
+    it("clamps tradeQuantity when decrementing below the saved count", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([
+          { id: "keeper", data: { quantity: 4, tradeQuantity: 3 } },
+          { id: "extra", data: { quantity: 0, tradeQuantity: 99 } },
+        ]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      let payload;
+      await act(async () => {
+        payload = await result.current.decrementFromCollection({
+          card,
+          finish: "DUN",
+          quantity: 2,
+        });
+      });
+
+      expect(mockUpdateDoc).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ quantity: 2, tradeQuantity: 2 }),
+      );
+      expect(payload.tradeQuantityClamped).toBe(true);
+    });
+
+    it("stores tradeQuantity zero when marking ISO with a positive explicit count", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "keeper", data: { quantity: 2, tradeQuantity: 2 } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+      await act(async () => {
+        await result.current.setCollectionTradeFlag({
+          card,
+          finish: "DUN",
+          tradeFlag: "iso",
+        });
+      });
+      expect(mockUpdateDoc).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeFlag: "iso", tradeQuantity: 0 }),
+      );
+    });
+
+    it("does not write tradeQuantity when marking ISO without an explicit count", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([{ id: "keeper", data: { quantity: 4, tradeFlag: "uft" } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await act(async () => {
+        await result.current.setCollectionTradeFlag({
+          card,
+          finish: "DUN",
+          tradeFlag: "iso",
+        });
+      });
+      const [, payload] = mockUpdateDoc.mock.calls.at(-1);
+      expect(payload.tradeFlag).toBe("iso");
+      expect(payload).not.toHaveProperty("tradeQuantity");
+    });
+
+    it("preserves a user-set tradeQuantity zero when ISO is removed", async () => {
+      mockGetDocs.mockResolvedValueOnce(
+        makeExistingDocs([
+          { id: "keeper", data: { quantity: 4, tradeFlag: "iso", tradeQuantity: 0 } },
+        ]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await act(async () => {
+        await result.current.setCollectionTradeFlag({
+          card,
+          finish: "DUN",
+          tradeFlag: null,
+        });
+      });
+      const [, payload] = mockUpdateDoc.mock.calls.at(-1);
+      expect(payload.tradeFlag).toEqual({ _type: "deleteField" });
+      expect(payload).not.toHaveProperty("tradeQuantity");
+    });
+
+    it("sets and resets tradeQuantity on the keeper document", async () => {
+      mockGetDocs.mockResolvedValue(
+        makeExistingDocs([{ id: "keeper", data: { quantity: 3, tradeFlag: "uft" } }]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await act(async () => {
+        await result.current.setCollectionTradeQuantity({
+          documentId: "keeper",
+          skuId: "LT24-ELS-01-DUN",
+          tradeQuantity: 2,
+        });
+      });
+      expect(mockTransactionUpdate).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeQuantity: 2 }),
+      );
+
+      await act(async () => {
+        await result.current.setCollectionTradeQuantity({
+          documentId: "keeper",
+          skuId: "LT24-ELS-01-DUN",
+          reset: true,
+        });
+      });
+      expect(mockTransactionUpdate).toHaveBeenLastCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeQuantity: { _type: "deleteField" } }),
+      );
+    });
+
+    it("keeps the updated document when setCollectionTradeQuantity targets a non-first duplicate", async () => {
+      mockGetDocs.mockResolvedValue(
+        makeExistingDocs([
+          { id: "keeper", data: { quantity: 2 } },
+          { id: "extra", data: { quantity: 1 } },
+        ]),
+      );
+      const { result } = renderHook(() => useCollectionQuantityMutations());
+
+      await act(async () => {
+        await result.current.setCollectionTradeQuantity({
+          documentId: "extra",
+          skuId: "LT24-ELS-01-DUN",
+          tradeQuantity: 1,
+        });
+      });
+
+      expect(mockTransactionUpdate).toHaveBeenCalledWith(
+        { id: "extra" },
+        expect.objectContaining({ tradeQuantity: 1, quantity: 3 }),
+      );
+      expect(mockTransactionDelete).toHaveBeenCalledWith({ id: "keeper" });
+      expect(mockTransactionDelete).not.toHaveBeenCalledWith({ id: "extra" });
     });
   });
 

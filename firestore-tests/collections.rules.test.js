@@ -9,6 +9,7 @@ const {
 const {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -192,6 +193,108 @@ test("update with an unknown tradeFlag is rejected", async () => {
   await assertFails(
     updateDoc(doc(db, "collections/entry-1"), {
       tradeFlag: "nft",
+      updatedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("owner can set tradeQuantity within owned quantity", async () => {
+  const db = testEnv.authenticatedContext(OWNER).firestore();
+  await assertSucceeds(
+    setDoc(doc(db, "collections/entry-trade-qty"), validEntry({ quantity: 3, tradeQuantity: 2 })),
+  );
+  await assertSucceeds(
+    setDoc(
+      doc(db, "collections/pin-trade-qty"),
+      validEntry({ skuId: "PIN-CF-01", quantity: 1, tradeQuantity: 0 }),
+    ),
+  );
+});
+
+test("tradeQuantity validation rejects invalid values and ISO conflicts", async () => {
+  const db = testEnv.authenticatedContext(OWNER).firestore();
+  await assertFails(setDoc(doc(db, "collections/bad-tq-neg"), validEntry({ tradeQuantity: -1 })));
+  await assertFails(
+    setDoc(doc(db, "collections/bad-tq-float"), validEntry({ tradeQuantity: 1.5 })),
+  );
+  await assertFails(
+    setDoc(doc(db, "collections/bad-tq-string"), validEntry({ tradeQuantity: "2" })),
+  );
+  await assertFails(
+    setDoc(doc(db, "collections/bad-tq-null"), validEntry({ tradeQuantity: null })),
+  );
+  await assertFails(
+    setDoc(doc(db, "collections/bad-tq-high"), validEntry({ tradeQuantity: 1000 })),
+  );
+  await assertFails(
+    setDoc(doc(db, "collections/bad-tq-over"), validEntry({ quantity: 2, tradeQuantity: 3 })),
+  );
+  await assertFails(
+    setDoc(
+      doc(db, "collections/bad-iso-tq"),
+      validEntry({ tradeFlag: "iso", quantity: 1, tradeQuantity: 1 }),
+    ),
+  );
+});
+
+test("lowering quantity without clamping tradeQuantity is rejected", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), "collections/entry-clamp"),
+      validEntry({ quantity: 4, tradeQuantity: 3 }),
+    );
+  });
+
+  const db = testEnv.authenticatedContext(OWNER).firestore();
+  await assertFails(
+    updateDoc(doc(db, "collections/entry-clamp"), {
+      quantity: 2,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+  await assertSucceeds(
+    updateDoc(doc(db, "collections/entry-clamp"), {
+      quantity: 2,
+      tradeQuantity: 2,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("owner can clear tradeQuantity and non-owner updates are rejected", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(
+      doc(context.firestore(), "collections/entry-clear-tq"),
+      validEntry({ quantity: 2, tradeQuantity: 1 }),
+    );
+  });
+
+  const ownerDb = testEnv.authenticatedContext(OWNER).firestore();
+  await assertSucceeds(
+    updateDoc(doc(ownerDb, "collections/entry-clear-tq"), {
+      tradeQuantity: deleteField(),
+      updatedAt: serverTimestamp(),
+    }),
+  );
+
+  const otherDb = testEnv.authenticatedContext(OTHER).firestore();
+  await assertFails(
+    updateDoc(doc(otherDb, "collections/entry-clear-tq"), {
+      tradeQuantity: 1,
+      updatedAt: serverTimestamp(),
+    }),
+  );
+});
+
+test("legacy collection entries without tradeQuantity still update", async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), "collections/legacy-entry"), validEntry({ quantity: 1 }));
+  });
+
+  const db = testEnv.authenticatedContext(OWNER).firestore();
+  await assertSucceeds(
+    updateDoc(doc(db, "collections/legacy-entry"), {
+      quantity: 2,
       updatedAt: serverTimestamp(),
     }),
   );
