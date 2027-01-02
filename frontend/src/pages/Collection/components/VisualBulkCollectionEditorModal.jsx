@@ -65,9 +65,11 @@ const VisualBulkCollectionEditorModalContent = function VisualBulkCollectionEdit
         tradeFlag: group.docs.map((d) => d.tradeFlag).find((flag) => flag) ?? null,
         ...(group.docs.some((d) => Object.hasOwn(d, "tradeQuantity"))
           ? {
-              tradeQuantity: group.docs
-                .filter((d) => Object.hasOwn(d, "tradeQuantity"))
-                .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0]?.tradeQuantity,
+              tradeQuantity: /** @type {{ tradeQuantity?: number } | undefined} */ (
+                group.docs
+                  .filter((d) => Object.hasOwn(d, "tradeQuantity"))
+                  .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0]
+              )?.tradeQuantity,
             }
           : {}),
       });

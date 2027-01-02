@@ -433,6 +433,17 @@ export function useCollectionQuantityMutations() {
   );
 
   const setCollectionTradeQuantity = useCallback(
+    /**
+     * @param {{
+     *   documentId: string,
+     *   skuId: string,
+     *   tradeQuantity?: number,
+     *   reset?: boolean,
+     *   removeIso?: boolean,
+     *   expected?: object,
+     *   analytics?: { source?: string, surface?: string },
+     * }} args
+     */
     async ({
       documentId,
       skuId,

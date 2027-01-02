@@ -136,6 +136,7 @@ function tradeEntryForSku(entries, skuId) {
   };
 }
 
+/** @param {{ card: object, entries: object[], loading?: boolean, ownedBySkuId: object, matchKeep?: object }} props */
 export default function FinishTradeList({ card, entries, loading, ownedBySkuId, matchKeep }) {
   const controlsDisabled = Boolean(loading);
   const { setCollectionTradeFlag, setCollectionTradeQuantity } = useCollectionQuantityMutations();
