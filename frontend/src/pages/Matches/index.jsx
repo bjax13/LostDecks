@@ -59,14 +59,19 @@ function formatSkuLabel(skuId) {
 
 function formatExtras(extras) {
   const count = Number.isFinite(extras) ? Math.max(0, Math.floor(extras)) : 0;
-  return count === 1 ? "1 extra" : `${count} extras`;
+  return count === 1 ? "1 for trade" : `${count} for trade`;
 }
 
 function formatPileQty(side, item) {
   if (side === "they") {
     return formatExtras(item.extras);
   }
-  return `you own ${item.owned}`;
+  const owned = Number.isFinite(item.owned) ? Math.max(0, Math.floor(item.owned)) : 0;
+  const extras = Number.isFinite(item.extras) ? Math.max(0, Math.floor(item.extras)) : 0;
+  if (extras > 0) {
+    return `you own ${owned} · offer ${extras}`;
+  }
+  return `you own ${owned}`;
 }
 
 function pinSlotForSku(skuId) {

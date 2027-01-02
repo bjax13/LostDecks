@@ -11,6 +11,7 @@ import {
   getSkuFinishLabel,
   getSkuVariantLabel,
 } from "../../pages/GettingStarted/gettingStartedCatalog";
+import TradeQuantityStepper from "../TradeQuantityStepper.jsx";
 import "../../pages/GettingStarted/GettingStarted.css";
 
 const COVERAGE_OPTIONS = [
@@ -271,6 +272,10 @@ export default function CollectionReviewEditor({
   footerStart = null,
   footerPrimary = null,
   showFooter = true,
+  quantityView = "owned",
+  matchKeep = null,
+  tradeEntryBySku = null,
+  onPersistTradeQuantity = null,
 }) {
   const reviewTreeLabel = resolveReviewTreeLabel(collectibleType);
 
@@ -334,21 +339,25 @@ export default function CollectionReviewEditor({
                             <span aria-hidden="true" />
                           </button>
                           <span>{groupTitle}</span>
-                          <CoverageControl
-                            label={groupTitle}
-                            value={editor.coverage[group.id]}
-                            onChange={(status) =>
-                              editor.handleReviewGroupCoverage(group, section, status)
-                            }
-                          />
+                          {quantityView === "owned" ? (
+                            <CoverageControl
+                              label={groupTitle}
+                              value={editor.coverage[group.id]}
+                              onChange={(status) =>
+                                editor.handleReviewGroupCoverage(group, section, status)
+                              }
+                            />
+                          ) : null}
                         </div>
                         {groupExpanded ? (
                           <>
-                            <GroupBulkActions
-                              groupLabel={groupTitle}
-                              summary={groupSummary}
-                              onSetAll={(quantity) => editor.setGroupQuantities(group, quantity)}
-                            />
+                            {quantityView === "owned" ? (
+                              <GroupBulkActions
+                                groupLabel={groupTitle}
+                                summary={groupSummary}
+                                onSetAll={(quantity) => editor.setGroupQuantities(group, quantity)}
+                              />
+                            ) : null}
                             {/* biome-ignore lint/a11y/useSemanticElements: SKU list grouping, not a form fieldset */}
                             <div
                               className="getting-started__tree-children getting-started__sku-list"
@@ -378,7 +387,26 @@ export default function CollectionReviewEditor({
                                   group.id,
                                 );
 
-                                return (
+                                const tradeEntry = tradeEntryBySku?.get(
+                                  String(sku.skuId).toUpperCase(),
+                                );
+                                return quantityView === "trade" && onPersistTradeQuantity ? (
+                                  <div key={sku.skuId} className="getting-started__trade-cell">
+                                    <span className="getting-started__trade-cell-label">
+                                      {numberLabel}
+                                      {variantLabel ? ` ${variantLabel}` : ""}
+                                    </span>
+                                    {tradeEntry ? (
+                                      <TradeQuantityStepper
+                                        entry={tradeEntry}
+                                        matchKeep={matchKeep}
+                                        onPersist={onPersistTradeQuantity}
+                                      />
+                                    ) : (
+                                      <span>—</span>
+                                    )}
+                                  </div>
+                                ) : (
                                   <CondensedSkuCell
                                     key={sku.skuId}
                                     shortLabel={numberLabel}

@@ -132,3 +132,29 @@ test("setCollectionTradeQuantityWrite consolidates duplicate quantities onto the
   strictEqual(keeper.quantity, GROUP_TOTAL);
   strictEqual(keeper.tradeQuantity, 3);
 });
+
+test("setCollectionTradeQuantityWrite preserves UFT flag from duplicate when keeper is unflagged", async () => {
+  const db = testEnv.authenticatedContext(OWNER).firestore();
+  await setDoc(doc(db, "collections/qa-keeper"), entry({ quantity: 1 }));
+  await setDoc(
+    doc(db, "collections/qa-dupe"),
+    entry({ quantity: 1, tradeFlag: "uft", tradeQuantity: 1 }),
+  );
+  const setCollectionTradeQuantityWrite = await loadWriteHelper();
+
+  await setCollectionTradeQuantityWrite(db, {
+    ownerUid: OWNER,
+    documentId: "qa-keeper",
+    skuId: SKU,
+    tradeQuantity: 1,
+  });
+
+  const remaining = await getDocs(
+    query(collection(db, "collections"), where("ownerUid", "==", OWNER), where("skuId", "==", SKU)),
+  );
+  strictEqual(remaining.docs.length, 1);
+  const data = remaining.docs[0].data();
+  strictEqual(data.quantity, 2);
+  strictEqual(data.tradeFlag, "uft");
+  strictEqual(data.tradeQuantity, 1);
+});

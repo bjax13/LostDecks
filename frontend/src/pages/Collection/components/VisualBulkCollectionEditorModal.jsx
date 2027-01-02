@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import CollectionReviewEditor from "../../../components/CollectionReviewEditor/CollectionReviewEditor.jsx";
 import { useCollectionReviewEditor } from "../../../components/CollectionReviewEditor/useCollectionReviewEditor.js";
+import { DEFAULT_MATCH_KEEP_BY_LANE } from "../../../lib/userPreferences.js";
+import { useCollectionQuantityMutations } from "../../Collectibles/hooks/useCollectionQuantityMutations.js";
 import {
   buildSessionChangedCollectionRows,
   COLLECTIBLE_TYPE_BOTH,
@@ -10,6 +12,7 @@ import {
   gettingStartedTree,
 } from "../../GettingStarted/gettingStartedCatalog";
 import { applyBulkCollectionUpdate } from "../utils/bulkImport";
+import { groupCollectionEntriesBySku } from "../utils/bulkImport.js";
 
 /** @type {import('react').FC<{
  *   ownerUid: string,
@@ -44,6 +47,42 @@ const VisualBulkCollectionEditorModalContent = function VisualBulkCollectionEdit
   }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
+  const [quantityView, setQuantityView] = useState("owned");
+  const { setCollectionTradeQuantity } = useCollectionQuantityMutations();
+
+  const tradeEntryBySku = useMemo(() => {
+    const grouped = groupCollectionEntriesBySku(entries ?? []);
+    const map = new Map();
+    for (const group of grouped.values()) {
+      const keeper = [...(group.docs ?? [])].sort((a, b) =>
+        String(a.id).localeCompare(String(b.id)),
+      )[0];
+      if (!keeper?.id) continue;
+      map.set(String(group.skuId).toUpperCase(), {
+        id: keeper.id,
+        skuId: group.skuId,
+        quantity: group.quantity,
+        tradeFlag: group.docs.map((d) => d.tradeFlag).find((flag) => flag) ?? null,
+        ...(group.docs.some((d) => Object.hasOwn(d, "tradeQuantity"))
+          ? {
+              tradeQuantity: group.docs
+                .filter((d) => Object.hasOwn(d, "tradeQuantity"))
+                .sort((a, b) => String(a.id).localeCompare(String(b.id)))[0]?.tradeQuantity,
+            }
+          : {}),
+      });
+    }
+    return map;
+  }, [entries]);
+
+  const persistTradeQuantity = useCallback(
+    (args) =>
+      setCollectionTradeQuantity({
+        ...args,
+        analytics: { source: "manual", surface: "visual_editor" },
+      }),
+    [setCollectionTradeQuantity],
+  );
 
   const editor = useCollectionReviewEditor({
     reviewTree,
@@ -97,19 +136,50 @@ const VisualBulkCollectionEditorModalContent = function VisualBulkCollectionEdit
         <header className="collection-bulk-visual-modal__header">
           <div>
             <h2 id="collection-bulk-visual-modal-title">Visual collection editor</h2>
-            <p>Adjust quantities with add/remove controls. Changes apply when you save.</p>
+            <p>
+              Adjust owned quantities or per-item for-trade counts. Owned changes apply when you
+              save; for-trade edits save immediately.
+            </p>
           </div>
           <button type="button" className="collection-bulk-visual-modal__close" onClick={onClose}>
             Close
           </button>
         </header>
         <div className="collection-bulk-visual-modal__body">
+          <div
+            className="collection-bulk-visual-modal__view-toggle"
+            role="tablist"
+            aria-label="Editor view"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={quantityView === "owned"}
+              className={quantityView === "owned" ? "is-active" : ""}
+              onClick={() => setQuantityView("owned")}
+            >
+              Owned
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={quantityView === "trade"}
+              className={quantityView === "trade" ? "is-active" : ""}
+              onClick={() => setQuantityView("trade")}
+            >
+              For trade
+            </button>
+          </div>
           <CollectionReviewEditor
             reviewTree={reviewTree}
             collectibleType={COLLECTIBLE_TYPE_BOTH}
             editor={editor}
             error={error}
             showFooter={false}
+            quantityView={quantityView}
+            matchKeep={DEFAULT_MATCH_KEEP_BY_LANE}
+            tradeEntryBySku={tradeEntryBySku}
+            onPersistTradeQuantity={persistTradeQuantity}
           />
         </div>
         <footer className="collection-bulk-visual-modal__footer">
@@ -129,9 +199,13 @@ const VisualBulkCollectionEditorModalContent = function VisualBulkCollectionEdit
               type="button"
               className="collection-bulk__button collection-bulk-visual-modal__save"
               onClick={handleSave}
-              disabled={saving || !ownerUid}
+              disabled={saving || !ownerUid || quantityView === "trade"}
             >
-              {saving ? "Saving…" : "Save collection"}
+              {saving
+                ? "Saving…"
+                : quantityView === "trade"
+                  ? "Save owned changes"
+                  : "Save collection"}
             </button>
           </div>
         </footer>

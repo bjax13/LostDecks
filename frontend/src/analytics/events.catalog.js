@@ -17,6 +17,9 @@ import {
   SIGNUP_COMPLETED,
   TRADE_FLAG_SET,
   TRADE_LIST_SHARED,
+  TRADE_QUANTITY_CONFLICT,
+  TRADE_QUANTITY_RESET,
+  TRADE_QUANTITY_SET,
 } from "./events.js";
 
 /** Documented product analytics events for PostHog (names must match `events.js`). */
@@ -52,6 +55,29 @@ export const ANALYTICS_EVENT_CATALOG = {
   [TRADE_FLAG_SET]: {
     description: "User set or cleared ISO / UFT on an item",
     properties: { flag: "iso | uft", skuId: "string" },
+  },
+  [TRADE_QUANTITY_SET]: {
+    description: "User saved a for-trade count",
+    properties: {
+      source: "manual | csv | scan",
+      surface: "collection | detail | visual_editor | csv | mobile | scan",
+      lane: "dun | foil | pins | mixed",
+      itemCount: "number",
+      zeroCount: "number",
+      isoConflictsResolved: "number",
+    },
+  },
+  [TRADE_QUANTITY_RESET]: {
+    description: "User reset for-trade count to automatic",
+    properties: { source: "string", surface: "string", itemCount: "number" },
+  },
+  [TRADE_QUANTITY_CONFLICT]: {
+    description: "For-trade write blocked or resolved a conflict",
+    properties: {
+      reason: "iso | concurrent_edit | invalid_csv",
+      source: "string",
+      outcome: "string",
+    },
   },
   [ISO_UFT_COPIED]: {
     description: "ISO/UFT Discord post copied",

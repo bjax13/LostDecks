@@ -4,9 +4,11 @@ import {
   collectionEntryDocId,
   createCollectionTemplateCsv,
   createStoryDeckCollectionCsv,
+  findCsvTradeQuantityIsoConflicts,
   groupCollectionEntriesBySku,
   isPinSkuId,
   parseBulkCollectionCsv,
+  parseTradeQuantityCsvCell,
 } from "./bulkImport.js";
 
 const mockBatchDelete = vi.fn();
@@ -16,6 +18,7 @@ const mockBatchCommit = vi.fn().mockResolvedValue(undefined);
 vi.mock("firebase/firestore", () => ({
   collection: () => ({}),
   doc: (_, id) => ({ id: id ?? "new-doc" }),
+  deleteField: () => ({ _type: "deleteField" }),
   serverTimestamp: () => ({}),
   writeBatch: () => ({
     delete: mockBatchDelete,
@@ -107,6 +110,15 @@ describe("bulkImport (unit)", () => {
       });
     });
 
+    it("maps for-trade quantity header aliases", () => {
+      const csv = "skuId,quantity,for_trade\nLT24-ELS-01-DUN,2,1";
+      expect(parseBulkCollectionCsv(csv)[0]).toMatchObject({
+        skuId: "LT24-ELS-01-DUN",
+        quantity: "2",
+        tradeQuantity: "1",
+      });
+    });
+
     it("returns no rows for non-string input and skips empty headers", () => {
       expect(parseBulkCollectionCsv(null)).toEqual([]);
       const rows = parseBulkCollectionCsv(",quantity\n,3");
@@ -152,7 +164,7 @@ describe("bulkImport (unit)", () => {
   describe("createStoryDeckCollectionCsv", () => {
     it("exports all 0s without pins", () => {
       const csv = createStoryDeckCollectionCsv({ mode: "zeros" });
-      expect(csv.split("\n")[0]).toBe("skuId,quantity,notes");
+      expect(csv.split("\n")[0]).toBe("skuId,quantity,notes,tradeQuantity");
       expect(csv).toContain("LT24-ELS-01-DUN,0,");
       expect(csv).toContain("LT24-ELS-01-FOIL,0,");
       expect(csv).not.toContain("PIN-CF-01");
@@ -174,9 +186,17 @@ describe("bulkImport (unit)", () => {
           { id: "pin", skuId: "PIN-CF-01", quantity: 9 },
         ],
       });
-      expect(csv).toContain("LT24-ELS-01-DUN,3,");
-      expect(csv).toContain("LT24-ELS-01-FOIL,0,");
+      expect(csv).toContain("LT24-ELS-01-DUN,3,,");
+      expect(csv).toContain("LT24-ELS-01-FOIL,0,,");
       expect(csv).not.toContain("PIN-CF-01");
+    });
+
+    it("exports explicit tradeQuantity for current mode", () => {
+      const csv = createStoryDeckCollectionCsv({
+        mode: "current",
+        entries: [{ id: "a", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 0 }],
+      });
+      expect(csv).toContain("LT24-ELS-01-DUN,2,,0");
     });
 
     it("keeps createCollectionTemplateCsv as all-1s Story Deck export", () => {
@@ -484,6 +504,93 @@ describe("bulkImport (unit)", () => {
       expect(result.created).toBe(1);
     });
 
+    it("stores tradeQuantity from CSV when valid", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "3", tradeQuantity: "2" }],
+        existingEntries: [],
+      });
+      expect(result.created).toBe(1);
+      expect(mockBatchSet).toHaveBeenCalledWith(
+        { id: "u1_LT24-ELS-01-DUN" },
+        expect.objectContaining({ tradeQuantity: 2, quantity: 3 }),
+        { merge: true },
+      );
+    });
+
+    it("resets tradeQuantity when CSV uses auto", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "2", tradeQuantity: "auto" }],
+        existingEntries: [
+          { id: "keeper", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 1 },
+        ],
+      });
+      expect(result.updated).toBe(1);
+      expect(mockBatchSet).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeQuantity: { _type: "deleteField" } }),
+        { merge: true },
+      );
+    });
+
+    it("skips conflicting rows without writes when resolve mode is skip", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ skuId: "LT24-ELS-01-DUN", quantity: "3", tradeQuantity: "2" }],
+        existingEntries: [
+          { id: "keeper", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeFlag: "iso" },
+        ],
+        resolveIsoTradeQuantityConflicts: "skip",
+      });
+      expect(result.updated).toBe(0);
+      expect(mockBatchCommit).not.toHaveBeenCalled();
+    });
+
+    it("preserves UFT flag from duplicate docs on import", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ skuId: "LT24-ELS-01-DUN", quantity: "2", tradeQuantity: "1" }],
+        existingEntries: [
+          { id: "keeper", skuId: "LT24-ELS-01-DUN", quantity: 1 },
+          { id: "dupe", skuId: "LT24-ELS-01-DUN", quantity: 1, tradeFlag: "uft", tradeQuantity: 1 },
+        ],
+      });
+      expect(result.updated).toBe(1);
+      expect(mockBatchSet).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.objectContaining({ tradeFlag: "uft", tradeQuantity: 1 }),
+        { merge: true },
+      );
+    });
+
+    it("removes ISO when importing positive tradeQuantity and resolve mode is remove", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ skuId: "LT24-ELS-01-DUN", quantity: "2", tradeQuantity: "1" }],
+        existingEntries: [
+          { id: "keeper", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeFlag: "iso" },
+        ],
+        resolveIsoTradeQuantityConflicts: "remove",
+      });
+      expect(result.updated).toBe(1);
+      expect(mockBatchSet).toHaveBeenCalledWith(
+        { id: "keeper" },
+        expect.not.objectContaining({ tradeFlag: "iso" }),
+        { merge: true },
+      );
+    });
+
+    it("rejects tradeQuantity greater than owned quantity", async () => {
+      const result = await applyBulkCollectionUpdate({
+        ownerUid: "u1",
+        rows: [{ __lineNumber: 2, skuId: "LT24-ELS-01-DUN", quantity: "2", tradeQuantity: "5" }],
+        existingEntries: [],
+      });
+      expect(result.issues[0]?.message).toMatch(/greater than owned quantity/);
+      expect(mockBatchCommit).not.toHaveBeenCalled();
+    });
+
     it("truncates notes longer than 500 characters", async () => {
       const longNotes = "n".repeat(520);
       const result = await applyBulkCollectionUpdate({
@@ -498,6 +605,27 @@ describe("bulkImport (unit)", () => {
         expect.objectContaining({ notes: "n".repeat(500) }),
         { merge: true },
       );
+    });
+  });
+
+  describe("parseTradeQuantityCsvCell", () => {
+    it("parses auto reset and invalid values", () => {
+      expect(parseTradeQuantityCsvCell("", 1)).toEqual({ kind: "unchanged" });
+      expect(parseTradeQuantityCsvCell(null, 1)).toEqual({ kind: "unchanged" });
+      expect(parseTradeQuantityCsvCell("auto", 1)).toEqual({ kind: "auto" });
+      expect(parseTradeQuantityCsvCell("3", 1)).toEqual({ kind: "set", value: 3 });
+      expect(parseTradeQuantityCsvCell("1000", 1).kind).toBe("invalid");
+      expect(parseTradeQuantityCsvCell("nope", 1).kind).toBe("invalid");
+    });
+  });
+
+  describe("findCsvTradeQuantityIsoConflicts", () => {
+    it("detects ISO rows targeted for positive trade import", () => {
+      const conflicts = findCsvTradeQuantityIsoConflicts(
+        [{ skuId: "LT24-ELS-01-DUN", quantity: "2", tradeQuantity: "1", __lineNumber: 2 }],
+        [{ id: "a", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeFlag: "iso" }],
+      );
+      expect(conflicts).toHaveLength(1);
     });
   });
 });

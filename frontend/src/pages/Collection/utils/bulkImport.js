@@ -1,4 +1,4 @@
-import { collection, doc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { collection, deleteField, doc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { datasetSkus, getSkuRecord, isRetiredPinId, toSkuId } from "../../../data/collectibles";
 import {
   MAX_COLLECTION_NOTES_LENGTH,
@@ -6,11 +6,11 @@ import {
 } from "../../../lib/collectionLimits";
 import { db } from "../../../lib/firebase";
 import {
-  clampTradeQuantityForWrite,
   hasStoredTradeQuantity,
   pickExplicitTradeQuantityFromDocs,
   resolveExplicitTradeQuantity,
 } from "../../../lib/tradeableCount.js";
+import { normalizeTradeFlag, TRADE_FLAG_ISO, TRADE_FLAG_UFT } from "../../../lib/tradeFlag.js";
 import {
   collectionEntryDocId,
   ownedQuantityFromEntry,
@@ -23,7 +23,7 @@ export {
   resolveCollectionEntrySkuId,
 } from "./collectionEntrySku.js";
 
-const csvHeaders = ["skuId", "quantity", "notes"];
+const csvHeaders = ["skuId", "quantity", "notes", "tradeQuantity"];
 
 export function isPinSkuId(skuId) {
   if (!skuId) {
@@ -128,7 +128,16 @@ export function createStoryDeckCollectionCsv({ mode, entries = [] } = {}) {
     } else if (mode === "current") {
       quantity = ownedBySku.get(skuId)?.quantity ?? 0;
     }
-    return [sku.skuId, String(quantity), ""];
+    let tradeCell = "";
+    if (mode === "current") {
+      const group = ownedBySku?.get(skuId);
+      const docs = group?.docs ?? [];
+      const explicit = pickExplicitTradeQuantityFromDocs(docs);
+      if (explicit !== undefined) {
+        tradeCell = String(explicit);
+      }
+    }
+    return [sku.skuId, String(quantity), "", tradeCell];
   });
 
   const csvLines = [csvHeaders, ...rows].map((row) => row.map(escapeCsvValue).join(","));
@@ -157,6 +166,10 @@ const headerAliases = {
   total: "quantity",
   notes: "notes",
   note: "notes",
+  tradequantity: "tradeQuantity",
+  trade_quantity: "tradeQuantity",
+  tradeqty: "tradeQuantity",
+  fortrade: "tradeQuantity",
 };
 
 function normalizeHeader(header) {
@@ -285,11 +298,77 @@ function toUniqueKey(skuId) {
   return skuId ? `sku:${skuId}` : null;
 }
 
+function readDocsTradeFlag(docs) {
+  let flag = null;
+  for (const docRow of docs ?? []) {
+    const next = normalizeTradeFlag(docRow.tradeFlag);
+    if (next === TRADE_FLAG_ISO) return TRADE_FLAG_ISO;
+    if (next) flag = next;
+  }
+  return flag;
+}
+
+function readDocsNotes(docs) {
+  for (const docRow of docs ?? []) {
+    if (typeof docRow.notes === "string" && docRow.notes.trim().length > 0) {
+      return docRow.notes.trim();
+    }
+  }
+  return undefined;
+}
+
+/**
+ * @returns {{ kind: "unchanged" } | { kind: "auto" } | { kind: "set", value: number } | { kind: "invalid", message: string }}
+ */
+export function parseTradeQuantityCsvCell(raw, line) {
+  if (raw === undefined || raw === null) {
+    return { kind: "unchanged" };
+  }
+  const trimmed = String(raw).trim();
+  if (trimmed.length === 0) {
+    return { kind: "unchanged" };
+  }
+  if (/^auto$/i.test(trimmed)) {
+    return { kind: "auto" };
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed !== Math.floor(parsed)) {
+    return { kind: "invalid", message: `Invalid for-trade value "${trimmed}" on line ${line}.` };
+  }
+  if (parsed < 0 || parsed > 999) {
+    return {
+      kind: "invalid",
+      message: `For-trade value must be between 0 and 999 on line ${line}.`,
+    };
+  }
+  return { kind: "set", value: parsed };
+}
+
+export function findCsvTradeQuantityIsoConflicts(rows, existingEntries) {
+  const existingBySku = groupCollectionEntriesBySku(existingEntries);
+  const conflicts = [];
+  for (const row of rows ?? []) {
+    const rawSku = row.skuId ?? row.skuid ?? null;
+    const skuId = rawSku ? String(rawSku).trim().toUpperCase() : null;
+    if (!skuId) continue;
+    const parsed = parseTradeQuantityCsvCell(row.tradeQuantity, row.__lineNumber ?? "?");
+    if (parsed.kind !== "set" || parsed.value <= 0) {
+      continue;
+    }
+    const group = existingBySku.get(skuId);
+    if (readDocsTradeFlag(group?.docs) === TRADE_FLAG_ISO) {
+      conflicts.push({ line: row.__lineNumber ?? "?", skuId });
+    }
+  }
+  return conflicts;
+}
+
 export async function applyBulkCollectionUpdate({
   ownerUid,
   rows,
   existingEntries,
   allowPins = false,
+  resolveIsoTradeQuantityConflicts = "remove",
 }) {
   if (!ownerUid) {
     throw new Error("You need to be signed in to update your collection.");
@@ -362,6 +441,19 @@ export async function applyBulkCollectionUpdate({
 
     const existingGroup = existingBySku.get(skuId);
     const existingDocs = existingGroup?.docs ?? [];
+    const tradeQtyCell = parseTradeQuantityCsvCell(row.tradeQuantity, line);
+    if (tradeQtyCell.kind === "invalid") {
+      issues.push({ line, message: tradeQtyCell.message });
+      return;
+    }
+
+    const isoConflict =
+      tradeQtyCell.kind === "set" &&
+      tradeQtyCell.value > 0 &&
+      readDocsTradeFlag(existingDocs) === TRADE_FLAG_ISO;
+    if (isoConflict && resolveIsoTradeQuantityConflicts === "skip") {
+      return;
+    }
 
     const explicitBeforeWrite = pickExplicitTradeQuantityFromDocs(existingDocs);
 
@@ -423,11 +515,45 @@ export async function applyBulkCollectionUpdate({
       quantity: normalizedQuantity,
       updatedAt: serverTimestamp(),
     };
+    const mergedNotes = readDocsNotes(existingDocs);
     if (typeof row.notes === "string" && row.notes.trim().length > 0) {
       payload.notes = row.notes.trim().slice(0, MAX_COLLECTION_NOTES_LENGTH);
+    } else if (mergedNotes) {
+      payload.notes = mergedNotes.slice(0, MAX_COLLECTION_NOTES_LENGTH);
     }
-    if (explicitBeforeWrite !== undefined) {
+
+    const mergedFlag = readDocsTradeFlag(existingDocs);
+    if (tradeQtyCell.kind === "auto") {
+      payload.tradeQuantity = deleteField();
+    } else if (tradeQtyCell.kind === "set") {
+      if (tradeQtyCell.value > normalizedQuantity) {
+        issues.push({
+          line,
+          message: `For-trade value ${tradeQtyCell.value} is greater than owned quantity ${normalizedQuantity}.`,
+        });
+        return;
+      }
+      payload.tradeQuantity = tradeQtyCell.value;
+    } else if (explicitBeforeWrite !== undefined) {
       payload.tradeQuantity = resolveExplicitTradeQuantity(explicitBeforeWrite, normalizedQuantity);
+    }
+
+    let resolvedFlag = mergedFlag;
+    if (tradeQtyCell.kind === "set" && tradeQtyCell.value > 0) {
+      if (isoConflict && resolveIsoTradeQuantityConflicts === "remove") {
+        resolvedFlag = mergedFlag === TRADE_FLAG_UFT ? TRADE_FLAG_UFT : null;
+      } else if (resolvedFlag === TRADE_FLAG_ISO) {
+        resolvedFlag = null;
+      } else if (resolvedFlag === TRADE_FLAG_UFT) {
+        resolvedFlag = TRADE_FLAG_UFT;
+      } else {
+        resolvedFlag = null;
+      }
+    }
+    if (resolvedFlag) {
+      payload.tradeFlag = resolvedFlag;
+    } else if (mergedFlag && tradeQtyCell.kind === "set" && tradeQtyCell.value > 0) {
+      payload.tradeFlag = deleteField();
     }
 
     operations.push({ type: "set", ref: docRef, data: payload, merge: true });

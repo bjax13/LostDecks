@@ -21,9 +21,10 @@ vi.mock("../../Collectibles/components/AddToCollectionButton", () => ({
 }));
 
 const setCollectionTradeFlag = vi.fn(() => new Promise(() => {}));
+const setCollectionTradeQuantity = vi.fn(() => Promise.resolve());
 
 vi.mock("../../Collectibles/hooks/useCollectionQuantityMutations", () => ({
-  useCollectionQuantityMutations: () => ({ setCollectionTradeFlag }),
+  useCollectionQuantityMutations: () => ({ setCollectionTradeFlag, setCollectionTradeQuantity }),
 }));
 
 const CARD = {
@@ -36,7 +37,7 @@ describe("FinishTradeList", () => {
   it("shows em dash qty and disables collection controls while loading", () => {
     render(<FinishTradeList card={CARD} entries={[]} loading ownedBySkuId={{}} />);
 
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByTestId("add-to-collection")).toHaveAttribute(
       "data-interaction-disabled",
       "true",
@@ -74,5 +75,40 @@ describe("FinishTradeList – TradeStatusSwitch draft", () => {
     expect(screen.getByRole("radio", { name: "None" })).toBeChecked();
     expect(uft).not.toBeChecked();
     expect(uft).toBeDisabled();
+  });
+
+  it("shows trade quantity stepper for owned finishes", async () => {
+    const user = userEvent.setup();
+    render(
+      <FinishTradeList
+        card={CARD}
+        entries={[{ id: "doc-1", skuId: "LT24-ELS-01-DUN", quantity: 2, tradeFlag: null }]}
+        loading={false}
+        ownedBySkuId={{}}
+      />,
+    );
+    expect(screen.getByRole("spinbutton", { name: /for-trade count/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /increase for-trade count/i }));
+    expect(setCollectionTradeQuantity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tradeQuantity: 2,
+        analytics: { source: "manual", surface: "detail" },
+      }),
+    );
+  });
+
+  it("surfaces save errors from trade status changes", async () => {
+    const user = userEvent.setup();
+    setCollectionTradeFlag.mockRejectedValueOnce(new Error("nope"));
+    render(
+      <FinishTradeList
+        card={CARD}
+        entries={[{ skuId: "LT24-ELS-01-DUN", quantity: 1, tradeFlag: null }]}
+        loading={false}
+        ownedBySkuId={{}}
+      />,
+    );
+    await user.click(screen.getByRole("radio", { name: "ISO" }));
+    expect(await screen.findByText(/couldn't save/i)).toBeInTheDocument();
   });
 });

@@ -327,10 +327,10 @@ describe("MatchesPage", () => {
     expect(screen.getByText("Jezrien (DUN)")).toBeInTheDocument();
     expect(screen.getByText(MATCHES_KEEP_TIP)).toBeInTheDocument();
     expect(screen.queryByText(/2\+/)).not.toBeInTheDocument();
-    expect(screen.getAllByText("1 extra").length).toBe(2);
+    expect(screen.getAllByText("1 for trade").length).toBe(2);
     expect(screen.getByText("Elsecaller #01 (DUN)")).toBeInTheDocument();
-    expect(screen.getByText("you own 3")).toBeInTheDocument();
-    expect(screen.getAllByText("you own 2").length).toBe(2);
+    expect(screen.getByText("you own 3 · offer 2")).toBeInTheDocument();
+    expect(screen.getAllByText("you own 2 · offer 1").length).toBe(2);
     expect(screen.queryByText(/owned \d/)).not.toBeInTheDocument();
     expect(screen.getByText("The Chasmfriends get a Pet! #01 (DUN)")).toBeInTheDocument();
     expect(screen.getByText("Howlerina")).toBeInTheDocument();

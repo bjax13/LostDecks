@@ -11,15 +11,22 @@ import {
   where,
 } from "firebase/firestore";
 import { useCallback, useState } from "react";
-import { ITEM_ADDED } from "../../../analytics/events.js";
+import {
+  ITEM_ADDED,
+  TRADE_QUANTITY_CONFLICT,
+  TRADE_QUANTITY_RESET,
+  TRADE_QUANTITY_SET,
+} from "../../../analytics/events.js";
 import { captureEvent } from "../../../analytics/posthog.js";
 import { useAuth } from "../../../contexts/AuthContext";
 import { isRetiredPinId, resolveSkuId } from "../../../data/collectibles";
+import { CollectionEntryChangedError } from "../../../lib/collectionEntryChangedError.js";
 import { MAX_COLLECTION_QUANTITY } from "../../../lib/collectionLimits";
 import { db } from "../../../lib/firebase";
 import { setCollectionTradeQuantityWrite } from "../../../lib/setCollectionTradeQuantity.js";
 import {
   clampTradeQuantityForWrite,
+  laneForSkuId,
   pickExplicitTradeQuantityFromDocs,
 } from "../../../lib/tradeableCount.js";
 import { normalizeTradeFlag } from "../../../lib/tradeFlag.js";
@@ -426,22 +433,60 @@ export function useCollectionQuantityMutations() {
   );
 
   const setCollectionTradeQuantity = useCallback(
-    async ({ documentId, skuId, tradeQuantity, reset = false }) => {
+    async ({
+      documentId,
+      skuId,
+      tradeQuantity,
+      reset = false,
+      removeIso = false,
+      expected,
+      analytics = {},
+    }) => {
       requireAuth(user);
       if (!documentId || !skuId) {
         throw new Error("A collection entry id and skuId are required.");
       }
 
       return runMutation("set trade quantity", async () => {
-        const result = await setCollectionTradeQuantityWrite(db, {
-          ownerUid: user.uid,
-          documentId,
-          skuId,
-          tradeQuantity,
-          reset,
-        });
-        clearMatchesBrowserCache(user.uid);
-        return result;
+        try {
+          const result = await setCollectionTradeQuantityWrite(db, {
+            ownerUid: user.uid,
+            documentId,
+            skuId,
+            tradeQuantity,
+            reset,
+            removeIso,
+            expected,
+          });
+          clearMatchesBrowserCache(user.uid);
+          const lane = laneForSkuId(skuId) ?? "mixed";
+          if (reset) {
+            captureEvent(TRADE_QUANTITY_RESET, {
+              source: analytics.source ?? "manual",
+              surface: analytics.surface ?? "collection",
+              itemCount: 1,
+            });
+          } else {
+            captureEvent(TRADE_QUANTITY_SET, {
+              source: analytics.source ?? "manual",
+              surface: analytics.surface ?? "collection",
+              lane,
+              itemCount: 1,
+              zeroCount: tradeQuantity === 0 ? 1 : 0,
+              isoConflictsResolved: removeIso ? 1 : 0,
+            });
+          }
+          return result;
+        } catch (error) {
+          if (error instanceof CollectionEntryChangedError || error?.code === "concurrent-edit") {
+            captureEvent(TRADE_QUANTITY_CONFLICT, {
+              reason: "concurrent_edit",
+              source: analytics.source ?? "manual",
+              outcome: "blocked",
+            });
+          }
+          throw error;
+        }
       });
     },
     [runMutation, user],

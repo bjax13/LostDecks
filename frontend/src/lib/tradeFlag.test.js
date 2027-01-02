@@ -49,6 +49,36 @@ describe("trade flag helpers", () => {
     expect(entryMatchesTradeStatus("iso", "other")).toBe(true);
   });
 
+  it("matches uft filter from explicit trade counts and excludes iso", () => {
+    const keep = { dun: 1, foil: 1, pins: 1 };
+    expect(
+      entryMatchesTradeStatus({ skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 1 }, "uft", {
+        matchKeep: keep,
+      }),
+    ).toBe(true);
+    expect(
+      entryMatchesTradeStatus(
+        { skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 0, tradeFlag: "uft" },
+        "uft",
+        { matchKeep: keep },
+      ),
+    ).toBe(false);
+    expect(
+      entryMatchesTradeStatus(
+        { skuId: "LT24-ELS-01-DUN", quantity: 2, tradeFlag: "iso", tradeQuantity: 0 },
+        "uft",
+        { matchKeep: keep },
+      ),
+    ).toBe(false);
+    expect(
+      entryMatchesTradeStatus(
+        { skuId: "LT24-ELS-01-DUN", quantity: 2, tradeQuantity: 0 },
+        "flagged",
+        { matchKeep: keep },
+      ),
+    ).toBe(true);
+  });
+
   it("builds flag maps and keeps flagged zero quantities", () => {
     expect(buildTradeFlagBySkuId(null)).toEqual({});
     expect(

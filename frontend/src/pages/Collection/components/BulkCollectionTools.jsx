@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { BULK_IMPORT_APPLIED, ISO_UFT_COPIED } from "../../../analytics/events.js";
+import {
+  BULK_IMPORT_APPLIED,
+  ISO_UFT_COPIED,
+  TRADE_QUANTITY_CONFLICT,
+  TRADE_QUANTITY_SET,
+} from "../../../analytics/events.js";
 import { captureEvent } from "../../../analytics/posthog.js";
 import { useAuth } from "../../../contexts/AuthContext.jsx";
 import { useTradeShare } from "../../../hooks/useTradeShare.js";
@@ -10,9 +15,11 @@ import {
 import {
   applyBulkCollectionUpdate,
   createStoryDeckCollectionCsv,
+  findCsvTradeQuantityIsoConflicts,
   parseBulkCollectionCsv,
 } from "../utils/bulkImport";
 import AiPhotoImportPanel from "./AiPhotoImportPanel.jsx";
+import CsvTradeQuantityIsoPrompt from "./CsvTradeQuantityIsoPrompt.jsx";
 import IsoUftPostModal from "./IsoUftPostModal.jsx";
 import VisualBulkCollectionEditorModal from "./VisualBulkCollectionEditorModal.jsx";
 
@@ -133,6 +140,7 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
   const [isVisualEditorOpen, setIsVisualEditorOpen] = useState(false);
   const [visualEditorSession, setVisualEditorSession] = useState(0);
   const [visualReport, setVisualReport] = useState(null);
+  const [csvIsoPrompt, setCsvIsoPrompt] = useState(null);
 
   const handleDownloadCsv = (mode, filename) => {
     if (!ownerUid || processing) {
@@ -146,13 +154,48 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
     downloadCsv(filename, csv);
   };
 
+  const applyCsvRows = async (rows, resolveIsoTradeQuantityConflicts) => {
+    const result = await applyBulkCollectionUpdate({
+      ownerUid,
+      rows,
+      existingEntries,
+      resolveIsoTradeQuantityConflicts,
+    });
+    const isoResolved =
+      resolveIsoTradeQuantityConflicts === "remove"
+        ? findCsvTradeQuantityIsoConflicts(rows, existingEntries).length
+        : 0;
+    if (isoResolved > 0) {
+      captureEvent(TRADE_QUANTITY_CONFLICT, {
+        reason: "iso",
+        source: "csv",
+        outcome: "resolved",
+      });
+    }
+    captureEvent(TRADE_QUANTITY_SET, {
+      source: "csv",
+      surface: "csv",
+      lane: "mixed",
+      itemCount: rows.length,
+      zeroCount: 0,
+      isoConflictsResolved: isoResolved,
+    });
+    captureEvent(BULK_IMPORT_APPLIED, {
+      created: result.created ?? 0,
+      updated: result.updated ?? 0,
+      deleted: result.deleted ?? 0,
+    });
+    setReport(result);
+    setIssues(result.issues ?? []);
+    return result;
+  };
+
   const handleFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (!file || !ownerUid) {
       return;
     }
 
-    setProcessing(true);
     setReport(null);
     setVisualReport(null);
     setIssues([]);
@@ -168,19 +211,14 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
         return;
       }
 
-      const result = await applyBulkCollectionUpdate({
-        ownerUid,
-        rows,
-        existingEntries,
-      });
+      const conflicts = findCsvTradeQuantityIsoConflicts(rows, existingEntries);
+      if (conflicts.length > 0) {
+        setCsvIsoPrompt({ rows, conflictCount: conflicts.length });
+        return;
+      }
 
-      captureEvent(BULK_IMPORT_APPLIED, {
-        created: result.created ?? 0,
-        updated: result.updated ?? 0,
-        deleted: result.deleted ?? 0,
-      });
-      setReport(result);
-      setIssues(result.issues ?? []);
+      setProcessing(true);
+      await applyCsvRows(rows, "remove");
     } catch (err) {
       console.error("Bulk collection upload failed", err);
       setError(err.message ?? "Failed to process the uploaded file.");
@@ -189,6 +227,27 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
       if (event.target) {
         event.target.value = "";
       }
+    }
+  };
+
+  const closeCsvIsoPrompt = () => {
+    setCsvIsoPrompt(null);
+    setProcessing(false);
+  };
+
+  const runCsvWithIsoResolution = async (resolveIsoTradeQuantityConflicts) => {
+    if (!csvIsoPrompt?.rows) {
+      return;
+    }
+    setProcessing(true);
+    setError(null);
+    try {
+      await applyCsvRows(csvIsoPrompt.rows, resolveIsoTradeQuantityConflicts);
+    } catch (err) {
+      console.error("Bulk collection upload failed", err);
+      setError(err.message ?? "Failed to process the uploaded file.");
+    } finally {
+      closeCsvIsoPrompt();
     }
   };
 
@@ -254,8 +313,12 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
         <h2>Bulk update your collection</h2>
         <p>
           Sync your Stormlight Lost Tales / Story Deck card collection with a CSV. Pins are not
-          included and will not be changed by import. Quantity in the CSV is the new total for each
-          SKU (not an increment). Use 0 to remove that card SKU from your Story Deck collection.
+          included and will not be changed by import. Each row must include a quantity (the new
+          total for that SKU, not an increment). Use 0 to remove that card SKU from your Story Deck
+          collection. Optional column <code>tradeQuantity</code> (aliases: trade_quantity, for
+          trade) sets for-trade counts: blank leaves the current setting, <code>0</code> means not
+          for trade, <code>auto</code> resets to automatic, and a positive integer sets an exact
+          offer (cannot exceed owned quantity).
         </p>
         <p>
           Downloads: empty template (all 0s), full-set template (all 1s), or Story Deck quantities
@@ -382,6 +445,13 @@ export default function BulkCollectionTools({ ownerUid, entries, disabled }) {
         onEnablePublicShare={handleEnablePublicShare}
         onRevokePublicShare={handleRevokePublicShare}
         onRefreshPublicShare={handleRefreshPublicShare}
+      />
+      <CsvTradeQuantityIsoPrompt
+        open={Boolean(csvIsoPrompt)}
+        conflictCount={csvIsoPrompt?.conflictCount ?? 0}
+        onCancel={closeCsvIsoPrompt}
+        onSkip={() => runCsvWithIsoResolution("skip")}
+        onRemoveIso={() => runCsvWithIsoResolution("remove")}
       />
       <VisualBulkCollectionEditorModal
         isOpen={isVisualEditorOpen}

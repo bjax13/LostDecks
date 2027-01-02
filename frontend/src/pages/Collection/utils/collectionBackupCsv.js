@@ -1,5 +1,7 @@
 import { getSkuRecord } from "../../../data/collectibles";
+import { pickExplicitTradeQuantityFromDocs } from "../../../lib/tradeableCount.js";
 import { normalizeQuantity, resolveTimestamp } from "../collectionPresentation.jsx";
+import { groupCollectionEntriesBySku } from "./bulkImport.js";
 
 export const COLLECTION_BACKUP_HEADERS = [
   "type",
@@ -8,6 +10,7 @@ export const COLLECTION_BACKUP_HEADERS = [
   "name",
   "finish",
   "quantity",
+  "tradeQuantity",
   "notes",
   "lastUpdated",
 ];
@@ -71,6 +74,7 @@ function storedNotes(entry) {
 
 function groupOwnedSkus(entries) {
   const grouped = new Map();
+  const bySku = groupCollectionEntriesBySku(entries);
 
   for (const entry of entries ?? []) {
     const rawSkuId = typeof entry?.skuId === "string" ? entry.skuId.trim() : "";
@@ -122,7 +126,12 @@ function groupOwnedSkus(entries) {
     }
   }
 
-  return [...grouped.values()].filter((row) => row.quantity >= 1);
+  return [...grouped.values()]
+    .filter((row) => row.quantity >= 1)
+    .map((row) => ({
+      ...row,
+      tradeQuantity: pickExplicitTradeQuantityFromDocs(bySku.get(row.lookupSkuId)?.docs ?? []),
+    }));
 }
 
 function backupRowFromGroup(group) {
@@ -137,6 +146,7 @@ function backupRowFromGroup(group) {
     name: card?.displayName ?? "",
     finish,
     quantity: String(group.quantity),
+    tradeQuantity: group.tradeQuantity === undefined ? "" : String(group.tradeQuantity),
     notes: group.notes ?? "",
     lastUpdated: group.updatedAt ? group.updatedAt.toISOString() : "",
   };

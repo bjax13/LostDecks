@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import InfoBubble from "../../../components/InfoBubble.jsx";
+import TradeQuantityStepper from "../../../components/TradeQuantityStepper.jsx";
 import { resolveSkuId } from "../../../data/collectibles";
+import { pickExplicitTradeQuantityFromDocs } from "../../../lib/tradeableCount.js";
 import {
   normalizeTradeFlag,
   TRADE_STATUS_HELP,
   TRADE_STATUS_SAVE_ERROR,
   TRADE_STATUS_UFT_HINT,
 } from "../../../lib/tradeFlag.js";
+import { DEFAULT_MATCH_KEEP_BY_LANE } from "../../../lib/userPreferences.js";
 import AddToCollectionButton, {
   formatFinishLabel,
 } from "../../Collectibles/components/AddToCollectionButton";
@@ -117,9 +120,26 @@ function flagForSku(entries, skuId) {
   return "none";
 }
 
-export default function FinishTradeList({ card, entries, loading, ownedBySkuId }) {
+function tradeEntryForSku(entries, skuId) {
+  const skuEntries = entries.filter((entry) => entry?.skuId === skuId);
+  const quantity = quantityForSku(entries, skuId);
+  const flag = flagForSku(entries, skuId);
+  const keeper =
+    [...skuEntries].sort((a, b) => String(a.id).localeCompare(String(b.id)))[0] ?? skuEntries[0];
+  const explicit = pickExplicitTradeQuantityFromDocs(skuEntries);
+  return {
+    id: keeper?.id,
+    skuId,
+    quantity,
+    tradeFlag: flag === "none" ? null : flag,
+    ...(explicit !== undefined ? { tradeQuantity: explicit } : {}),
+  };
+}
+
+export default function FinishTradeList({ card, entries, loading, ownedBySkuId, matchKeep }) {
   const controlsDisabled = Boolean(loading);
-  const { setCollectionTradeFlag } = useCollectionQuantityMutations();
+  const { setCollectionTradeFlag, setCollectionTradeQuantity } = useCollectionQuantityMutations();
+  const keepPrefs = matchKeep ?? DEFAULT_MATCH_KEEP_BY_LANE;
   const pin = isPinCollectible(card);
   const rows = pin
     ? [
@@ -170,6 +190,20 @@ export default function FinishTradeList({ card, entries, loading, ownedBySkuId }
                   })
                 }
               />
+              {row.skuId ? (
+                <TradeQuantityStepper
+                  entry={tradeEntryForSku(entries, row.skuId)}
+                  matchKeep={keepPrefs}
+                  disabled={controlsDisabled}
+                  skuLabel={row.label}
+                  onPersist={(args) =>
+                    setCollectionTradeQuantity({
+                      ...args,
+                      analytics: { source: "manual", surface: "detail" },
+                    })
+                  }
+                />
+              ) : null}
             </div>
           </div>
         );

@@ -262,7 +262,12 @@ export function buildExplicitTradeQuantityBySku(entries, resolveSkuId) {
       docsBySku.set(key, []);
     }
     const docRow = {
-      id: typeof entry?.id === "string" ? entry.id : "",
+      id:
+        typeof entry?.id === "string" && entry.id.trim().length > 0
+          ? entry.id
+          : typeof entry?.__docIndex === "number"
+            ? `__noid-${entry.__docIndex}`
+            : "",
     };
     if (hasStoredTradeQuantity(entry)) {
       const wrapped = /** @type {{ tradeQuantity?: number, data?: { tradeQuantity?: number } }} */ (

@@ -86,11 +86,15 @@ describe("CollectionBackupDownload", () => {
 
     expect(blobs).toHaveLength(1);
     const csv = await blobs[0].text();
-    expect(csv.split("\n")[0]).toBe("type,set,skuId,name,finish,quantity,notes,lastUpdated");
-    expect(csv).toContain(
-      "story_card,Stormlight Lost Tales — Story Deck,LT24-ELS-01-DUN,Elsecaller #01,DUN,3,,2026-09-03T23:34:00.000Z",
+    expect(csv.split("\n")[0]).toBe(
+      "type,set,skuId,name,finish,quantity,tradeQuantity,notes,lastUpdated",
     );
-    expect(csv).toContain("pin,ChasmFriends Pins,PIN-CF-01,Shredhead,,2,,2026-09-03T23:34:00.000Z");
+    expect(csv).toContain(
+      "story_card,Stormlight Lost Tales — Story Deck,LT24-ELS-01-DUN,Elsecaller #01,DUN,3,,,2026-09-03T23:34:00.000Z",
+    );
+    expect(csv).toContain(
+      "pin,ChasmFriends Pins,PIN-CF-01,Shredhead,,2,,,2026-09-03T23:34:00.000Z",
+    );
     expect(csv).not.toContain("PIN-CF-02");
     expect(csv).not.toContain("skuId,quantity,notes");
 
@@ -112,6 +116,8 @@ describe("CollectionBackupDownload", () => {
     render(<CollectionBackupDownload ownerUid="user-1" entries={[]} />);
     await user.click(screen.getByRole("button", { name: "Download CSV" }));
 
-    expect(await blobs[0].text()).toBe("type,set,skuId,name,finish,quantity,notes,lastUpdated");
+    expect(await blobs[0].text()).toBe(
+      "type,set,skuId,name,finish,quantity,tradeQuantity,notes,lastUpdated",
+    );
   });
 });
