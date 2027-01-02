@@ -1,0 +1,26 @@
+.trade-qty-iso-prompt__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.trade-qty-iso-prompt {
+  max-width: 28rem;
+  width: 100%;
+  padding: 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--color-surface, #fff);
+  box-shadow: 0 12px 40px rgba(15, 23, 42, 0.2);
+}
+
+.trade-qty-iso-prompt__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TRADE_FLAG_SET } from "../../../analytics/events.js";
@@ -211,6 +211,24 @@ describe("MatchesEmptyActions", () => {
     await user.click(screen.getAllByRole("button", { name: "ISO" })[0]);
 
     expect(mockSetCollectionTradeFlag).not.toHaveBeenCalled();
+  });
+
+  it("prompts before ISO when an explicit for-trade count is set", async () => {
+    const user = userEvent.setup();
+    mockUseUserCollection.mockReturnValue({
+      entries: [{ id: "doc-iso", skuId: "LT24-ELS-02-DUN", quantity: 2, tradeQuantity: 1 }],
+      status: "ready",
+    });
+
+    renderActions();
+    const gapSection = screen.getByRole("heading", { name: "Gaps to mark ISO" }).closest("section");
+    await user.click(within(gapSection).getByRole("button", { name: "ISO" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockSetCollectionTradeFlag).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /mark iso and save/i }));
+    await waitFor(() => {
+      expect(mockSetCollectionTradeFlag).toHaveBeenCalled();
+    });
   });
 
   it("captures trade_flag_set when a flag is saved", async () => {

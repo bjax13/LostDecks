@@ -1,0 +1,74 @@
+.trade-quantity-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 7rem;
+}
+
+.trade-quantity-stepper__label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.trade-quantity-stepper__mode {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.trade-quantity-stepper__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.trade-quantity-stepper__button {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 0.375rem;
+  background: var(--color-surface, #fff);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.trade-quantity-stepper__button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.trade-quantity-stepper__input {
+  width: 3rem;
+  text-align: center;
+  border: 1px solid var(--color-border, #d1d5db);
+  border-radius: 0.375rem;
+  padding: 0.25rem;
+  font: inherit;
+}
+
+.trade-quantity-stepper__reset {
+  align-self: flex-start;
+  font-size: 0.75rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-link, #2563eb);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.trade-quantity-stepper__reset:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.trade-quantity-stepper__error {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-danger, #b91c1c);
+}

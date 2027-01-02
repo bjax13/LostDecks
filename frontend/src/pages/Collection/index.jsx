@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import AuthGuard from "../../components/Auth/AuthGuard";
 import { useAuth } from "../../contexts/AuthContext";
@@ -8,6 +8,7 @@ import {
   entryMatchesTradeStatus,
   tradeStatusEmptyMessage,
 } from "../../lib/tradeFlag.js";
+import { DEFAULT_MATCH_KEEP_BY_LANE, subscribeUserPreferences } from "../../lib/userPreferences.js";
 import { useCollectionQuantityMutations } from "../Collectibles/hooks/useCollectionQuantityMutations";
 import { usePurgeSoftZeroEntriesOnMount } from "../Collectibles/hooks/usePurgeSoftZeroEntriesOnMount";
 import { GuestCollectionPreview } from "../GuestPreview";
@@ -33,8 +34,10 @@ function CollectionContent() {
   const ownerUid = user?.uid ?? null;
   const { entries, status, error } = useUserCollection(ownerUid);
   const loading = status === "loading";
-  const { addToCollection, decrementFromCollection } = useCollectionQuantityMutations();
+  const { addToCollection, decrementFromCollection, setCollectionTradeQuantity } =
+    useCollectionQuantityMutations();
   const [busySkuId, setBusySkuId] = useState(null);
+  const [matchKeep, setMatchKeep] = useState(() => ({ ...DEFAULT_MATCH_KEEP_BY_LANE }));
   const [tradeStatusFilter, setTradeStatusFilter] = useState("all");
   const [toast, setToast] = useState(null);
   const dateFormatter = useMemo(
@@ -45,6 +48,16 @@ function CollectionContent() {
   // Soft-zero rows linger for this visit; purge quantity-0 docs once on remount/refresh.
   usePurgeSoftZeroEntriesOnMount(ownerUid, entries, status);
 
+  useEffect(() => {
+    if (!ownerUid) {
+      setMatchKeep({ ...DEFAULT_MATCH_KEEP_BY_LANE });
+      return undefined;
+    }
+    return subscribeUserPreferences(ownerUid, (prefs) => {
+      setMatchKeep(prefs.matchKeep);
+    });
+  }, [ownerUid]);
+
   const decoratedEntries = useMemo(
     () => decorateCollectionEntries(entries, dateFormatter),
     [entries, dateFormatter],
@@ -54,9 +67,29 @@ function CollectionContent() {
   const visibleEntries = useMemo(
     () =>
       decoratedEntries.filter((entry) =>
-        entryMatchesTradeStatus(entry.tradeFlag, tradeStatusFilter),
+        entryMatchesTradeStatus(entry, tradeStatusFilter, { matchKeep }),
       ),
-    [decoratedEntries, tradeStatusFilter],
+    [decoratedEntries, tradeStatusFilter, matchKeep],
+  );
+
+  const skuEntriesById = useMemo(() => {
+    const map = new Map();
+    for (const entry of decoratedEntries) {
+      if (!entry?.skuId) {
+        continue;
+      }
+      const key = String(entry.skuId).trim().toUpperCase();
+      if (!map.has(key)) {
+        map.set(key, []);
+      }
+      map.get(key).push(entry);
+    }
+    return map;
+  }, [decoratedEntries]);
+
+  const handlePersistTradeQuantity = useCallback(
+    (args) => setCollectionTradeQuantity(args),
+    [setCollectionTradeQuantity],
   );
   const tradeEmptyMessage = tradeStatusEmptyMessage(tradeStatusFilter);
 
@@ -168,9 +201,12 @@ function CollectionContent() {
             ) : (
               <CollectionTable
                 entries={visibleEntries}
+                skuEntriesById={skuEntriesById}
                 onIncrement={handleIncrement}
                 onDecrement={handleDecrement}
                 busySkuId={busySkuId}
+                matchKeep={matchKeep}
+                onPersistTradeQuantity={handlePersistTradeQuantity}
               />
             )}
           </>

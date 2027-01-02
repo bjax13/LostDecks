@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import { TRADE_FLAG_SET } from "../../../analytics/events.js";
 import { captureEvent } from "../../../analytics/posthog.js";
 import PinImage from "../../../components/PinImage/PinImage.jsx";
+import TradeQuantityIsoPrompt from "../../../components/TradeQuantityIsoPrompt.jsx";
 import { useAuth } from "../../../contexts/AuthContext";
 import { getSkuRecord } from "../../../data/collectibles";
+import { pickExplicitTradeQuantityFromDocs } from "../../../lib/tradeableCount.js";
 import { buildTradeFlagBySkuId, TRADE_FLAG_ISO, TRADE_FLAG_UFT } from "../../../lib/tradeFlag.js";
 import {
   DEFAULT_MATCH_KEEP_BY_LANE,
@@ -117,6 +119,7 @@ export default function MatchesEmptyActions() {
   const [matchKeep, setMatchKeep] = useState(() => ({ ...DEFAULT_MATCH_KEEP_BY_LANE }));
   const [prefsReady, setPrefsReady] = useState(false);
   const [busySku, setBusySku] = useState(null);
+  const [isoTradePrompt, setIsoTradePrompt] = useState(null);
 
   useEffect(() => {
     if (!ownerUid) {
@@ -139,15 +142,13 @@ export default function MatchesEmptyActions() {
     return buildMatchesEmptyActionCandidates(entries ?? [], { matchKeep });
   }, [collectionStatus, entries, matchKeep, prefsReady]);
 
-  async function handleToggle(skuId, flag) {
+  async function applyTradeFlag(skuId, flag, next) {
     const sku = getSkuRecord(skuId);
     const card = sku?.card;
     if (!card) {
       return;
     }
     const finish = sku.finish ? sku.finish.toUpperCase() : null;
-    const current = tradeFlagBySku[skuId] ?? null;
-    const next = current === flag ? null : flag;
     setBusySku(skuId);
     try {
       await setCollectionTradeFlag({
@@ -163,6 +164,20 @@ export default function MatchesEmptyActions() {
     } finally {
       setBusySku(null);
     }
+  }
+
+  function handleToggle(skuId, flag) {
+    const current = tradeFlagBySku[skuId] ?? null;
+    const next = current === flag ? null : flag;
+    if (next === TRADE_FLAG_ISO) {
+      const skuEntries = (entries ?? []).filter((entry) => entry?.skuId === skuId);
+      const explicit = pickExplicitTradeQuantityFromDocs(skuEntries);
+      if (explicit !== undefined && explicit > 0) {
+        setIsoTradePrompt({ skuId, tradeQuantity: explicit, flag });
+        return;
+      }
+    }
+    void applyTradeFlag(skuId, flag, next);
   }
 
   const loading = collectionStatus === "loading" || !prefsReady;
@@ -241,6 +256,20 @@ export default function MatchesEmptyActions() {
       ) : null}
 
       <MatchesEmptyShare />
+      <TradeQuantityIsoPrompt
+        open={Boolean(isoTradePrompt)}
+        skuLabel={isoTradePrompt?.skuId ? formatSkuLabel(isoTradePrompt.skuId) : undefined}
+        tradeQuantity={isoTradePrompt?.tradeQuantity ?? 0}
+        direction="trade-to-iso"
+        onCancel={() => setIsoTradePrompt(null)}
+        onConfirm={() => {
+          const pending = isoTradePrompt;
+          setIsoTradePrompt(null);
+          if (pending) {
+            void applyTradeFlag(pending.skuId, pending.flag, TRADE_FLAG_ISO);
+          }
+        }}
+      />
     </div>
   );
 }

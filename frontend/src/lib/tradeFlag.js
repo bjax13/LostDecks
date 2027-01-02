@@ -1,3 +1,7 @@
+import { hasStoredTradeQuantity, isSkuOfferedForTrade } from "./tradeableCount.js";
+
+const DEFAULT_MATCH_KEEP_BY_LANE = { dun: 1, foil: 1, pins: 1 };
+
 export const TRADE_FLAG_ISO = "iso";
 export const TRADE_FLAG_UFT = "uft";
 
@@ -30,12 +34,48 @@ export function tradeStatusEmptyMessage(filter) {
   return TRADE_STATUS_EMPTY[filter] ?? null;
 }
 
-export function entryMatchesTradeStatus(flag, filter) {
-  const normalized = normalizeTradeFlag(flag);
+function coerceTradeFilterEntry(entryOrFlag) {
+  if (typeof entryOrFlag === "string" || entryOrFlag == null) {
+    return { tradeFlag: entryOrFlag, __legacyFlagOnly: true };
+  }
+  return entryOrFlag ?? {};
+}
+
+export function entryMatchesTradeStatus(entryOrFlag, filter, options = {}) {
+  const entry = coerceTradeFilterEntry(entryOrFlag);
+  const normalized = normalizeTradeFlag(entry.tradeFlag);
   if (!filter || filter === "all") return true;
   if (filter === "iso") return normalized === TRADE_FLAG_ISO;
-  if (filter === "uft") return normalized === TRADE_FLAG_UFT;
-  if (filter === "flagged") return normalized != null;
+
+  if (entry.__legacyFlagOnly) {
+    if (filter === "uft") return normalized === TRADE_FLAG_UFT;
+    if (filter === "flagged") return normalized != null;
+    return true;
+  }
+
+  const matchKeep = options.matchKeep ?? DEFAULT_MATCH_KEEP_BY_LANE;
+  const owned =
+    typeof entry.quantity === "number" && Number.isFinite(entry.quantity)
+      ? Math.max(0, Math.floor(entry.quantity))
+      : 0;
+  const prefs = { matchKeep };
+  const tradeEntry = {
+    owned,
+    tradeFlag: normalized,
+    skuId: entry.skuId,
+    ...(hasStoredTradeQuantity(entry) ? { tradeQuantity: entry.tradeQuantity } : {}),
+  };
+
+  if (filter === "uft") {
+    if (normalized === TRADE_FLAG_ISO) {
+      return false;
+    }
+    return isSkuOfferedForTrade(tradeEntry, prefs, { keepMode: "relaxed" });
+  }
+  if (filter === "flagged") {
+    if (normalized != null) return true;
+    return hasStoredTradeQuantity(entry);
+  }
   return true;
 }
 

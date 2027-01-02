@@ -1,9 +1,10 @@
 import { useNavigate } from "react-router-dom";
 import PinImage from "../../components/PinImage/PinImage.jsx";
 import TradeFlagTag from "../../components/TradeFlagTag.jsx";
+import TradeQuantityStepper from "../../components/TradeQuantityStepper.jsx";
 import { datasetMeta, getCollectibleRecord, isRetiredPinId } from "../../data/collectibles";
 import { collectibleDetailPath } from "../../lib/collectibleDetailPath";
-import { normalizeTradeFlag } from "../../lib/tradeFlag.js";
+import { tradeFlagTagLabel } from "../../lib/tradeQuantityUi.js";
 import CollectibleDetailsLink from "../Collectibles/components/CollectibleDetailsLink";
 import { categoryLabels } from "../Collectibles/constants";
 
@@ -235,14 +236,20 @@ export function CollectionSummary({ summary }) {
  *   onDecrement?: (entry: object) => void,
  *   busySkuId?: string | null,
  *   readOnly?: boolean,
+ *   skuEntriesById?: Map<string, object[]>,
+ *   matchKeep?: object,
+ *   onPersistTradeQuantity?: (args: object) => Promise<void>,
  * }} props
  */
 export function CollectionTable({
   entries,
+  skuEntriesById,
   onIncrement,
   onDecrement,
   busySkuId = null,
   readOnly = false,
+  matchKeep,
+  onPersistTradeQuantity,
 }) {
   const navigate = useNavigate();
   const actionsLocked = Boolean(busySkuId);
@@ -285,6 +292,7 @@ export function CollectionTable({
             <th scope="col">Category</th>
             <th scope="col">Finish</th>
             <th scope="col">Quantity</th>
+            {readOnly ? null : <th scope="col">For trade</th>}
             <th scope="col">Last Updated</th>
             {readOnly ? null : <th scope="col">Actions</th>}
             <th scope="col">Details</th>
@@ -339,8 +347,11 @@ export function CollectionTable({
                       ) : (
                         <span>—</span>
                       )}
-                      {normalizeTradeFlag(entry.tradeFlag) ? (
-                        <TradeFlagTag flag={entry.tradeFlag} />
+                      {tradeFlagTagLabel(entry, matchKeep, { inOwnCollection: true }) ? (
+                        <TradeFlagTag
+                          flag={entry.tradeFlag}
+                          label={tradeFlagTagLabel(entry, matchKeep, { inOwnCollection: true })}
+                        />
                       ) : null}
                     </div>
                     {entry.skuId ? (
@@ -351,6 +362,29 @@ export function CollectionTable({
                 <td data-label="Quantity">
                   <span className="collection-table__quantity">{entry.quantity}</span>
                 </td>
+                {readOnly ? null : (
+                  <td data-label="For trade">
+                    {onPersistTradeQuantity ? (
+                      <TradeQuantityStepper
+                        entry={entry}
+                        skuEntries={
+                          entry.skuId
+                            ? skuEntriesById?.get(String(entry.skuId).trim().toUpperCase())
+                            : undefined
+                        }
+                        matchKeep={matchKeep}
+                        disabled={actionsLocked || isBusy(entry) || !canMutate(entry)}
+                        skuLabel={entry.displayName}
+                        onPersist={(args) =>
+                          onPersistTradeQuantity({
+                            ...args,
+                            analytics: { source: "manual", surface: "collection" },
+                          })
+                        }
+                      />
+                    ) : null}
+                  </td>
+                )}
                 <td data-label="Last updated">
                   <div className="collection-table__updated">
                     <span>{entry.updatedAtLabel ?? "—"}</span>

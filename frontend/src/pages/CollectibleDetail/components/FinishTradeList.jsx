@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import InfoBubble from "../../../components/InfoBubble.jsx";
+import TradeQuantityIsoPrompt from "../../../components/TradeQuantityIsoPrompt.jsx";
+import TradeQuantityStepper from "../../../components/TradeQuantityStepper.jsx";
 import { resolveSkuId } from "../../../data/collectibles";
+import { pickExplicitTradeQuantityFromDocs } from "../../../lib/tradeableCount.js";
 import {
   normalizeTradeFlag,
   TRADE_STATUS_HELP,
   TRADE_STATUS_SAVE_ERROR,
   TRADE_STATUS_UFT_HINT,
 } from "../../../lib/tradeFlag.js";
+import { storedTradeQuantityForEntry } from "../../../lib/tradeQuantityUi.js";
+import { DEFAULT_MATCH_KEEP_BY_LANE } from "../../../lib/userPreferences.js";
 import AddToCollectionButton, {
   formatFinishLabel,
 } from "../../Collectibles/components/AddToCollectionButton";
@@ -16,9 +21,18 @@ function isPinCollectible(item) {
   return item?.collectibleType === "pin" || item?.category === "pin";
 }
 
-function TradeStatusSwitch({ name, value, quantity, loading, onChange }) {
+function TradeStatusSwitch({
+  name,
+  value,
+  quantity,
+  loading,
+  onChange,
+  explicitTradeQuantity,
+  skuLabel,
+}) {
   const [draft, setDraft] = useState(null);
   const [saveError, setSaveError] = useState(false);
+  const [isoPrompt, setIsoPrompt] = useState(false);
   const shown = draft ?? value;
   const uftDisabled = quantity < 1;
   const prevValueRef = useRef(value);
@@ -41,9 +55,7 @@ function TradeStatusSwitch({ name, value, quantity, loading, onChange }) {
     setDraft((current) => (current != null && current !== value ? null : current));
   }, [value]);
 
-  async function select(next) {
-    if (loading || next === shown) return;
-    if (next === "uft" && uftDisabled) return;
+  async function applySelection(next) {
     setDraft(next);
     setSaveError(false);
     try {
@@ -52,6 +64,21 @@ function TradeStatusSwitch({ name, value, quantity, loading, onChange }) {
       setDraft(null);
       setSaveError(true);
     }
+  }
+
+  async function select(next) {
+    if (loading || next === shown) return;
+    if (next === "uft" && uftDisabled) return;
+    if (
+      next === "iso" &&
+      typeof explicitTradeQuantity === "number" &&
+      explicitTradeQuantity > 0 &&
+      value !== "iso"
+    ) {
+      setIsoPrompt(true);
+      return;
+    }
+    await applySelection(next);
   }
 
   const options = [
@@ -85,6 +112,17 @@ function TradeStatusSwitch({ name, value, quantity, loading, onChange }) {
       </div>
       {uftDisabled ? <p className="trade-status__hint">{TRADE_STATUS_UFT_HINT}</p> : null}
       {saveError ? <p className="trade-status__error">{TRADE_STATUS_SAVE_ERROR}</p> : null}
+      <TradeQuantityIsoPrompt
+        open={isoPrompt}
+        skuLabel={skuLabel}
+        tradeQuantity={explicitTradeQuantity ?? 0}
+        direction="trade-to-iso"
+        onCancel={() => setIsoPrompt(false)}
+        onConfirm={() => {
+          setIsoPrompt(false);
+          void applySelection("iso");
+        }}
+      />
     </div>
   );
 }
@@ -117,9 +155,27 @@ function flagForSku(entries, skuId) {
   return "none";
 }
 
-export default function FinishTradeList({ card, entries, loading, ownedBySkuId }) {
+function tradeEntryForSku(entries, skuId) {
+  const skuEntries = entries.filter((entry) => entry?.skuId === skuId);
+  const quantity = quantityForSku(entries, skuId);
+  const flag = flagForSku(entries, skuId);
+  const keeper =
+    [...skuEntries].sort((a, b) => String(a.id).localeCompare(String(b.id)))[0] ?? skuEntries[0];
+  const explicit = pickExplicitTradeQuantityFromDocs(skuEntries);
+  return {
+    id: keeper?.id,
+    skuId,
+    quantity,
+    tradeFlag: flag === "none" ? null : flag,
+    ...(explicit !== undefined ? { tradeQuantity: explicit } : {}),
+  };
+}
+
+/** @param {{ card: object, entries: object[], loading?: boolean, ownedBySkuId: object, matchKeep?: object }} props */
+export default function FinishTradeList({ card, entries, loading, ownedBySkuId, matchKeep }) {
   const controlsDisabled = Boolean(loading);
-  const { setCollectionTradeFlag } = useCollectionQuantityMutations();
+  const { setCollectionTradeFlag, setCollectionTradeQuantity } = useCollectionQuantityMutations();
+  const keepPrefs = matchKeep ?? DEFAULT_MATCH_KEEP_BY_LANE;
   const pin = isPinCollectible(card);
   const rows = pin
     ? [
@@ -142,6 +198,10 @@ export default function FinishTradeList({ card, entries, loading, ownedBySkuId }
       {rows.map((row) => {
         const quantity = row.skuId ? quantityForSku(entries, row.skuId) : 0;
         const flag = row.skuId ? flagForSku(entries, row.skuId) : "none";
+        const tradeEntry = row.skuId ? tradeEntryForSku(entries, row.skuId) : null;
+        const explicitTradeQuantity = tradeEntry
+          ? storedTradeQuantityForEntry(tradeEntry)
+          : undefined;
         return (
           <div key={row.key} className="finish-trade-row">
             <div className="finish-trade-row__main">
@@ -162,6 +222,8 @@ export default function FinishTradeList({ card, entries, loading, ownedBySkuId }
                 value={flag}
                 quantity={quantity}
                 loading={loading}
+                skuLabel={row.label}
+                explicitTradeQuantity={explicitTradeQuantity}
                 onChange={(next) =>
                   setCollectionTradeFlag({
                     card,
@@ -170,6 +232,21 @@ export default function FinishTradeList({ card, entries, loading, ownedBySkuId }
                   })
                 }
               />
+              {row.skuId && tradeEntry ? (
+                <TradeQuantityStepper
+                  entry={tradeEntry}
+                  skuEntries={entries.filter((rowEntry) => rowEntry?.skuId === row.skuId)}
+                  matchKeep={keepPrefs}
+                  disabled={controlsDisabled}
+                  skuLabel={row.label}
+                  onPersist={(args) =>
+                    setCollectionTradeQuantity({
+                      ...args,
+                      analytics: { source: "manual", surface: "detail" },
+                    })
+                  }
+                />
+              ) : null}
             </div>
           </div>
         );

@@ -7,6 +7,30 @@ const editedSku = vi.hoisted(() => ({ skuId: "LT24-ELS-01-DUN" }));
 
 vi.mock("../utils/bulkImport", () => ({
   applyBulkCollectionUpdate: (...args) => mockApplyBulkCollectionUpdate(...args),
+  groupCollectionEntriesBySku: (entries) => {
+    const map = new Map();
+    for (const entry of entries ?? []) {
+      const key = String(entry.skuId ?? entry.id).toUpperCase();
+      const existing = map.get(key);
+      if (existing) {
+        existing.docs.push(entry);
+        existing.quantity += entry.quantity ?? 0;
+      } else {
+        map.set(key, {
+          skuId: entry.skuId ?? entry.id,
+          quantity: entry.quantity ?? 0,
+          docs: [entry],
+        });
+      }
+    }
+    return map;
+  },
+}));
+
+vi.mock("../../Collectibles/hooks/useCollectionQuantityMutations.js", () => ({
+  useCollectionQuantityMutations: () => ({
+    setCollectionTradeQuantity: vi.fn(),
+  }),
 }));
 
 vi.mock("../../../components/CollectionReviewEditor/CollectionReviewEditor.jsx", async () => {
@@ -45,8 +69,8 @@ describe("VisualBulkCollectionEditorModal", { timeout: 15_000 }, () => {
   const onSaved = vi.fn();
 
   const openEntries = [
-    { id: "LT24-CHM-01-DUN", quantity: 1 },
-    { id: "LT24-ELS-01-DUN", quantity: 1 },
+    { id: "LT24-CHM-01-DUN", skuId: "LT24-CHM-01-DUN", quantity: 1 },
+    { id: "LT24-ELS-01-DUN", skuId: "LT24-ELS-01-DUN", quantity: 1 },
   ];
 
   const liveEntriesAfterRemoteChange = [{ id: "LT24-CHM-01-DUN", quantity: 5 }];
@@ -105,5 +129,17 @@ describe("VisualBulkCollectionEditorModal", { timeout: 15_000 }, () => {
     expect(rows.some((row) => row.skuId === "LT24-CHM-01-DUN")).toBe(false);
     expect(onSaved).toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows the for-trade tab for immediate per-sku edits", () => {
+    renderModal();
+    fireEvent.click(screen.getByRole("tab", { name: /^for trade$/i }));
+    expect(screen.getByRole("tab", { name: /^for trade$/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(
+      screen.getByText(/for-trade edits save immediately/i, { selector: "p" }),
+    ).toBeInTheDocument();
   });
 });

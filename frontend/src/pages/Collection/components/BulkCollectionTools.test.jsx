@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BulkCollectionTools from "./BulkCollectionTools.jsx";
 
 const bulkImportMocks = vi.hoisted(() => ({
-  createStoryDeckCollectionCsv: vi.fn(() => "skuId,quantity,notes\n"),
+  createStoryDeckCollectionCsv: vi.fn(() => "skuId,quantity,notes,tradeQuantity\n"),
   parseBulkCollectionCsv: vi.fn(),
   applyBulkCollectionUpdate: vi.fn(),
+  findCsvTradeQuantityIsoConflicts: vi.fn(() => []),
 }));
 
 const mockCaptureEvent = vi.hoisted(() => vi.fn());
@@ -15,6 +16,7 @@ vi.mock("../utils/bulkImport", () => ({
   createStoryDeckCollectionCsv: bulkImportMocks.createStoryDeckCollectionCsv,
   parseBulkCollectionCsv: bulkImportMocks.parseBulkCollectionCsv,
   applyBulkCollectionUpdate: bulkImportMocks.applyBulkCollectionUpdate,
+  findCsvTradeQuantityIsoConflicts: bulkImportMocks.findCsvTradeQuantityIsoConflicts,
 }));
 
 vi.mock("../../../analytics/posthog.js", () => ({
@@ -135,7 +137,7 @@ describe("BulkCollectionTools", () => {
     expect(screen.getByRole("heading", { name: /csv import/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /visual editor/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /open visual editor/i })).toBeInTheDocument();
-    expect(screen.getByText(/quantity in the csv is the new total/i)).toBeInTheDocument();
+    expect(screen.getByText(/each row must include a quantity/i)).toBeInTheDocument();
     expect(screen.getByText(/pins are not included/i)).toBeInTheDocument();
     expect(screen.getByText(/pins are left out of these files/i)).toBeInTheDocument();
     expect(
@@ -956,6 +958,31 @@ describe("BulkCollectionTools", () => {
     fireEvent.click(copyBtn);
     expect(writeText).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("prompts before import when CSV trade counts conflict with ISO", async () => {
+    const user = userEvent.setup();
+    bulkImportMocks.parseBulkCollectionCsv.mockReturnValue([
+      { skuId: "S1", quantity: "2", tradeQuantity: "1", __lineNumber: 2 },
+    ]);
+    bulkImportMocks.findCsvTradeQuantityIsoConflicts.mockReturnValue([{ line: 2, skuId: "S1" }]);
+    bulkImportMocks.applyBulkCollectionUpdate.mockResolvedValue({
+      created: 0,
+      updated: 1,
+      deleted: 0,
+      issues: [],
+    });
+
+    const { container } = render(<BulkCollectionTools ownerUid={ownerUid} entries={[]} />);
+    uploadCsv(container, "iso-conflict.csv", "a");
+
+    expect(
+      await screen.findByRole("dialog", { name: /iso conflicts in csv/i }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /skip conflicting rows/i }));
+    expect(bulkImportMocks.applyBulkCollectionUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ resolveIsoTradeQuantityConflicts: "skip" }),
+    );
   });
 
   it("does not download CSV or open post modal when signed out", () => {
