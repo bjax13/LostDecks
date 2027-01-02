@@ -13,6 +13,7 @@ let testEnv;
 
 const OWNER = "owner-uid";
 const SKU = "LT24-ELS-01-DUN";
+const GROUP_TOTAL = 4;
 
 function entry(overrides = {}) {
   return {
@@ -22,6 +23,19 @@ function entry(overrides = {}) {
     updatedAt: Timestamp.now(),
     ...overrides,
   };
+}
+
+async function seedQaGroup(db) {
+  await setDoc(doc(db, "collections/qa-a"), entry({ quantity: 1 }));
+  await setDoc(doc(db, "collections/qa-b"), entry({ quantity: 2 }));
+  await setDoc(doc(db, "collections/qa-c"), entry({ quantity: 1 }));
+}
+
+async function loadWriteHelper() {
+  const { createSetCollectionTradeQuantityWrite } = await import(
+    "../frontend/src/lib/setCollectionTradeQuantity.js"
+  );
+  return createSetCollectionTradeQuantityWrite(firestoreApi);
 }
 
 test.before(async () => {
@@ -43,42 +57,36 @@ test.beforeEach(async () => {
   await testEnv.clearFirestore();
 });
 
-async function loadWriteHelper() {
-  const { createSetCollectionTradeQuantityWrite } = await import(
-    "../frontend/src/lib/setCollectionTradeQuantity.js"
-  );
-  return createSetCollectionTradeQuantityWrite(firestoreApi);
-}
-
-test("setCollectionTradeQuantityWrite uses client transactions and keeps targeted duplicate", async () => {
+test("setCollectionTradeQuantityWrite consolidates duplicate quantities onto the keeper", async () => {
   const db = testEnv.authenticatedContext(OWNER).firestore();
-  await setDoc(doc(db, "collections/qa-a"), entry({ quantity: 2 }));
-  await setDoc(doc(db, "collections/qa-b"), entry({ quantity: 1 }));
-  await setDoc(doc(db, "collections/qa-c"), entry({ quantity: 1 }));
-
+  await seedQaGroup(db);
   const setCollectionTradeQuantityWrite = await loadWriteHelper();
 
   await setCollectionTradeQuantityWrite(db, {
     ownerUid: OWNER,
     documentId: "qa-c",
     skuId: SKU,
-    tradeQuantity: 0,
+    tradeQuantity: 1,
   });
 
   let remaining = await getDocs(
     query(collection(db, "collections"), where("ownerUid", "==", OWNER), where("skuId", "==", SKU)),
   );
-  deepStrictEqual(remaining.docs.map((row) => row.id).sort(), ["qa-c"]);
-  strictEqual((await getDoc(doc(db, "collections/qa-c"))).data().tradeQuantity, 0);
+  deepStrictEqual(
+    remaining.docs.map((row) => row.id),
+    ["qa-c"],
+  );
+  let keeper = (await getDoc(doc(db, "collections/qa-c"))).data();
+  strictEqual(keeper.quantity, GROUP_TOTAL);
+  strictEqual(keeper.tradeQuantity, 1);
 
-  await setDoc(doc(db, "collections/qa-a"), entry({ quantity: 2 }));
-  await setDoc(doc(db, "collections/qa-b"), entry({ quantity: 1 }));
-
+  await testEnv.clearFirestore();
+  await seedQaGroup(db);
   await setCollectionTradeQuantityWrite(db, {
     ownerUid: OWNER,
     documentId: "qa-b",
     skuId: SKU,
-    tradeQuantity: 1,
+    tradeQuantity: 2,
   });
 
   remaining = await getDocs(
@@ -88,17 +96,39 @@ test("setCollectionTradeQuantityWrite uses client transactions and keeps targete
     remaining.docs.map((row) => row.id),
     ["qa-b"],
   );
-  const qaB = (await getDoc(doc(db, "collections/qa-b"))).data();
-  strictEqual(qaB.quantity, 1);
-  strictEqual(qaB.tradeQuantity, 1);
+  keeper = (await getDoc(doc(db, "collections/qa-b"))).data();
+  strictEqual(keeper.quantity, GROUP_TOTAL);
+  strictEqual(keeper.tradeQuantity, 2);
 
+  await testEnv.clearFirestore();
+  await seedQaGroup(db);
   await setCollectionTradeQuantityWrite(db, {
     ownerUid: OWNER,
-    documentId: "qa-b",
+    documentId: "qa-c",
+    skuId: SKU,
+    tradeQuantity: 1,
+  });
+  await setCollectionTradeQuantityWrite(db, {
+    ownerUid: OWNER,
+    documentId: "qa-c",
     skuId: SKU,
     reset: true,
   });
 
-  const qaBAfterReset = (await getDoc(doc(db, "collections/qa-b"))).data();
-  strictEqual(qaBAfterReset.tradeQuantity, undefined);
+  keeper = (await getDoc(doc(db, "collections/qa-c"))).data();
+  strictEqual(keeper.quantity, GROUP_TOTAL);
+  strictEqual(keeper.tradeQuantity, undefined);
+
+  await testEnv.clearFirestore();
+  await seedQaGroup(db);
+  await setCollectionTradeQuantityWrite(db, {
+    ownerUid: OWNER,
+    documentId: "qa-c",
+    skuId: SKU,
+    tradeQuantity: 3,
+  });
+
+  keeper = (await getDoc(doc(db, "collections/qa-c"))).data();
+  strictEqual(keeper.quantity, GROUP_TOTAL);
+  strictEqual(keeper.tradeQuantity, 3);
 });

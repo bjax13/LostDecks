@@ -649,7 +649,7 @@ describe("useCollectionQuantityMutations", () => {
 
       expect(mockTransactionUpdate).toHaveBeenCalledWith(
         { id: "extra" },
-        expect.objectContaining({ tradeQuantity: 1 }),
+        expect.objectContaining({ tradeQuantity: 1, quantity: 3 }),
       );
       expect(mockTransactionDelete).toHaveBeenCalledWith({ id: "keeper" });
       expect(mockTransactionDelete).not.toHaveBeenCalledWith({ id: "extra" });

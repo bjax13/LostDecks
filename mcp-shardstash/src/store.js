@@ -3,6 +3,7 @@ import {
   clampTradeQuantityForWrite,
   collectionDocIncludedInSkuAggregation,
   pickExplicitTradeQuantityFromDocs,
+  resolveExplicitTradeQuantity,
 } from "./tradeableCount.js";
 
 const mode = (process.env.SHARDSTASH_MCP_MODE || "stub").toLowerCase();
@@ -48,7 +49,7 @@ function stubGetCollection(uid) {
   const tradeQuantityBySkuId = {};
   for (const [skuId, quantity] of bag.entries()) {
     if (tqBag.has(skuId)) {
-      tradeQuantityBySkuId[skuId] = clampTradeQuantityForWrite(quantity, tqBag.get(skuId));
+      tradeQuantityBySkuId[skuId] = resolveExplicitTradeQuantity(tqBag.get(skuId), quantity);
     }
   }
   const entries = Object.entries(bySkuId).map(([skuId, quantity]) => ({ skuId, quantity }));
@@ -188,7 +189,7 @@ async function emulatorGetCollection(uid) {
   for (const [skuId, docs] of docsBySku.entries()) {
     const raw = pickExplicitTradeQuantityFromDocs(docs);
     if (raw !== undefined) {
-      tradeQuantityBySkuId[skuId] = clampTradeQuantityForWrite(bySkuId[skuId] ?? 0, raw);
+      tradeQuantityBySkuId[skuId] = resolveExplicitTradeQuantity(raw, bySkuId[skuId] ?? 0);
     }
   }
   const entries = Object.entries(bySkuId).map(([skuId, quantity]) => ({ skuId, quantity }));
@@ -239,7 +240,7 @@ async function emulatorSetQuantity({ uid, skuId, quantity }) {
     const explicit = pickExplicitTradeQuantityFromDocs(docs);
     const payload = { ownerUid: owner, skuId, quantity: qty, updatedAt: new Date() };
     if (explicit !== undefined) {
-      payload.tradeQuantity = clampTradeQuantityForWrite(qty, explicit);
+      payload.tradeQuantity = resolveExplicitTradeQuantity(explicit, qty);
     }
     const batch = db.batch();
     batch.set(keeper.ref, payload, {

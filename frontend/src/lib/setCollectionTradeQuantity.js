@@ -52,7 +52,7 @@ export function createSetCollectionTradeQuantityWrite(api) {
    * @param {import("firebase/firestore").Firestore} firestore
    * @param {{ ownerUid: string, documentId: string, skuId: string, tradeQuantity?: number, reset?: boolean }} params
    */
-  return async function setCollectionTradeQuantityWrite(firestore, params) {
+  const writeOnce = async (firestore, params) => {
     const { ownerUid, documentId, skuId, tradeQuantity, reset = false } = params;
     if (!ownerUid || !documentId || !skuId) {
       throw new Error("A collection entry id and skuId are required.");
@@ -93,7 +93,11 @@ export function createSetCollectionTradeQuantityWrite(api) {
         throw new Error("Remove ISO before offering copies for trade.");
       }
 
-      const updatePayload = { updatedAt: serverTimestamp() };
+      const updatePayload = {
+        updatedAt: serverTimestamp(),
+        // Sum duplicate rows onto the keeper so quantity matches rules and returned total.
+        quantity,
+      };
       if (reset) {
         updatePayload.tradeQuantity = deleteField();
       } else if (typeof tradeQuantity !== "number" || !Number.isFinite(tradeQuantity)) {
@@ -109,8 +113,11 @@ export function createSetCollectionTradeQuantityWrite(api) {
         updatePayload.tradeQuantity = nextCount;
       }
 
+      const consolidatingDuplicates = existingDocs.length > 1;
       transaction.update(keeper.ref, updatePayload);
-      deleteExtraDocsInTransaction(existingDocs, { keepId: keeper.id, transaction });
+      if (consolidatingDuplicates) {
+        deleteExtraDocsInTransaction(existingDocs, { keepId: keeper.id, transaction });
+      }
 
       result = {
         ownerUid,
@@ -123,6 +130,32 @@ export function createSetCollectionTradeQuantityWrite(api) {
     });
 
     return /** @type {NonNullable<typeof result>} */ (result);
+  };
+
+  /**
+   * Pre-transaction `getDocs` can miss a duplicate added concurrently; re-run once if dupes remain.
+   */
+  return async function setCollectionTradeQuantityWrite(firestore, params, options = {}) {
+    const attempt = options.attempt ?? 0;
+    const result = await writeOnce(firestore, params);
+    if (attempt >= 1) {
+      return result;
+    }
+    const postSnapshot = await getDocs(
+      query(
+        collection(firestore, COLLECTIONS_PATH),
+        where("ownerUid", "==", params.ownerUid),
+        where("skuId", "==", params.skuId),
+      ),
+    );
+    if (postSnapshot.docs.length > 1) {
+      return setCollectionTradeQuantityWrite(
+        firestore,
+        { ...params, documentId: result.keeperId ?? params.documentId },
+        { attempt: attempt + 1 },
+      );
+    }
+    return result;
   };
 }
 
@@ -140,10 +173,11 @@ async function getDefaultWriter() {
 /**
  * @param {import("firebase/firestore").Firestore} firestore
  * @param {Parameters<ReturnType<typeof createSetCollectionTradeQuantityWrite>>[1]} params
+ * @param {{ attempt?: number }} [options]
  */
-export async function setCollectionTradeQuantityWrite(firestore, params) {
+export async function setCollectionTradeQuantityWrite(firestore, params, options = {}) {
   const write = await getDefaultWriter();
-  return write(firestore, params);
+  return write(firestore, params, options);
 }
 
 /** @internal exposed for tests */

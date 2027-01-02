@@ -9,6 +9,7 @@ import {
   clampTradeQuantityForWrite,
   hasStoredTradeQuantity,
   pickExplicitTradeQuantityFromDocs,
+  resolveExplicitTradeQuantity,
 } from "../../../lib/tradeableCount.js";
 import {
   collectionEntryDocId,
@@ -426,7 +427,7 @@ export async function applyBulkCollectionUpdate({
       payload.notes = row.notes.trim().slice(0, MAX_COLLECTION_NOTES_LENGTH);
     }
     if (explicitBeforeWrite !== undefined) {
-      payload.tradeQuantity = clampTradeQuantityForWrite(normalizedQuantity, explicitBeforeWrite);
+      payload.tradeQuantity = resolveExplicitTradeQuantity(explicitBeforeWrite, normalizedQuantity);
     }
 
     operations.push({ type: "set", ref: docRef, data: payload, merge: true });

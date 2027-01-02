@@ -10,9 +10,9 @@ import {
 import { MAX_COLLECTION_NOTES_LENGTH, MAX_COLLECTION_QUANTITY } from "../lib/collectionLimits";
 import { db } from "../lib/firebase";
 import {
-  clampTradeQuantityForWrite,
   hasStoredTradeQuantity,
   pickExplicitTradeQuantityFromDocs,
+  resolveExplicitTradeQuantity,
 } from "../lib/tradeableCount";
 
 export {
@@ -425,7 +425,7 @@ export async function applyBulkCollectionUpdate({
       payload.notes = row.notes.trim().slice(0, MAX_COLLECTION_NOTES_LENGTH);
     }
     if (explicitBeforeWrite !== undefined) {
-      payload.tradeQuantity = clampTradeQuantityForWrite(normalizedQuantity, explicitBeforeWrite);
+      payload.tradeQuantity = resolveExplicitTradeQuantity(explicitBeforeWrite, normalizedQuantity);
     }
 
     operations.push({ type: "set", ref: docRef, data: payload, merge: true });
