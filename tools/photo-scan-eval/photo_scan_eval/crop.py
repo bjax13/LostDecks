@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from photo_scan_eval.image_io import open_rgb
+
 
 def _border_color(rgb: np.ndarray, margin_frac: float = 0.08) -> np.ndarray:
     h, w, _ = rgb.shape
@@ -88,9 +90,8 @@ def tight_square_crop_image(image: Image.Image) -> Image.Image:
 def tight_square_crop_file(src: Path, dest: Path, *, size: int | None = 512) -> None:
     """Load image, tight crop, optionally resize, write JPEG."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with Image.open(src) as im:
-        im = im.convert("RGB")
-        out = tight_square_crop_image(im)
-        if size is not None:
-            out = out.resize((size, size), Image.Resampling.LANCZOS)
-        out.save(dest, format="JPEG", quality=92)
+    im = open_rgb(src)
+    out = tight_square_crop_image(im)
+    if size is not None:
+        out = out.resize((size, size), Image.Resampling.LANCZOS)
+    out.save(dest, format="JPEG", quality=92)

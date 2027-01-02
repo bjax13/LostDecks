@@ -9,7 +9,7 @@ cd tools/photo-scan-eval
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-# Optional: embedding models (~1–2 GB download on first eval)
+# Optional: embedding models + HEIC decode (~1–2 GB download on first eval)
 pip install -e ".[dev,ml]"
 ```
 
